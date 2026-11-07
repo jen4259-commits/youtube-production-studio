@@ -1,0 +1,7 @@
+PyQt6==6.8.0
+moviepy==1.0.3
+sounddevice==0.4.7
+google-api-python-client==2.160.0
+google-auth==2.38.0
+google-auth-oauthlib==1.2.1
+numpy==2.1.2

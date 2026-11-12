@@ -10,6 +10,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
+from case_research import CHECKLIST_ITEMS, build_episode_script, tracker_claims
 from case_tracker import CaseRecord, SHEET_URL
 from case_tracker_ui import CaseTrackerPanel
 from ui import ProductionStudio
@@ -24,43 +25,8 @@ def project_slug(name: str) -> str:
 
 
 def build_script_template(case: CaseRecord) -> str:
-    """Create a research-first script outline without presenting tracker claims as fact."""
-    return "\n".join([
-        f"EPISODE: {case.name}",
-        f"CASE ID: {case.case_id}",
-        f"JURISDICTION: {case.jurisdiction or '[confirm jurisdiction]'}",
-        "",
-        "EDITORIAL NOTE: This is an outline based on tracker leads. Verify every claim against primary records and source footage before narration or publication.",
-        "",
-        "COLD OPEN (30–45 seconds)",
-        "[Use a verified moment or record. Cite the source and timestamp. Do not state the tracker’s plot summary as established fact.]",
-        "",
-        "1. WHAT IS DOCUMENTED",
-        f"Category / context: {case.category or '[research and verify]'}",
-        "[Establish the timeline from court records, official documents, and on-record sources. Separate allegations from findings.]",
-        "",
-        "2. THE RECORD AND THE FOOTAGE",
-        f"Footage lead from tracker: {case.footage_leads or '[locate original footage]'}",
-        f"Records lead from tracker: {case.records_leads or '[locate primary records]'}",
-        "[Confirm provenance, dates, completeness, context, and reuse rights. Add source citations and timestamps.]",
-        "",
-        "3. THE QUESTION / POSSIBLE CONTRADICTION",
-        f"Tracker claim to investigate (not verified): {case.plot_twist or '[identify question from verified sources]'}",
-        "[Present competing accounts fairly. Explain what the evidence does and does not establish.]",
-        "",
-        "4. NARRATION AND SCENE PLAN",
-        f"Tracker setup suggestion (optional): {case.narration_setup or '[develop after research]'}",
-        "[Write narration only after the fact-check and source log are complete.]",
-        "",
-        "5. OUTCOME AND WHAT REMAINS UNKNOWN",
-        "[Use verified court outcomes or agency records; note unresolved questions and relevant responses.]",
-        "",
-        "SOURCE / FACT-CHECK LOG",
-        "- Primary record and page / docket reference: [add source]",
-        "- Footage source and timestamp: [add source]",
-        "- Subject / agency response: [request and record response, if appropriate]",
-        "- Reuse permission / license status: [confirm]",
-    ])
+    """Backward-compatible name for the curated research-first episode script."""
+    return build_episode_script(case)
 
 
 def create_case_title_card(project, case: CaseRecord) -> str:
@@ -132,42 +98,45 @@ class CaseTrackerStudio(ProductionStudio):
         (self.project.root / "case_tracker.json").write_text(
             json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        brief = [
-            f"# Episode research brief: {case.name}",
-            "",
-            f"- Case ID: {case.case_id}",
-            f"- Category: {case.category}",
-            f"- Jurisdiction: {case.jurisdiction}",
-            f"- Primary footage type: {case.footage_type}",
-            f"- Tracker production status: {case.production_status}",
-            "",
-            "## Footage and court-cam leads",
-            case.footage_leads or "No lead supplied.",
-            "",
-            "## Paper-trail / FOIA leads",
-            case.records_leads or "No lead supplied.",
-            "",
-            "## Narration setup supplied by tracker",
-            case.narration_setup or "No setup supplied.",
-            "",
-            "## Plot twist / contradiction claimed by tracker — verify before use",
-            case.plot_twist or "No claim supplied.",
-            "",
-            "## Verification checklist",
-            "- Locate and review the original court filings, records, and full source footage.",
-            "- Confirm dates, names, quotations, legal outcomes, and context against primary sources.",
-            "- Distinguish allegations, testimony, findings, and established facts in the final script.",
-            "- The tracker labels are leads, not evidence that materials are linked, available, or cleared for reuse.",
-            "",
-            f"Source tracker: {SHEET_URL}",
-        ]
-        (self.project.root / "episode_brief.md").write_text("\n".join(brief) + "\n", encoding="utf-8")
+        (self.project.root / "episode_brief.md").write_text(
+            f"# Episode research brief: {case.name}\n\n"
+            f"- Case ID: {case.case_id}\n- Category: {case.category}\n"
+            f"- Jurisdiction: {case.jurisdiction}\n- Primary footage type: {case.footage_type}\n"
+            f"- Tracker production status: {case.production_status}\n\n"
+            f"## Footage / court-cam lead (UNVERIFIED)\n{case.footage_leads or 'No lead supplied.'}\n\n"
+            f"## Paper-trail / FOIA lead (UNVERIFIED)\n{case.records_leads or 'No lead supplied.'}\n\n"
+            f"## Plot twist / contradiction claim (UNVERIFIED)\n{case.plot_twist or 'No claim supplied.'}\n\n"
+            "## Verification checklist\n"
+            + "".join(f"- [ ] {label}\n" for _, label in CHECKLIST_ITEMS)
+            + f"\nSource tracker: {SHEET_URL}\n",
+            encoding="utf-8",
+        )
+
+        # Import directly into the project shell: curated intro, body outline, and outro.
+        template = build_episode_script(case)
+        self.project.script = template
+        self.script_box.setPlainText(template)
+        state = {
+            "case_id": case.case_id,
+            "checklist": {item_id: False for item_id, _ in CHECKLIST_ITEMS},
+            "claims": {
+                claim["claim_id"]: {"verified": False, "source": ""}
+                for claim in tracker_claims(case)
+            },
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        (self.project.root / "research_status.json").write_text(
+            json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         self.project.save()
-        self.log(f"Started case project: {self.project.root} (tracker metadata and research brief saved)")
+        self.tracker_panel.set_project(self.project.root, case)
+        self.refresh_assets()
+        self.refresh_timeline()
+        self.log(f"Imported {case.case_id} into {self.project.root}; curated intro/outro added to the script editor; all tracker claims start unverified.")
         QMessageBox.information(
             self,
-            "Case project ready",
-            f"Created {self.project.root}\n\nThe tracker metadata and verification-first episode brief are saved in the project folder. Add reviewed footage and an original script before rendering.",
+            "Case imported into project shell",
+            f"Created {self.project.root}\n\nThe project includes case metadata, a research brief, curated intro/outro script draft, and an editable fact-check checklist. Tracker claims are UNVERIFIED until you add evidence citations and mark them verified.",
         )
 
     def fill_script_template(self, case: CaseRecord):
@@ -179,16 +148,16 @@ class CaseTrackerStudio(ProductionStudio):
             )
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        template = build_script_template(case)
+        template = build_episode_script(case)
         self.script_box.setPlainText(template)
-        if self.project is not None:
+        if self.project is not None and self.tracker_panel.project_case_id == case.case_id:
             self.project.script = template
             self.project.save()
-        self.log(f"Loaded research-first script template for {case.case_id}; verify tracker leads before using them as facts.")
+        self.log(f"Loaded curated research-first intro/outro for {case.case_id}; verify tracker leads before using as fact.")
 
     def add_case_card_to_timeline(self, case: CaseRecord):
         if self.project is None:
-            QMessageBox.warning(self, "No project", "Start a production project for this case first.")
+            QMessageBox.warning(self, "No project", "Import a case into a project shell first.")
             return
         try:
             path = create_case_title_card(self.project, case)

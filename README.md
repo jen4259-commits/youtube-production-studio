@@ -6,8 +6,9 @@ Desktop app for creating YouTube videos from footage, narration, images, and mus
 - Create projects
 - Load episode cases from the public Google Sheets case tracker
 - Preview the selected case's tracker details in the app
-- Start a case project in one click with a saved case record and verification-first episode brief
-- Fill the script editor with a research-first template based on the selected case
+- Import a case into a project shell in one click, with case metadata, a research brief, and a curated intro/body/outro script draft
+- Use an editable fact-check checklist saved with the active project
+- Review each tracker field's verification badge; claims start **UNVERIFIED** and require a source citation before they can be marked **VERIFIED**
 - Add a clearly marked case research title card to the end of the project timeline
 - Add video, image, and audio assets
 - Record or import narration
@@ -39,14 +40,13 @@ Desktop app for creating YouTube videos from footage, narration, images, and mus
 
 ## Case tracker workflow
 
-1. Choose **Refresh tracker** to load the published sheet. The sheet must be shared for viewing and the computer must be online.
-2. Select a case to preview its category, jurisdiction, footage and records leads, narration angle, and tracker status.
-3. Choose **Start production project** to create a uniquely named folder under `projects/` with `case_tracker.json` and `episode_brief.md`.
-4. Choose **Use case script template** to fill the script editor with a research-first outline. Existing script text must be confirmed before replacement.
-5. Choose **Add case card to timeline** after starting the project to add a conspicuously labeled, eight-second research placeholder at the end of the timeline.
-6. Review primary records and source footage, fact-check the script, and clear reuse rights before rendering or uploading.
+1. Choose **Refresh tracker** to load the public sheet and select a case.
+2. Choose **Import case into project shell**. This creates a unique folder under `projects/`, saves case metadata and a research brief, and pre-fills the script editor with a curated, source-conscious intro, episode outline, and outro.
+3. Work through the fact-check checklist. It is saved in `research_status.json` within the active case project.
+4. Review the tracker-claim table. Every non-empty tracker field starts **UNVERIFIED**. Enter a primary-source citation or reference in the third column; only then can you mark that item **VERIFIED**. Verification badges record the producer's review and are not an independent fact-check.
+5. Review primary records and source footage, add media to the project, complete the script's source log, and clear reuse rights before rendering or uploading.
 
-The case card is a placeholder graphic, not source footage or evidence. The workflow does not download the tracker’s linked media, verify the spreadsheet's assertions, clear reuse rights, render a finished episode, or publish/upload anything. The sheet currently exposes link labels as text; use the original sheet to locate its actual linked materials.
+The curated intro/outro is a draft with explicit source placeholders, not a fully fact-checked narration. The case-card feature adds a conspicuously labeled placeholder graphic, not source footage or evidence. The workflow does not download the tracker’s linked media, verify the spreadsheet's assertions, clear reuse rights, render a finished episode, or publish/upload anything.
 
 ## YouTube upload setup
 Before uploading, create a Google Cloud project and enable the YouTube Data API v3. Download your OAuth client file and save it as `client_secret.json` in the project root.

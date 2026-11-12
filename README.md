@@ -5,7 +5,10 @@ Desktop app for creating YouTube videos from footage, narration, images, and mus
 ## Features
 - Create projects
 - Load episode cases from the public Google Sheets case tracker
+- Preview the selected case's tracker details in the app
 - Start a case project in one click with a saved case record and verification-first episode brief
+- Fill the script editor with a research-first template based on the selected case
+- Add a clearly marked case research title card to the end of the project timeline
 - Add video, image, and audio assets
 - Record or import narration
 - Sequence media on a timeline
@@ -37,11 +40,13 @@ Desktop app for creating YouTube videos from footage, narration, images, and mus
 ## Case tracker workflow
 
 1. Choose **Refresh tracker** to load the published sheet. The sheet must be shared for viewing and the computer must be online.
-2. Select a case and review the spreadsheet's footage, records, narration, and production-status fields.
-3. Choose **Start production project for selected case**. The app creates a uniquely named folder under `projects/` and saves `case_tracker.json` and `episode_brief.md` there.
-4. Review the original records and source footage, add media to the project, write/review the narration, then use the editor's timeline, subtitle, render, and upload controls.
+2. Select a case to preview its category, jurisdiction, footage and records leads, narration angle, and tracker status.
+3. Choose **Start production project** to create a uniquely named folder under `projects/` with `case_tracker.json` and `episode_brief.md`.
+4. Choose **Use case script template** to fill the script editor with a research-first outline. Existing script text must be confirmed before replacement.
+5. Choose **Add case card to timeline** after starting the project to add a conspicuously labeled, eight-second research placeholder at the end of the timeline.
+6. Review primary records and source footage, fact-check the script, and clear reuse rights before rendering or uploading.
 
-Starting a project is the one-click setup step; it does not invent a finished script, download footage, clear reuse rights, render a video, or publish/upload anything. Descriptions and status labels in the spreadsheet are leads only and should be checked against primary sources. The sheet currently exposes link labels as text; use the original sheet to locate its actual linked materials.
+The case card is a placeholder graphic, not source footage or evidence. The workflow does not download the tracker’s linked media, verify the spreadsheet's assertions, clear reuse rights, render a finished episode, or publish/upload anything. The sheet currently exposes link labels as text; use the original sheet to locate its actual linked materials.
 
 ## YouTube upload setup
 Before uploading, create a Google Cloud project and enable the YouTube Data API v3. Download your OAuth client file and save it as `client_secret.json` in the project root.

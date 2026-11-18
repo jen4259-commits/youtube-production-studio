@@ -72,6 +72,10 @@ Draft blueprints and SRT files are stored under `data/episodes/<EP-ID>/`.
 EP-02 assets are in `data/episodes/EP-02/`; the footage download command is
 local and should be run only after confirming reuse rights.
 
+The master hub is in `data/JiNXd_V2_MASTER_100_EPISODES_HUB.md`. The portable
+startup launcher is `scripts/jinxd_start_here.command`; it defaults to a
+safe EP-26 dry run and accepts an episode ID as its first argument.
+
 ## Notes
 - Use CapCut TTS as the narration source.
 - Background music is ducked when narration is active.

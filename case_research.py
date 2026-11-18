@@ -49,7 +49,7 @@ def build_episode_script(case: CaseRecord) -> str:
         f"CASE ID: {case.case_id}",
         f"JURISDICTION: {case.jurisdiction or '[confirm jurisdiction]'}",
         "",
-        "EDITORIAL STATUS: RESEARCH DRAFT — tracker content is unverified. Replace bracketed notes only after checking primary sources.",
+        "EDITORIAL STATUS: UNVERIFIED RESEARCH DRAFT — tracker content is unverified. Replace bracketed notes only after checking primary sources.",
         "",
         "CURATED INTRO (record only after replacing the source placeholders)",
         f"Today's episode examines {case.name}, a case associated in the tracker with {case.jurisdiction or '[jurisdiction to confirm]'}.",

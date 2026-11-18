@@ -23,3 +23,13 @@ projects/
 # Google auth / secrets
 client_secret.json
 token.json
+
+# Local credentials and tokens
+.env
+.env.*
+!.env.example
+client_secret*.json
+token*.json
+credentials*.json
+*.pem
+*.key

@@ -1,7 +1,45 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from case_research import CHECKLIST_ITEMS, build_episode_script, tracker_claims
 from case_tracker import CaseRecord, parse_cases
+from scripts.assemble_all_episodes_v10 import build_parser, expand_media_roots
+
+
+class AssembleCommandTests(unittest.TestCase):
+    def test_parser_accepts_master_media_and_all_launcher_options(self):
+        args = build_parser().parse_args([
+            "--ep", "EP-01",
+            "--dry-run",
+            "--fix-black",
+            "--dir", "/tmp/episodes",
+            "--host-media", "/tmp/host",
+            "--master-media", "/tmp/master",
+        ])
+
+        self.assertEqual(args.ep, "EP-01")
+        self.assertTrue(args.dry_run)
+        self.assertTrue(args.fix_black)
+        self.assertEqual(args.episode_root, "/tmp/episodes")
+        self.assertEqual(args.host_media, "/tmp/host")
+        self.assertEqual(args.master_media, "/tmp/master")
+
+    def test_media_roots_include_episode_master_and_host_media(self):
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            episode = root / "EP-01"
+            host = root / "HOST_MEDIA"
+            master = root / "MASTER"
+            (episode / "RAW_CLIPS").mkdir(parents=True)
+            host.mkdir()
+            (master / "EP-01" / "RAW_CLIPS").mkdir(parents=True)
+
+            roots = expand_media_roots(episode, host, master)
+
+            self.assertIn((episode / "RAW_CLIPS").resolve(), roots)
+            self.assertIn(host.resolve(), roots)
+            self.assertIn((master / "EP-01" / "RAW_CLIPS").resolve(), roots)
 
 
 class ParseCasesTests(unittest.TestCase):

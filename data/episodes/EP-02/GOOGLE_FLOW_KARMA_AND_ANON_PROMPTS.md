@@ -1,0 +1,11 @@
+# EP-02: Interrogation of Richard Taylor — Karma & Anon Prompts
+
+## 1. Karma 4-Outfit & 4-Angle Cold Open Prompts (`00:00 – 00:18`)
+- **Angle 1 (`00:00 – 00:04`, Studio Desk — Obsidian Blazer)**: `Cinematic 4K medium shot of poised female investigative host Karma sitting at a dark glass broadcast desk wearing a tailored obsidian black blazer, forensic world map monitors glowing softly behind her, subtle push-in, 35mm cinema lens.`
+- **Angle 2 (`00:04 – 00:09`, Evidence Board — Deep Crimson Trench)**: `Cinematic 4K three-quarter profile shot of Karma standing beside an illuminated glass evidence board wearing a structured deep crimson trench coat, pointing a pen at red timeline strings and case photos, shallow depth of field.`
+- **Angle 3 (`00:09 – 00:14`, Control Room — Charcoal Turtleneck)**: `Cinematic 4K tight close-up of Karma in a dim broadcast control room wearing a sleek charcoal turtleneck, amber timecode numbers reflecting off the glass beside her face, moody chiaroscuro lighting.`
+- **Angle 4 (`00:14 – 00:18`, Archive Vault — Midnight-Blue Velvet Blazer)**: `Cinematic 4K low-angle tracking shot of Karma walking between high metal archive shelves wearing a midnight-blue velvet blazer and holding a manila CASE FILE folder, ending with a subtle analog broadcast relay flicker.`
+
+## 2. Anon Broadcast Takeover & Briefcase Portal Prompts (`00:18 – 00:45`)
+- **Anon Swivel & Cigar Side-Profile (`00:18 – 00:38`)**: `Cinematic 4K shot inside an immaculate mahogany-paneled executive office behind the scenes of a broadcast studio. A warm stone fireplace crackles on the right; through an interior glass window in the background, blurred studio monitors glow humbly. A high-backed leather chair swivels 45 degrees from the back, revealing only the sharp side profile of Anon, a silver-templed old-school boss in a charcoal three-piece pinstripe suit with a lit cigar in his mouth and a ribbon of smoke rising.`
+- **The Briefcase Portal Dive (`00:38 – 00:45`)**: `Cinematic 4K close-up over Anon's pinstriped shoulder at the mahogany desk as his hands snap open the two brass latches of a vintage leather briefcase and lift the lid. Warm golden archival light and timecode static pour out of the open briefcase as the camera dives smoothly forward directly inside the briefcase to transition into the raw evidence video.`

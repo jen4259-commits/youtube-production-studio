@@ -51,6 +51,27 @@ The curated intro/outro is a draft with explicit source placeholders, not a full
 ## YouTube upload setup
 Before uploading, create a Google Cloud project and enable the YouTube Data API v3. Download your OAuth client file and save it as `client_secret.json` in the project root.
 
+## Episode assembler v10
+
+The macOS launcher accepts the same episode paths as the desktop project workflow:
+
+```bash
+./scripts/run_assemble_all_v10.command \
+  --ep EP-01 \
+  --dry-run \
+  --dir "$HOME/Desktop/JiNXd_V2_100_Episodes_SAFE" \
+  --host-media "$HOME/Desktop/JiNXd_100_Episodes_Master/HOST_MEDIA" \
+  --master-media "$HOME/Desktop/JiNXd_100_Episodes_Master"
+```
+
+Remove `--dry-run` only after narration, host media, caption cards, source citations, rights, and the production timeline are complete.
+
+## Episode source drafts
+
+Draft blueprints and SRT files are stored under `data/episodes/<EP-ID>/`.
+EP-02 assets are in `data/episodes/EP-02/`; the footage download command is
+local and should be run only after confirming reuse rights.
+
 ## Notes
 - Use CapCut TTS as the narration source.
 - Background music is ducked when narration is active.

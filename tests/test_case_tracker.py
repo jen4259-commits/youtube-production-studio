@@ -4,10 +4,45 @@ from tempfile import TemporaryDirectory
 
 from case_research import CHECKLIST_ITEMS, build_episode_script, tracker_claims
 from case_tracker import CaseRecord, parse_cases
-from scripts.assemble_all_episodes_v10 import build_parser, expand_media_roots
+from project_manager import Project
+from scripts.assemble_all_episodes_v10 import (
+    build_parser,
+    expand_media_roots,
+    find_subtitle,
+    main,
+    validate_episode,
+)
 
 
 class AssembleCommandTests(unittest.TestCase):
+    def test_episode_format_validation(self):
+        self.assertEqual(validate_episode("EP-01"), "EP-01")
+        self.assertEqual(validate_episode("EP-100"), "EP-100")
+        with self.assertRaises(ValueError):
+            validate_episode("episode-one")
+
+    def test_actual_render_requires_nonempty_timeline(self):
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            code = main([
+                "--ep", "EP-01",
+                "--dir", str(root),
+                "--host-media", str(root / "HOST_MEDIA"),
+                "--fix-black",
+            ])
+            self.assertEqual(code, 4)
+
+    def test_repository_srt_is_discovered_for_episode(self):
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            episode_dir = root / "EP-02"
+            episode_dir.mkdir()
+            srt = root / "data" / "episodes" / "EP-02" / "03_KARMA_CAPTIONS.srt"
+            srt.parent.mkdir(parents=True)
+            srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nTest\n", encoding="utf-8")
+            found = find_subtitle(episode_dir, root, "EP-02", None)
+            self.assertEqual(found, srt.resolve())
+
     def test_parser_accepts_master_media_and_all_launcher_options(self):
         args = build_parser().parse_args([
             "--ep", "EP-01",
@@ -37,6 +72,32 @@ class AssembleCommandTests(unittest.TestCase):
             self.assertIn((episode / "RAW_CLIPS").resolve(), roots)
             self.assertIn(host.resolve(), roots)
             self.assertIn((master / "EP-01" / "RAW_CLIPS").resolve(), roots)
+
+
+class ProjectModelTests(unittest.TestCase):
+    def test_timeline_rejects_negative_start_and_zero_duration(self):
+        with TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            asset_path = Path(temp_dir) / "source.mp4"
+            asset_path.write_bytes(b"test")
+            asset = project.add_asset("video", str(asset_path))
+
+            with self.assertRaisesRegex(ValueError, "start"):
+                project.add_timeline_item(asset["id"], -1, 5)
+            with self.assertRaisesRegex(ValueError, "duration"):
+                project.add_timeline_item(asset["id"], 0, 0)
+
+    def test_project_save_is_atomic_and_reloadable(self):
+        with TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            project.script = "Approved draft"
+            project.save()
+
+            loaded = Project.load(temp_dir)
+
+            self.assertEqual(loaded.name, "episode")
+            self.assertEqual(loaded.script, "Approved draft")
+            self.assertFalse((Path(temp_dir) / ".project.json.tmp").exists())
 
 
 class ParseCasesTests(unittest.TestCase):

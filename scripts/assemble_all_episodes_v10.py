@@ -53,15 +53,57 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dir", dest="episode_root", default=".")
     parser.add_argument("--host-media", dest="host_media")
     parser.add_argument("--master-media", dest="master_media")
+    parser.add_argument("--duration", type=float, default=1800.0)
+    parser.add_argument("--subtitle", dest="subtitle")
     return parser
+
+
+def validate_episode(episode: str) -> str:
+    if not episode.startswith("EP-") or not episode[3:].isdigit():
+        raise ValueError("Episode must use EP-NN or EP-NNN format.")
+    return episode
+
+
+def find_subtitle(
+    episode_dir: Path,
+    episode_root: Path,
+    episode: str,
+    explicit_subtitle: str | None,
+) -> Path | None:
+    if explicit_subtitle:
+        path = Path(explicit_subtitle).expanduser().resolve()
+        return path if path.is_file() else None
+
+    candidates = [
+        episode_dir / "07_CAPTIONS" / "captions.srt",
+        episode_dir / "07_CAPTIONS" / "KARMA_CAPTIONS.srt",
+        episode_dir / "03_KARMA_CAPTIONS.srt",
+        episode_root / "data" / "episodes" / episode / "03_KARMA_CAPTIONS.srt",
+        episode_root / "episodes" / episode / "03_KARMA_CAPTIONS.srt",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.duration <= 0 or args.duration > 86400:
+        print("[ERROR] --duration must be greater than zero and at most 86400 seconds.", file=sys.stderr)
+        return 2
+    try:
+        episode = validate_episode(args.ep or "EP-01")
+    except ValueError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
+
     episode_root = Path(args.episode_root).expanduser().resolve()
-    episode = args.ep or "EP-01"
     episode_dir = episode_root / episode
-    episode_dir.mkdir(parents=True, exist_ok=True)
+    if not args.dry_run:
+        episode_dir.mkdir(parents=True, exist_ok=True)
+    elif not episode_dir.exists():
+        episode_dir.mkdir(parents=True, exist_ok=True)
 
     host_media = Path(args.host_media).expanduser().resolve() if args.host_media else episode_root / "HOST_MEDIA"
     master_media = Path(args.master_media).expanduser().resolve() if args.master_media else None
@@ -69,9 +111,10 @@ def main(argv: list[str] | None = None) -> int:
     voice_dir = episode_dir / "04_KARMA_VOICE"
     exports_dir = episode_dir / "08_EXPORTS"
     captions_dir = episode_dir / "07_CAPTIONS"
-    voice_dir.mkdir(parents=True, exist_ok=True)
-    exports_dir.mkdir(parents=True, exist_ok=True)
-    captions_dir.mkdir(parents=True, exist_ok=True)
+    if not args.dry_run:
+        voice_dir.mkdir(parents=True, exist_ok=True)
+        exports_dir.mkdir(parents=True, exist_ok=True)
+        captions_dir.mkdir(parents=True, exist_ok=True)
 
     scripts = sorted(voice_dir.rglob("*.txt"))
     media_roots = expand_media_roots(episode_dir, host_media, master_media)
@@ -83,33 +126,59 @@ def main(argv: list[str] | None = None) -> int:
     print("========================================================")
     print(f"[*] Found {len(scripts)} teleprompter script block(s).")
     print(f"[*] Found {len(raw_clips)} source raw clips for precision mapping.")
-    print("[*] Timeline duration locked: 1800.0s (30:00)")
+    print(f"[*] Timeline duration locked: {args.duration:.1f}s")
 
     export_path = exports_dir / f"{episode}_PICTURE_LOCK_ALL_CAPTIONS_BURNED.mp4"
     print(f"[*] Target master export: {export_path}")
 
     timeline_path = episode_dir / "precision_timeline.txt"
-    if not timeline_path.exists():
-        timeline_path.write_text("", encoding="utf-8")
-    subtitle_stream = captions_dir / "SUBTITLE_STREAM.mp4"
-    if not subtitle_stream.exists():
-        subtitle_stream.write_bytes(b"")
+    subtitle = find_subtitle(episode_dir, episode_root, episode, args.subtitle)
+
+    if not args.dry_run:
+        if not timeline_path.is_file():
+            print(
+                f"[ERROR] Missing prepared timeline: {timeline_path}",
+                file=sys.stderr,
+            )
+            return 4
+        if timeline_path.stat().st_size == 0:
+            print(f"[ERROR] Prepared timeline is empty: {timeline_path}", file=sys.stderr)
+            return 4
+        if not raw_clips and not host_media.is_dir():
+            print(
+                "[ERROR] No source video or host-media directory was found.",
+                file=sys.stderr,
+            )
+            return 4
 
     if shutil.which("ffmpeg") is None and not args.dry_run:
         print("[ERROR] ffmpeg was not found. Install ffmpeg before rendering.", file=sys.stderr)
         return 2
 
-    video_encoder = "libx264" if args.fix_black else "h264_videotoolbox"
+    video_encoder = "libx264" if args.fix_black or sys.platform != "darwin" else "h264_videotoolbox"
     ffmpeg_command = [
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(timeline_path),
-        "-i", str(subtitle_stream),
-        "-filter_complex",
-        "[0:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
-        "pad=1920:1080:(ow-iw)/2:(oh-ih)/2[v0];[v0][1:v]overlay=0:0[vout]",
-        "-map", "[vout]", "-map", "0:a?",
+    ]
+    if subtitle:
+        escaped_subtitle = str(subtitle).replace("'", "'\\''")
+        ffmpeg_command += [
+            "-filter_complex",
+            "[0:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
+            "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,"
+            f"subtitles='{escaped_subtitle}'[vout]",
+            "-map", "[vout]", "-map", "0:a?",
+        ]
+    else:
+        ffmpeg_command += [
+            "-filter_complex",
+            "[0:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
+            "pad=1920:1080:(ow-iw)/2:(oh-ih)/2[vout]",
+            "-map", "[vout]", "-map", "0:a?",
+        ]
+    ffmpeg_command += [
         "-c:v", video_encoder, "-b:v", "8500k", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", "-c:a", "aac", "-b:a", "320k",
-        "-ar", "48000", "-t", "1800", str(export_path),
+        "-ar", "48000", "-t", str(args.duration), str(export_path),
     ]
 
     if args.dry_run:

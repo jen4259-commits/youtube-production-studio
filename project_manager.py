@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import json
 import shutil
+import os
 from typing import List, Dict, Any
 
 
@@ -49,14 +50,20 @@ class Project:
         asset = self.get_asset_by_id(asset_id)
         if asset is None:
             raise ValueError(f"Unknown asset: {asset_id}")
+        start = float(start)
+        duration = float(duration)
+        if start < 0:
+            raise ValueError("Timeline start must be zero or greater.")
+        if duration <= 0:
+            raise ValueError("Timeline duration must be greater than zero.")
 
         if role is None and asset["type"] == "audio":
             role = "narration"
 
         self.timeline.append({
             "asset_id": asset_id,
-            "start": float(start),
-            "duration": float(duration),
+            "start": start,
+            "duration": duration,
             "role": role or "video",
         })
 
@@ -71,8 +78,14 @@ class Project:
             "timeline": self.timeline,
             "script": self.script,
         }
-        with open(self.root / file_name, "w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2)
+        destination = self.root / file_name
+        temporary = destination.with_name(f".{destination.name}.tmp")
+        try:
+            with open(temporary, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2)
+            os.replace(temporary, destination)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     @classmethod
     def load(cls, base_dir: str, file_name: str = "project.json"):

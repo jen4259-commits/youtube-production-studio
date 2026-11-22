@@ -155,19 +155,21 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
         final_audio = CompositeAudioClip(audio_clips).set_duration(total_duration)
         final_video = final_video.set_audio(final_audio)
 
-    final_video.write_videofile(
-        str(output),
-        fps=fps,
-        codec="libx264",
-        audio_codec="aac",
-        temp_audiofile=str(output.with_suffix(".temp-audio.m4a")),
-        remove_temp=True,
-    )
-
-    for clip in opened:
-        try:
-            clip.close()
-        except Exception:
-            pass
+    try:
+        final_video.write_videofile(
+            str(output),
+            fps=fps,
+            codec="libx264",
+            audio_codec="aac",
+            temp_audiofile=str(output.with_suffix(".temp-audio.m4a")),
+            remove_temp=True,
+        )
+    finally:
+        final_video.close()
+        for clip in opened:
+            try:
+                clip.close()
+            except Exception:
+                pass
 
     return str(output)

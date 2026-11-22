@@ -258,7 +258,7 @@ class ProductionStudio(QMainWindow):
             QMessageBox.warning(self, "Missing file", "The selected file no longer exists.")
             return
 
-        self.media_player.setMedia(QUrl.fromLocalFile(path))
+        self.media_player.setSource(QUrl.fromLocalFile(path))
         self.media_player.setVideoOutput(self.video_widget)
         self.media_player.play()
 

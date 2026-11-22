@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 from google.oauth2.credentials import Credentials
@@ -12,18 +11,25 @@ SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 
 def get_authenticated_service():
     creds = None
+    project_root = Path.cwd()
+    token_path = project_root / "token.json"
+    client_secret_path = project_root / "client_secret.json"
 
-    if os.path.exists("token.json"):
-        creds = Credentials.from_authorized_user_file("token.json", SCOPES)
+    if token_path.is_file():
+        creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            flow = InstalledAppFlow.from_client_secrets_file("client_secret.json", SCOPES)
+            if not client_secret_path.is_file():
+                raise FileNotFoundError(
+                    "YouTube OAuth client_secret.json was not found in the project root."
+                )
+            flow = InstalledAppFlow.from_client_secrets_file(str(client_secret_path), SCOPES)
             creds = flow.run_local_server(port=0)
 
-        with open("token.json", "w", encoding="utf-8") as token:
+        with open(token_path, "w", encoding="utf-8") as token:
             token.write(creds.to_json())
 
     return build("youtube", "v3", credentials=creds)
@@ -33,6 +39,8 @@ def upload_to_youtube(video_path: str, title: str, description: str, privacy_sta
     video_file = Path(video_path)
     if not video_file.exists():
         raise FileNotFoundError(f"Video file not found: {video_path}")
+    if privacy_status not in {"private", "unlisted", "public"}:
+        raise ValueError("privacy_status must be private, unlisted, or public.")
 
     youtube = get_authenticated_service()
 

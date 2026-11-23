@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 import json
+import math
 import shutil
 import os
 from typing import List, Dict, Any
@@ -21,7 +22,7 @@ class Project:
 
     def _copy_asset_to_project(self, source_path: str) -> str:
         src = Path(source_path)
-        if not src.exists():
+        if not src.is_file():
             raise FileNotFoundError(f"File not found: {source_path}")
 
         dest_dir = self.root / "assets"
@@ -50,8 +51,13 @@ class Project:
         asset = self.get_asset_by_id(asset_id)
         if asset is None:
             raise ValueError(f"Unknown asset: {asset_id}")
-        start = float(start)
-        duration = float(duration)
+        try:
+            start = float(start)
+            duration = float(duration)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Timeline start and duration must be finite numbers.") from exc
+        if not math.isfinite(start) or not math.isfinite(duration):
+            raise ValueError("Timeline start and duration must be finite numbers.")
         if start < 0:
             raise ValueError("Timeline start must be zero or greater.")
         if duration <= 0:
@@ -82,7 +88,7 @@ class Project:
         temporary = destination.with_name(f".{destination.name}.tmp")
         try:
             with open(temporary, "w", encoding="utf-8") as f:
-                json.dump(payload, f, indent=2)
+                json.dump(payload, f, indent=2, allow_nan=False)
             os.replace(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
@@ -92,12 +98,18 @@ class Project:
         path = Path(base_dir) / file_name
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("Project file must contain a JSON object.")
+        assets = data.get("assets", [])
+        timeline = data.get("timeline", [])
+        if not isinstance(assets, list) or not isinstance(timeline, list):
+            raise ValueError("Project assets and timeline must be lists.")
 
         return cls(
             name=data.get("project_name", "untitled_project"),
             base_dir=base_dir,
-            assets=data.get("assets", []),
-            timeline=data.get("timeline", []),
+            assets=assets,
+            timeline=timeline,
             script=data.get("script", ""),
         )
 
@@ -110,4 +122,13 @@ class Project:
     def total_duration(self) -> float:
         if not self.timeline:
             return 0.0
-        return max(float(item["start"]) + float(item["duration"]) for item in self.timeline)
+        try:
+            duration = max(
+                float(item["start"]) + float(item["duration"])
+                for item in self.timeline
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Timeline entries must contain numeric start and duration values.") from exc
+        if not math.isfinite(duration) or duration < 0:
+            raise ValueError("Timeline duration must be finite and non-negative.")
+        return duration

@@ -20,8 +20,11 @@ def get_authenticated_service():
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
+            try:
+                creds.refresh(Request())
+            except Exception:
+                creds = None
+        if not creds or not creds.valid:
             if not client_secret_path.is_file():
                 raise FileNotFoundError(
                     "YouTube OAuth client_secret.json was not found in the project root."
@@ -37,10 +40,14 @@ def get_authenticated_service():
 
 def upload_to_youtube(video_path: str, title: str, description: str, privacy_status: str = "private"):
     video_file = Path(video_path)
-    if not video_file.exists():
+    if not video_file.is_file():
         raise FileNotFoundError(f"Video file not found: {video_path}")
     if privacy_status not in {"private", "unlisted", "public"}:
         raise ValueError("privacy_status must be private, unlisted, or public.")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("title must be a non-empty string.")
+    if len(title) > 100:
+        raise ValueError("YouTube titles are limited to 100 characters.")
 
     youtube = get_authenticated_service()
 

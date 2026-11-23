@@ -1,4 +1,5 @@
 from pathlib import Path
+import math
 from moviepy.editor import (
     AudioFileClip,
     ColorClip,
@@ -72,6 +73,10 @@ def _ducked_audio(source_audio, timeline_start, duration, narration_intervals, d
 
 def render_project(project, output_path: str, width: int = 1920, height: int = 1080, fps: int = 30):
     output = Path(output_path)
+    if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        raise ValueError("Render width and height must be positive integers.")
+    if not isinstance(fps, (int, float)) or not math.isfinite(float(fps)) or fps <= 0:
+        raise ValueError("Render fps must be finite and greater than zero.")
     output.parent.mkdir(parents=True, exist_ok=True)
 
     total_duration = project.total_duration()

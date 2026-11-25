@@ -10,6 +10,7 @@ from scripts.assemble_all_episodes_v10 import (
     expand_media_roots,
     find_subtitle,
     main,
+    validate_timeline,
     validate_episode,
 )
 
@@ -20,6 +21,45 @@ class AssembleCommandTests(unittest.TestCase):
         self.assertEqual(validate_episode("EP-100"), "EP-100")
         with self.assertRaises(ValueError):
             validate_episode("episode-one")
+        with self.assertRaises(ValueError):
+            validate_episode("EP-1")
+        with self.assertRaises(ValueError):
+            validate_episode("EP-1000")
+
+    def test_actual_render_rejects_missing_timeline_sources(self):
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            episode_dir = root / "EP-01"
+            episode_dir.mkdir()
+            (episode_dir / "precision_timeline.txt").write_text(
+                "file '/missing/source.mp4'\n", encoding="utf-8"
+            )
+            code = main([
+                "--ep", "EP-01",
+                "--dir", str(root),
+                "--host-media", str(root / "missing-host"),
+                "--fix-black",
+            ])
+            self.assertEqual(code, 4)
+
+    def test_timeline_validation_rejects_missing_source(self):
+        with TemporaryDirectory() as temp_dir:
+            timeline = Path(temp_dir) / "precision_timeline.txt"
+            timeline.write_text("file 'missing.mp4'\n", encoding="utf-8")
+            with self.assertRaises(FileNotFoundError):
+                validate_timeline(timeline)
+
+    def test_dry_run_does_not_create_episode_directory(self):
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            code = main([
+                "--ep", "EP-99",
+                "--dir", str(root),
+                "--dry-run",
+                "--host-media", str(root / "HOST_MEDIA"),
+            ])
+            self.assertEqual(code, 0)
+            self.assertFalse((root / "EP-99").exists())
 
     def test_actual_render_requires_nonempty_timeline(self):
         with TemporaryDirectory() as temp_dir:
@@ -98,6 +138,18 @@ class ProjectModelTests(unittest.TestCase):
             self.assertEqual(loaded.name, "episode")
             self.assertEqual(loaded.script, "Approved draft")
             self.assertFalse((Path(temp_dir) / ".project.json.tmp").exists())
+
+    def test_timeline_rejects_nan_and_infinite_numbers(self):
+        with TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            asset_path = Path(temp_dir) / "source.mp4"
+            asset_path.write_bytes(b"test")
+            asset = project.add_asset("video", str(asset_path))
+
+            with self.assertRaisesRegex(ValueError, "finite"):
+                project.add_timeline_item(asset["id"], float("nan"), 5)
+            with self.assertRaisesRegex(ValueError, "finite"):
+                project.add_timeline_item(asset["id"], 0, float("inf"))
 
 
 class ParseCasesTests(unittest.TestCase):

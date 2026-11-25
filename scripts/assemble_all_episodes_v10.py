@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import math
+import shlex
 import shutil
 import subprocess
 import sys
@@ -59,9 +61,54 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def validate_episode(episode: str) -> str:
+    if len(episode) not in {5, 6}:
+        raise ValueError("Episode must use EP-NN or EP-NNN format.")
     if not episode.startswith("EP-") or not episode[3:].isdigit():
         raise ValueError("Episode must use EP-NN or EP-NNN format.")
     return episode
+
+
+def validate_timeline(timeline_path: Path) -> list[Path]:
+    """Validate an ffmpeg concat timeline and return its referenced files."""
+    if not timeline_path.is_file():
+        raise FileNotFoundError(f"Missing prepared timeline: {timeline_path}")
+    if timeline_path.stat().st_size == 0:
+        raise ValueError(f"Prepared timeline is empty: {timeline_path}")
+
+    referenced: list[Path] = []
+    for line_number, raw_line in enumerate(
+        timeline_path.read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            fields = shlex.split(line)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid concat timeline syntax at line {line_number}: {exc}"
+            ) from exc
+        if not fields or fields[0] != "file":
+            continue
+        if len(fields) != 2:
+            raise ValueError(
+                f"Invalid concat timeline entry at line {line_number}: {raw_line}"
+            )
+        source = Path(fields[1]).expanduser()
+        if not source.is_absolute():
+            source = timeline_path.parent / source
+        source = source.resolve()
+        if not source.is_file():
+            raise FileNotFoundError(
+                f"Concat timeline line {line_number} references missing file: {source}"
+            )
+        referenced.append(source)
+
+    if not referenced:
+        raise ValueError(
+            f"Prepared timeline contains no file entries: {timeline_path}"
+        )
+    return referenced
 
 
 def find_subtitle(
@@ -89,7 +136,7 @@ def find_subtitle(
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.duration <= 0 or args.duration > 86400:
+    if not math.isfinite(args.duration) or args.duration <= 0 or args.duration > 86400:
         print("[ERROR] --duration must be greater than zero and at most 86400 seconds.", file=sys.stderr)
         return 2
     try:
@@ -100,10 +147,6 @@ def main(argv: list[str] | None = None) -> int:
 
     episode_root = Path(args.episode_root).expanduser().resolve()
     episode_dir = episode_root / episode
-    if not args.dry_run:
-        episode_dir.mkdir(parents=True, exist_ok=True)
-    elif not episode_dir.exists():
-        episode_dir.mkdir(parents=True, exist_ok=True)
 
     host_media = Path(args.host_media).expanduser().resolve() if args.host_media else episode_root / "HOST_MEDIA"
     master_media = Path(args.master_media).expanduser().resolve() if args.master_media else None
@@ -111,10 +154,6 @@ def main(argv: list[str] | None = None) -> int:
     voice_dir = episode_dir / "04_KARMA_VOICE"
     exports_dir = episode_dir / "08_EXPORTS"
     captions_dir = episode_dir / "07_CAPTIONS"
-    if not args.dry_run:
-        voice_dir.mkdir(parents=True, exist_ok=True)
-        exports_dir.mkdir(parents=True, exist_ok=True)
-        captions_dir.mkdir(parents=True, exist_ok=True)
 
     scripts = sorted(voice_dir.rglob("*.txt"))
     media_roots = expand_media_roots(episode_dir, host_media, master_media)
@@ -135,20 +174,28 @@ def main(argv: list[str] | None = None) -> int:
     subtitle = find_subtitle(episode_dir, episode_root, episode, args.subtitle)
 
     if not args.dry_run:
-        if not timeline_path.is_file():
-            print(
-                f"[ERROR] Missing prepared timeline: {timeline_path}",
-                file=sys.stderr,
-            )
+        try:
+            validate_timeline(timeline_path)
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
             return 4
-        if timeline_path.stat().st_size == 0:
-            print(f"[ERROR] Prepared timeline is empty: {timeline_path}", file=sys.stderr)
-            return 4
-        if not raw_clips and not host_media.is_dir():
+        if not raw_clips:
             print(
                 "[ERROR] No source video or host-media directory was found.",
                 file=sys.stderr,
             )
+            return 4
+        if args.subtitle and subtitle is None:
+            print(f"[ERROR] Subtitle file was not found: {args.subtitle}", file=sys.stderr)
+            return 4
+
+        try:
+            episode_dir.mkdir(parents=True, exist_ok=True)
+            voice_dir.mkdir(parents=True, exist_ok=True)
+            exports_dir.mkdir(parents=True, exist_ok=True)
+            captions_dir.mkdir(parents=True, exist_ok=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"[ERROR] Could not prepare episode directories: {exc}", file=sys.stderr)
             return 4
 
     if shutil.which("ffmpeg") is None and not args.dry_run:
@@ -184,7 +231,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print("[DRY-RUN] " + " ".join(ffmpeg_command))
     else:
-        result = subprocess.run(ffmpeg_command)
+        try:
+            result = subprocess.run(ffmpeg_command)
+        except OSError as exc:
+            print(f"[ERROR] Could not start ffmpeg: {exc}", file=sys.stderr)
+            return 2
         if result.returncode != 0:
             print(f"[ERROR] ffmpeg exited with status {result.returncode}.", file=sys.stderr)
             return result.returncode

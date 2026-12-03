@@ -4,6 +4,12 @@ from tempfile import TemporaryDirectory
 
 from case_research import CHECKLIST_ITEMS, build_episode_script, tracker_claims
 from case_tracker import CaseRecord, parse_cases
+from episode_blueprint import (
+    build_episode_blueprint,
+    build_master_tracker_blueprint,
+    write_episode_blueprint,
+    write_master_tracker_blueprint,
+)
 from project_manager import Project
 from scripts.assemble_all_episodes_v10 import (
     build_parser,
@@ -197,6 +203,64 @@ class CaseResearchWorkflowTests(unittest.TestCase):
     def test_fact_check_checklist_is_defined(self):
         self.assertGreaterEqual(len(CHECKLIST_ITEMS), 5)
         self.assertIn("rights", [item_id for item_id, _ in CHECKLIST_ITEMS])
+
+    def test_blueprint_contains_rights_aware_production_sections(self):
+        blueprint = build_episode_blueprint(self.case)
+
+        for section in (
+            "Source and rights ledger",
+            "Timestamped scene and clip plan",
+            "Three-host narration cues",
+            "Content warnings and platform review",
+            "Local render and caption settings",
+            "Cleanup and release checklist",
+        ):
+            self.assertIn(section, blueprint)
+        self.assertIn("A video link label", blueprint)
+        self.assertIn("RESEARCH DRAFT", blueprint)
+        self.assertIn("Never delete original source files", blueprint)
+        self.assertIn("does not publish or upload", blueprint)
+
+    def test_blueprint_writer_creates_project_local_markdown(self):
+        with TemporaryDirectory() as temp_dir:
+            path = write_episode_blueprint(self.case, Path(temp_dir) / "episode_blueprint.md")
+
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.read_text(encoding="utf-8"), build_episode_blueprint(self.case))
+
+    def test_master_tracker_blueprint_keeps_claims_unverified_and_ignores_download_command(self):
+        record = {
+            "Episode_ID": "EP-01",
+            "Case_Name_And_Title": "Sample matter",
+            "Volume": "Vol 1",
+            "Jurisdiction_And_Docket": "Sample County (Case 123)",
+            "Official_Narrative_Claim": "Tracker narrative",
+            "Video_Or_Forensic_Contradiction": "Tracker contradiction",
+            "Verified_Legal_Outcome": "Tracker outcome",
+            "Primary_Video_Source": "Watch Video",
+            "Primary_Docket_Or_Report_Source": "View Report",
+            "One_Click_yt_dlp_Command": 'yt-dlp "https://www.youtube.com/watch?v=example"',
+            "Viewer_Advisories": "Review content warning",
+            "Netflix_Render_Specifications": "4K request",
+        }
+
+        blueprint = build_master_tracker_blueprint(record)
+
+        self.assertIn("Status: RESEARCH DRAFT", blueprint)
+        self.assertIn("Tracker contradiction", blueprint)
+        self.assertIn("<https://www.youtube.com/watch?v=example>", blueprint)
+        self.assertIn("RIGHTS NOT REVIEWED", blueprint)
+        self.assertIn("one-click downloader command was not included or executed", blueprint)
+        self.assertNotIn("yt-dlp", blueprint)
+        self.assertIn("No Netflix-grade or 4K capability is implied", blueprint)
+
+    def test_master_tracker_writer_refuses_to_overwrite(self):
+        with TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "episode_blueprint.md"
+            path.write_text("Existing draft", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                write_master_tracker_blueprint({"Episode_ID": "EP-01", "Case_Name_And_Title": "Example"}, path)
+            self.assertEqual(path.read_text(encoding="utf-8"), "Existing draft")
 
 
 if __name__ == "__main__":

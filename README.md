@@ -7,6 +7,7 @@ Desktop app for creating YouTube videos from footage, narration, images, and mus
 - Load episode cases from the public Google Sheets case tracker
 - Preview the selected case's tracker details in the app
 - Import a case into a project shell in one click, with case metadata, a research brief, and a curated intro/body/outro script draft
+- Generate an editable episode blueprint with a source/rights ledger, timestamped scene plan, three-host cue slots, overlays, platform-review prompts, and local render/caption settings
 - Use an editable fact-check checklist saved with the active project
 - Review each tracker field's verification badge; claims start **UNVERIFIED** and require a source citation before they can be marked **VERIFIED**
 - Add a clearly marked case research title card to the end of the project timeline
@@ -45,8 +46,11 @@ Desktop app for creating YouTube videos from footage, narration, images, and mus
 3. Work through the fact-check checklist. It is saved in `research_status.json` within the active case project.
 4. Review the tracker-claim table. Every non-empty tracker field starts **UNVERIFIED**. Enter a primary-source citation or reference in the third column; only then can you mark that item **VERIFIED**. Verification badges record the producer's review and are not an independent fact-check.
 5. Review primary records and source footage, add media to the project, complete the script's source log, and clear reuse rights before rendering or uploading.
+6. Choose **Edit/export episode blueprint** for the imported case to revise `episode_blueprint.md` in the project or export a Markdown copy. Tracker URLs remain research references; document permission and provenance for each source before using footage.
+7. Generate draft blueprints from the separate 100-episode master tracker with `python3 scripts/generate_episode_blueprints.py --dry-run`, then omit `--dry-run` to create missing `data/episodes/EP-##/episode_blueprint.md` files. Existing blueprint files are never overwritten.
 
 The curated intro/outro is a draft with explicit source placeholders, not a fully fact-checked narration. The case-card feature adds a conspicuously labeled placeholder graphic, not source footage or evidence. The workflow does not download the tracker’s linked media, verify the spreadsheet's assertions, clear reuse rights, render a finished episode, or publish/upload anything.
+The blueprint is a planning worksheet, not automated research, platform compliance advice, rights clearance, or a finished edit. Cleanup defaults to generated intermediates only; original media, case records, and research files are not deleted by this workflow.
 
 ## YouTube upload setup
 Before uploading, create a Google Cloud project and enable the YouTube Data API v3. Download your OAuth client file and save it as `client_secret.json` in the project root.

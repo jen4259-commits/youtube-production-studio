@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from case_research import CHECKLIST_ITEMS, build_episode_script, tracker_claims
 from case_tracker import CaseRecord, SHEET_URL
 from case_tracker_ui import CaseTrackerPanel
+from episode_blueprint import write_episode_blueprint
 from ui import ProductionStudio
 
 
@@ -72,6 +73,7 @@ class CaseTrackerStudio(ProductionStudio):
         self.tracker_panel.start_requested.connect(self.start_case_project)
         self.tracker_panel.script_template_requested.connect(self.fill_script_template)
         self.tracker_panel.timeline_card_requested.connect(self.add_case_card_to_timeline)
+        self.tracker_panel.blueprint_requested.connect(self.edit_episode_blueprint)
         self.main_layout.insertWidget(0, self.tracker_panel)
 
     def start_case_project(self, case: CaseRecord):
@@ -128,6 +130,7 @@ class CaseTrackerStudio(ProductionStudio):
         (self.project.root / "research_status.json").write_text(
             json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        write_episode_blueprint(case, self.project.root / "episode_blueprint.md")
         self.project.save()
         self.tracker_panel.set_project(self.project.root, case)
         self.refresh_assets()
@@ -138,6 +141,58 @@ class CaseTrackerStudio(ProductionStudio):
             "Case imported into project shell",
             f"Created {self.project.root}\n\nThe project includes case metadata, a research brief, curated intro/outro script draft, and an editable fact-check checklist. Tracker claims are UNVERIFIED until you add evidence citations and mark them verified.",
         )
+
+    def edit_episode_blueprint(self, case: CaseRecord):
+        if self.project is None or self.tracker_panel.project_case_id != case.case_id:
+            QMessageBox.warning(self, "No active case project", "Import this case into a project shell before editing its blueprint.")
+            return
+
+        from PyQt6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QPushButton, QTextEdit, QVBoxLayout
+
+        blueprint_path = self.project.root / "episode_blueprint.md"
+        editor_dialog = QDialog(self)
+        editor_dialog.setWindowTitle(f"Episode Blueprint — {case.name}")
+        editor_dialog.resize(900, 700)
+        layout = QVBoxLayout(editor_dialog)
+        editor = QTextEdit()
+        editor.setPlainText(blueprint_path.read_text(encoding="utf-8"))
+        layout.addWidget(editor)
+
+        buttons = QHBoxLayout()
+        save_button = QPushButton("Save to project")
+        export_button = QPushButton("Export copy…")
+        close_button = QPushButton("Close")
+        buttons.addWidget(save_button)
+        buttons.addWidget(export_button)
+        buttons.addStretch(1)
+        buttons.addWidget(close_button)
+        layout.addLayout(buttons)
+
+        def save_project_blueprint():
+            try:
+                blueprint_path.write_text(editor.toPlainText(), encoding="utf-8")
+                self.log(f"Saved editable episode blueprint: {blueprint_path}")
+            except OSError as exc:
+                QMessageBox.warning(editor_dialog, "Could not save blueprint", str(exc))
+
+        def export_blueprint():
+            export_path, _ = QFileDialog.getSaveFileName(
+                editor_dialog,
+                "Export episode blueprint",
+                f"{self.project.name}-episode-blueprint.md",
+                "Markdown files (*.md);;All files (*)",
+            )
+            if not export_path:
+                return
+            try:
+                Path(export_path).write_text(editor.toPlainText(), encoding="utf-8")
+            except OSError as exc:
+                QMessageBox.warning(editor_dialog, "Could not export blueprint", str(exc))
+
+        save_button.clicked.connect(save_project_blueprint)
+        export_button.clicked.connect(export_blueprint)
+        close_button.clicked.connect(editor_dialog.accept)
+        editor_dialog.exec()
 
     def fill_script_template(self, case: CaseRecord):
         if self.script_box.toPlainText().strip():

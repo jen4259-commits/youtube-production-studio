@@ -30,6 +30,7 @@ class CaseTrackerPanel(QWidget):
     start_requested = pyqtSignal(object)
     script_template_requested = pyqtSignal(object)
     timeline_card_requested = pyqtSignal(object)
+    blueprint_requested = pyqtSignal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -66,6 +67,10 @@ class CaseTrackerPanel(QWidget):
         self.timeline_button.setEnabled(False)
         self.timeline_button.clicked.connect(self.add_case_card)
         action_row.addWidget(self.timeline_button)
+        self.blueprint_button = QPushButton("Edit/export episode blueprint")
+        self.blueprint_button.setEnabled(False)
+        self.blueprint_button.clicked.connect(self.edit_episode_blueprint)
+        action_row.addWidget(self.blueprint_button)
         layout.addLayout(action_row)
 
         layout.addWidget(QLabel("Fact-check checklist (saved to the active case project)"))
@@ -124,6 +129,7 @@ class CaseTrackerPanel(QWidget):
             self.start_button.setEnabled(False)
             self.script_button.setEnabled(False)
             self.timeline_button.setEnabled(False)
+            self.blueprint_button.setEnabled(False)
             self.details.setPlainText(f"Could not load the tracker: {exc}\n\nCheck your internet connection and confirm the Google Sheet is shared for viewing.")
             self.claim_table.setRowCount(0)
         finally:
@@ -138,6 +144,7 @@ class CaseTrackerPanel(QWidget):
     def set_project(self, root: str | Path | None, case: CaseRecord | None):
         self.project_root = Path(root) if root is not None else None
         self.project_case_id = case.case_id if self.project_root is not None and case is not None else None
+        self.blueprint_button.setEnabled(self.project_case_id == getattr(self.selected_case(), "case_id", None))
         selected = self.selected_case()
         if selected is not None:
             self._render_research_controls(selected)
@@ -145,9 +152,11 @@ class CaseTrackerPanel(QWidget):
     def show_selected_case(self, index: int):
         if not 0 <= index < len(self.cases):
             self.claim_table.setRowCount(0)
+            self.blueprint_button.setEnabled(False)
             self._update_verification_controls()
             return
         case = self.cases[index]
+        self.blueprint_button.setEnabled(self.project_root is not None and self.project_case_id == case.case_id)
         fields = (
             ("Category", case.category),
             ("Jurisdiction", case.jurisdiction),
@@ -309,3 +318,8 @@ class CaseTrackerPanel(QWidget):
         case = self.selected_case()
         if case is not None:
             self.timeline_card_requested.emit(case)
+
+    def edit_episode_blueprint(self):
+        case = self.selected_case()
+        if case is not None and self.project_root is not None and self.project_case_id == case.case_id:
+            self.blueprint_requested.emit(case)

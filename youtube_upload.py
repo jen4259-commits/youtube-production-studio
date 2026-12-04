@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Callable
 
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -7,6 +8,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024
 
 
 def get_authenticated_service():
@@ -38,7 +40,13 @@ def get_authenticated_service():
     return build("youtube", "v3", credentials=creds)
 
 
-def upload_to_youtube(video_path: str, title: str, description: str, privacy_status: str = "private"):
+def upload_to_youtube(
+    video_path: str,
+    title: str,
+    description: str,
+    privacy_status: str = "private",
+    progress_callback: Callable[[float], None] | None = None,
+):
     video_file = Path(video_path)
     if not video_file.is_file():
         raise FileNotFoundError(f"Video file not found: {video_path}")
@@ -65,7 +73,7 @@ def upload_to_youtube(video_path: str, title: str, description: str, privacy_sta
 
     media = MediaFileUpload(
         str(video_file),
-        chunksize=-1,
+        chunksize=UPLOAD_CHUNK_SIZE,
         resumable=True,
         mimetype="video/mp4",
     )
@@ -76,4 +84,9 @@ def upload_to_youtube(video_path: str, title: str, description: str, privacy_sta
         media_body=media,
     )
 
-    return request.execute()
+    response = None
+    while response is None:
+        status, response = request.next_chunk(num_retries=3)
+        if status is not None and progress_callback is not None:
+            progress_callback(status.progress())
+    return response

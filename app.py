@@ -10,7 +10,14 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from case_research import CHECKLIST_ITEMS, build_episode_script, tracker_claims
+from case_research import (
+    CHECKLIST_ITEMS,
+    build_case_research_instruction,
+    build_case_research_query,
+    build_episode_script,
+    tracker_claims,
+    tracker_lead_urls,
+)
 from case_tracker import CaseRecord, SHEET_URL
 from case_tracker_ui import CaseTrackerPanel
 from ui import ProductionStudio
@@ -70,11 +77,15 @@ class CaseTrackerStudio(ProductionStudio):
         self.setWindowTitle("YouTube Production Studio — Case Tracker")
         self.tracker_panel = CaseTrackerPanel(self)
         self.tracker_panel.start_requested.connect(self.start_case_project)
+        self.tracker_panel.research_requested.connect(self.research_and_compile_case)
         self.tracker_panel.script_template_requested.connect(self.fill_script_template)
         self.tracker_panel.timeline_card_requested.connect(self.add_case_card_to_timeline)
         self.main_layout.insertWidget(0, self.tracker_panel)
 
-    def start_case_project(self, case: CaseRecord):
+    def start_case_project(self, case: CaseRecord, show_message: bool = True):
+        if self.project is not None:
+            self.save_case_details()
+
         base_slug = project_slug(f"{case.case_id}-{case.name}")
         projects_dir = Path("projects")
         projects_dir.mkdir(parents=True, exist_ok=True)
@@ -116,6 +127,17 @@ class CaseTrackerStudio(ProductionStudio):
         template = build_episode_script(case)
         self.project.script = template
         self.script_box.setPlainText(template)
+        self.case_name_input.setText(case.name)
+        self.episode_name_input.setText(f"{case.case_id} - {case.name}")
+        self.case_status_input.setText("Research pending primary-source verification")
+        self.outcome_input.setText("Pending primary-source verification")
+        self.research_notes_input.setPlainText(
+            "All tracker entries are unverified research leads. Confirm the full case timeline, "
+            "verdict, sentence, appeal disposition, responses, and source provenance against "
+            "primary records. Footage reuse rights are not established."
+        )
+        self.target_minutes_input.setValue(30)
+        self.save_case_details()
         state = {
             "case_id": case.case_id,
             "checklist": {item_id: False for item_id, _ in CHECKLIST_ITEMS},
@@ -133,11 +155,46 @@ class CaseTrackerStudio(ProductionStudio):
         self.refresh_assets()
         self.refresh_timeline()
         self.log(f"Imported {case.case_id} into {self.project.root}; curated intro/outro added to the script editor; all tracker claims start unverified.")
-        QMessageBox.information(
-            self,
-            "Case imported into project shell",
-            f"Created {self.project.root}\n\nThe project includes case metadata, a research brief, curated intro/outro script draft, and an editable fact-check checklist. Tracker claims are UNVERIFIED until you add evidence citations and mark them verified.",
-        )
+        if show_message:
+            QMessageBox.information(
+                self,
+                "Case imported into project shell",
+                f"Created {self.project.root}\n\nThe project includes case metadata, a research brief, curated intro/outro script draft, and an editable fact-check checklist. Tracker claims are UNVERIFIED until you add evidence citations and mark them verified.",
+            )
+
+    def research_and_compile_case(self, case: CaseRecord):
+        self.start_case_project(case, show_message=False)
+        if self.project is None:
+            return
+
+        self.archive_query_input.setText(build_case_research_query(case))
+        self.ai_instruction_input.setText(build_case_research_instruction(case))
+        self.project.case_info["research_prompt"] = self.ai_instruction_input.text()
+        existing_urls = {source.get("url") for source in self.project.sources}
+        for url, label in tracker_lead_urls(case):
+            if url in existing_urls:
+                continue
+            try:
+                self.project.add_source(
+                    title=f"Tracker lead: {label}",
+                    url=url,
+                    publisher="Case tracker",
+                    source_type="tracker lead",
+                    notes=(
+                        "Unverified link supplied by the case tracker. The page may be fetched for "
+                        "research text only; no footage or other media is downloaded, and reuse "
+                        "rights remain unverified."
+                    ),
+                )
+                existing_urls.add(url)
+            except ValueError as exc:
+                self.log(f"Skipped invalid tracker source URL {url}: {exc}")
+        self.project.case_info["research_compile_only"] = True
+        self.project.case_info["research_compilation_status"] = "running"
+        self.project.save()
+        self.tabs.setCurrentIndex(1)
+        self.workflow_stack.setCurrentIndex(3)
+        self.research_and_build_episode()
 
     def fill_script_template(self, case: CaseRecord):
         if self.script_box.toPlainText().strip():

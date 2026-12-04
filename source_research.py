@@ -891,6 +891,7 @@ async def research_and_draft_episode(
     providers: Iterable[str] | None = None,
     rows_per_provider: int = 4,
     max_sources_for_ai: int = 10,
+    seed_urls: Iterable[str] = (),
 ) -> EpisodeResearchResult:
     """Search, fetch, and draft scenes from retrieved source text without downloading media."""
     if not instruction.strip():
@@ -913,6 +914,29 @@ async def research_and_draft_episode(
         providers=providers,
         rows_per_provider=rows_per_provider,
     )
+    existing_urls = {source.url for source in report.sources}
+    urls_to_fetch = list(dict.fromkeys(
+        str(url).strip()
+        for url in seed_urls
+        if str(url).strip() and str(url).strip() not in existing_urls
+    ))
+    if urls_to_fetch:
+        seed_results = await engine.fetch_many(urls_to_fetch)
+        failed_seeds = []
+        seeded_sources = []
+        for source in seed_results:
+            if isinstance(source, dict):
+                failed_seeds.append(source)
+            elif source.url not in existing_urls:
+                seeded_sources.append(source)
+                existing_urls.add(source.url)
+        report.sources = seeded_sources + report.sources
+        if failed_seeds:
+            report.provider_errors["tracker_leads"] = json.dumps(
+                failed_seeds,
+                ensure_ascii=False,
+            )
+
     usable_sources = [
         source for source in report.sources if source.content.strip()
     ][:int(max_sources_for_ai)]

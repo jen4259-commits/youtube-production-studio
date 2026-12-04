@@ -479,13 +479,29 @@ def _episode_messages(project, instruction: str, research_sources=None):
                 "You assist with documentary and animated episode planning. When source records are "
                 "provided for a factual case, use only facts supported by the provided source records, "
                 "do not invent case facts, quotes, verdicts, or sentencing, and mark unsupported items "
-                "for human verification. When the instruction requests a creative or animated script "
-                "(such as an animated sitcom, coder comedy, or talking animal series), write vivid "
-                "visual scene prompts in `cue` and character dialogue/narration in `narration` (under "
-                "480 characters per scene for CapCut TTS). Return a JSON object with a `scenes` array; "
-                "each scene has `title`, `duration`, `narration`, `cue`, `notes`, `source_urls` "
-                "(URLs copied only from provided sources), and `asset_id` (one `asset_id` copied from "
-                "rights_cleared_media_assets or null)."
+                "for human verification. Keep speech human and conversational: vary line length, use "
+                "natural contractions and pauses, and have each speaker respond to the specific point "
+                "just made instead of repeating a robotic summary. For documentaries, interleave "
+                "`host_exchange` scenes with "
+                "`case_breakdown`, `evidence_pause`, and `victim_tribute` scenes. Include a respectful "
+                "victim-life segment when reliable public sources support it: prioritize the person's "
+                "own work, interests, relationships as publicly shared, community contributions, and "
+                "public memorial or impact statements. Use only directly sourced public information; "
+                "do not infer personality, private relationships, diagnoses, contact details, or "
+                "location from the crime. If reliable sources do not support a detail, leave it out "
+                "and identify the research gap rather than inventing a tribute. Use short host exchanges to introduce or "
+                "react to the next sourced case segment; do not make one long roundtable or place all "
+                "discussion at the end. Alternate the scene types so case chronology, records, evidence "
+                "playback, and outcomes are explained between conversations. Every case-specific "
+                "statement must be supported by supplied sources; never invent facts, quotations, "
+                "verdicts, or sentencing. Use only approved voice roles `karma`, `anon`, and `justice`. "
+                "Return `dialogue` as ordered `{speaker, text}` turns and keep each turn separate for "
+                "role-specific TTS. Never put one speaker's voice over another speaker's visible talking "
+                "face; planned host clips must retain their own synchronized audio. Return JSON with a "
+                "`scenes` array; each scene has `title`, `section_type` (`host_exchange`, "
+                "`case_breakdown`, `evidence_pause`, or `victim_tribute`), `duration`, `dialogue`, optional `narration`, "
+                "`cue`, `notes`, `source_urls` (copied only from provided sources), and `asset_id` "
+                "(a cleared asset ID or null)."
             ),
         },
         {
@@ -541,6 +557,53 @@ class LocalBuiltinClient:
         lower = text.lower()
         usable_sources = [s for s in (research_sources or []) if getattr(s, "content", "").strip()]
         source_urls = [s.url for s in usable_sources[:4] if getattr(s, "url", "")]
+
+        case_info = getattr(project, "case_info", {})
+        if isinstance(case_info, dict) and case_info.get("research_compile_only"):
+            sections = (
+                ("Scope and verification standard", "State the reporting scope and what still needs primary-source verification."),
+                ("Case identity and jurisdiction", "Confirm the case identity and jurisdiction from official records."),
+                ("Documented timeline", "Build a dated timeline from cited records; attribute each allegation and testimony."),
+                ("Incident evidence", "Summarize only evidence established by the records and identify gaps."),
+                ("Footage review", "Insert footage only after confirming provenance, context, completeness, and reuse rights."),
+                ("Investigation and responses", "Record the documented investigation and relevant subject or agency responses."),
+                ("Charges and proceedings", "Confirm the charges and procedural history from court records."),
+                ("Verdict and sentence", "Verify the verdict and sentence against the controlling court record."),
+                ("Appeal and later developments", "Verify the appeal status and any later disposition from appellate records."),
+                ("Conflicts and unanswered questions", "Show conflicting accounts and unresolved questions without choosing unsupported conclusions."),
+                ("Editorial review", "Check fairness, attribution, citations, redactions, and rights before production."),
+                ("Sources and conclusion", "Summarize only what the verified record supports and list remaining research tasks."),
+            )
+            target_duration = max(
+                60.0,
+                float(getattr(project, "target_duration", 1800.0) or 1800.0),
+            )
+            scene_duration = target_duration / len(sections)
+            scenes = []
+            for index, (title, placeholder) in enumerate(sections):
+                duration = (
+                    scene_duration
+                    if index < len(sections) - 1
+                    else target_duration - scene_duration * (len(sections) - 1)
+                )
+                scenes.append({
+                    "title": f"{index + 1:02d}. {title}",
+                    "section_type": "case_breakdown",
+                    "duration": duration,
+                    "dialogue": [{
+                        "speaker": "karma",
+                        "text": f"[RESEARCH PLACEHOLDER — {placeholder}]",
+                    }],
+                    "narration": "",
+                    "cue": "Add the exact source URL and page, docket entry, or timestamp after review.",
+                    "notes": (
+                        "Built-in outline only; no case-specific fact has been verified. "
+                        "Match a source from the ledger before adding factual narration."
+                    ),
+                    "source_urls": [],
+                    "asset_id": None,
+                })
+            return scenes
 
         is_animated_or_sitcom = any(
             kw in lower
@@ -615,17 +678,76 @@ class LocalBuiltinClient:
 
         if usable_sources:
             scenes = []
-            for idx, src in enumerate(usable_sources[:6], 1):
+            scenes.append({
+                "title": "Opening: What the records can establish",
+                "section_type": "host_exchange",
+                "duration": 35.0,
+                "dialogue": [
+                    {
+                        "speaker": "karma",
+                        "text": "Let's start with what the available record can actually establish.",
+                    },
+                    {
+                        "speaker": "anon",
+                        "text": "And keep the unanswered parts visible instead of filling them in.",
+                    },
+                    {
+                        "speaker": "justice",
+                        "text": "We'll check each important point against its source as we go.",
+                    },
+                ],
+                "narration": "",
+                "cue": "Open the case timeline and identify the first cited record.",
+                "notes": "Editorial framing only; verify every case-specific statement against cited records.",
+                "source_urls": source_urls,
+                "asset_id": None,
+            })
+            for idx, src in enumerate(usable_sources[:4], 1):
                 snippet = re.sub(r"\s+", " ", src.content).strip()[:320]
                 scenes.append({
                     "title": f"Act {idx}: {src.title[:60]}",
-                    "duration": 45.0,
-                    "narration": (
-                        f"According to {src.publisher or src.source_type} records ({src.title[:50]}): "
-                        f"{snippet} /// Pause for primary record inspection."
-                    )[:475],
-                    "cue": f"Display source record from {src.publisher or src.source_type} and pause for primary evidence.",
-                    "notes": "Auto-drafted from retrieved public registry text. Verify claims before publishing.",
+                    "section_type": "case_breakdown",
+                    "duration": 70.0,
+                    "dialogue": [{
+                        "speaker": "karma",
+                        "text": (
+                            f"The retrieved {src.publisher or src.source_type} record "
+                            f"states: {snippet}"
+                        )[:475],
+                    }],
+                    "narration": "",
+                    "cue": f"Display and cite the source record: {src.title[:100]}.",
+                    "notes": "Auto-drafted from retrieved public text; confirm the excerpt in context.",
+                    "source_urls": [src.url],
+                    "asset_id": None,
+                })
+                scenes.append({
+                    "title": f"Discussion: Questions about {src.title[:45]}",
+                    "section_type": "host_exchange",
+                    "duration": 35.0,
+                    "dialogue": [
+                        {
+                            "speaker": "karma",
+                            "text": "That's what this source says. We shouldn't make it mean more than that.",
+                        },
+                        {
+                            "speaker": "anon",
+                            "text": (
+                                "What does this record leave unanswered, and what other source "
+                                "could confirm or challenge it?"
+                            ),
+                        },
+                        {
+                            "speaker": "justice",
+                            "text": (
+                                "Let's make that comparison next and separate allegations from "
+                                "any established finding."
+                            ),
+                        },
+                    ],
+                    "narration": "",
+                    "cue": "Return to the next sourced timeline beat after the exchange.",
+                    "notes": "Editorial exchange; verify factual claims and cite the supporting records.",
                     "source_urls": [src.url],
                     "asset_id": None,
                 })
@@ -633,38 +755,95 @@ class LocalBuiltinClient:
 
         return [
             {
-                "title": "Scene 1: Cold Open & Official Narrative",
+                "title": "Opening: Establish the verified record",
+                "section_type": "host_exchange",
                 "duration": 40.0,
-                "narration": (
-                    f"Opening dossier for: {text[:200]}. /// "
-                    "We begin with the initial filing on the public record before comparing it against the uncut primary evidence."
-                )[:475],
-                "cue": "Display filing header card and cold-open timestamp overlay.",
-                "notes": "Built-in template draft; verify all dates and citations.",
+                "dialogue": [
+                    {
+                        "speaker": "karma",
+                        "text": (
+                            "Before we tell this story, let's find the primary record that "
+                            "supports each important point."
+                        ),
+                    },
+                    {
+                        "speaker": "anon",
+                        "text": (
+                            "And let's keep any allegation separate from what the evidence "
+                            "actually establishes."
+                        ),
+                    },
+                    {
+                        "speaker": "justice",
+                        "text": (
+                            "No finding or court outcome goes in the script without a verified citation."
+                        ),
+                    },
+                ],
+                "narration": "",
+                "cue": "Introduce the case only after adding a verified primary source.",
+                "notes": "Research-first placeholder; no case-specific facts have been verified.",
                 "source_urls": source_urls,
                 "asset_id": None,
             },
             {
-                "title": "Scene 2: Primary Evidence & Contradiction",
+                "title": "Case breakdown: Add the documented timeline",
+                "section_type": "case_breakdown",
                 "duration": 60.0,
-                "narration": (
-                    "Now watch the primary recording uninterrupted. Notice how the timeline in the raw footage "
-                    "directly contrasts with the initial written statement. /// Let the clip play."
-                )[:475],
-                "cue": "Roll primary video/audio exhibit with captions.",
-                "notes": "Built-in template draft; attach cleared local media asset.",
+                "dialogue": [
+                    {
+                        "speaker": "karma",
+                        "text": (
+                            "This section needs a sourced timeline before we can describe "
+                            "what happened."
+                        ),
+                    },
+                    {
+                        "speaker": "anon",
+                        "text": (
+                            "Add the exact record or footage timestamp and let viewers inspect it."
+                        ),
+                    },
+                    {
+                        "speaker": "justice",
+                        "text": (
+                            "If the record doesn't answer a question, we leave it open."
+                        ),
+                    },
+                ],
+                "narration": "",
+                "cue": "Attach a cleared primary exhibit and cite the exact timestamp.",
+                "notes": "Placeholder only; do not narrate until source material is added and reviewed.",
                 "source_urls": source_urls,
                 "asset_id": None,
             },
             {
-                "title": "Scene 3: Public Record & Resolution",
+                "title": "Discussion: What remains unknown",
+                "section_type": "host_exchange",
                 "duration": 45.0,
-                "narration": (
-                    "Following the release of the public records, the court docket documented the final resolution. /// "
-                    "All primary filings and sources are linked in the blueprint."
-                )[:475],
-                "cue": "Display closing docket card and summary timeline.",
-                "notes": "Built-in template draft; verify final outcome.",
+                "dialogue": [
+                    {
+                        "speaker": "karma",
+                        "text": (
+                            "What questions can we answer from the sources we have?"
+                        ),
+                    },
+                    {
+                        "speaker": "anon",
+                        "text": (
+                            "And which ones still need a primary record or a follow-up?"
+                        ),
+                    },
+                    {
+                        "speaker": "justice",
+                        "text": (
+                            "Let's make that distinction clear before we decide what belongs in the ending."
+                        ),
+                    },
+                ],
+                "narration": "",
+                "cue": "Review open questions and add any verified disposition or follow-up.",
+                "notes": "Editorial prompts only; no case outcome has been asserted.",
                 "source_urls": source_urls,
                 "asset_id": None,
             },

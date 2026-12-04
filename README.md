@@ -1,10 +1,11 @@
 # YouTube Production Studio
 
-Python/PyQt6 desktop app for researching cases, planning documentary episodes, organizing authorized media, editing timelines, and rendering or uploading YouTube videos. It also supports importing cases from the public Google Sheets tracker.
+Desktop app for creating YouTube videos from footage, narration, images, and music, with a Google Sheets case tracker workflow for starting investigative episode projects.
 
 ## Features
 - Create projects and load episode cases from the public Google Sheets tracker
 - Preview tracker details, import a case into a project shell, and save a research brief with a source-conscious script draft
+- Research and compile a selected tracker case in one action, including tracker URLs, an unverified timed outline, and its blueprint PDF
 - Review tracker claims and fact-check items; claims start unverified and require citations before being marked verified
 - Add a clearly marked case research title card to the timeline
 - Step-by-step case-to-export workflow with a concise rationale for each step
@@ -28,8 +29,10 @@ Python/PyQt6 desktop app for researching cases, planning documentary episodes, o
 - Add authorized video, image, and audio assets; record or import narration
 - Generate scene-timed SRT subtitles, preview media, render MP4 output, and optionally upload to YouTube
 - Upload selected MP4s in resumable background chunks with progress and completion feedback
+- Archive rendered episodes, blueprints, captions, source links, project records, and available assets to the configured Google Drive folder
+- Verify every uploaded file by size and checksum before automatically removing app-managed working copies
 - Apply a consistent JiN:X'd brand mark to rendered episodes
-- Explicitly confirm cleanup of app-managed working media copies after finalization
+- Retain local working copies whenever Drive authentication, upload, or verification fails
 
 ## Setup
 
@@ -45,6 +48,12 @@ Python/PyQt6 desktop app for researching cases, planning documentary episodes, o
    python3 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
+   ```
+
+   For development and tests, install the dev requirements (they include the app requirements):
+   ```bash
+   pip install -r requirements-dev.txt
+   python -m unittest discover -s tests -p 'test_v2.py' -v
    ```
 
 3. Run the app:
@@ -100,7 +109,7 @@ Type the case and request directly into the AI prompt, for example: “Research 
 
 The workflow does not infer media rights or download footage automatically from search results. To download a direct public media-file URL, use **Download direct media URL (confirm rights)**, select a rights basis, and confirm that it is accurate. The downloader accepts only public HTTP(S) hosts and recognized media types, enforces a 2 GiB size limit, and does not fetch YouTube watch pages or bypass logins. A rights declaration is the user's confirmation, not an automated legal determination.
 
-CapCut does not provide a public narration API for its voice. Use **Export CapCut scripts (500 characters each)** to create numbered text files and a manifest. Generate one CapCut TTS clip per text file, preserving the filename (for example `scene_001_part_01.wav`). Use **Import CapCut scene clips** and select all matching audio files. The app measures each clip, places it at the matching scene start, and extends a scene if its narration takes longer than the planned duration. This aligns scene-level audio/video timing; it does not automatically transcribe or word-align narration to raw evidence. Review scene durations, evidence pauses, and synchronization. The app creates a draft and preview, not a finished publish-ready episode. Search results and AI scenes are leads/drafts; review sources, claims, legal distinctions, citations, rights, and timing. API failures, unavailable search results, and unreadable source pages are reported rather than replaced with invented research. Final rendering and YouTube publishing remain separate user actions.
+CapCut does not provide a public narration API for its voice. Use **Export CapCut scripts (500 characters each)** to create numbered text files and a manifest. Generate one CapCut TTS clip per text file, preserving the filename (for example `scene_001_turn_02_anon_part_01.wav`). Use **Import CapCut scene clips** and select all matching audio files. The app measures each clip, places it at the matching speaker-turn start, and extends a scene if its narration takes longer than the planned duration. This aligns scene-level audio/video timing; it does not automatically transcribe or word-align narration to raw evidence. Generated captions can be edited and must be checked against the audio before final rendering. Search results and AI scenes are leads/drafts; review sources, claims, legal distinctions, citations, rights, and timing. API failures, unavailable search results, and unreadable source pages are reported rather than replaced with invented research. Final rendering remains separate from YouTube publishing.
 
 ## Media rights, timing, and cleanup
 
@@ -108,20 +117,23 @@ The app requires a rights basis before copying a local media file into a project
 
 The scene editor stores narration text, source links, durations, and evidence/pause cues. Subtitle timings follow those scene durations; they are scene-level estimates, not word-level speech recognition. Exact synchronization still requires the narration and evidence audio to be placed and reviewed on the timeline. Original video audio plays at normal level outside narration and is reduced under narration.
 
-Finalization exports the blueprint before offering cleanup. Cleanup deletes only registered app-managed copies inside the project's `assets/` folder after an explicit confirmation; it retains the blueprint, project data, source records, and original files outside that folder.
+Every final render starts a Google Drive archive to the **Google Drive Master Suite** folder in `data/JiNXd_V2_MASTER_100_EPISODES_HUB.md`. Configure an OAuth client as `client_secret.json` in the app folder; the app stores its separate Drive refresh token in the operating system's credential vault. On first use, Google sign-in grants Drive access. The archive includes the final MP4, blueprint PDF, reviewed SRT when present, project record, source-link ledger, and every available project asset. Its manifest records file sizes and checksums. Publicly shared Drive folders/files and missing or sensitive-looking project assets block cleanup. Only after all uploads, privacy checks, and checksum checks succeed does the app delete registered app-managed copies inside the project's `assets/` folder. It retains the final render, blueprint, project data, source records, and original files outside that folder. If sign-in, upload, or verification fails, cleanup is skipped and the error is shown.
+
+The Drive archive is private storage, not publication approval. Public YouTube release remains a separate, manually initiated action; archive success does not imply that media rights, claims, redactions, captions, or publication safety have been independently validated.
 
 ## Case tracker workflow
 
 1. Choose **Refresh tracker** to load the public sheet and select a case.
-2. Choose **Import case into project shell**. This creates a unique folder under `projects/`, saves case metadata and a research brief, and pre-fills the script editor with a curated, source-conscious intro, episode outline, and outro.
-3. Work through the fact-check checklist. It is saved in `research_status.json` within the active case project.
-4. Review the tracker-claim table. Every non-empty tracker field starts **UNVERIFIED**. Enter a primary-source citation or reference in the third column; only then can you mark that item **VERIFIED**. Verification badges record the producer's review and are not an independent fact-check.
-5. Review primary records and source footage, add media to the project, complete the script's source log, and clear reuse rights before rendering or uploading.
+2. Choose **Research & compile draft blueprint** to create a unique project, search public registries, fetch readable pages from tracker-supplied links, add those links and search results to the source ledger, and export a draft blueprint with a 30-minute target and the research prompt. Claims and rights remain unverified; this action does not download media, render, or publish. The built-in no-key fallback creates a timed placeholder outline rather than a fact-checked script.
+3. Or choose **Import case into project shell** for a manual workflow. This creates a unique folder under `projects/`, saves case metadata and a research brief, and pre-fills the script editor with a curated, source-conscious intro, episode outline, and outro.
+4. Work through the fact-check checklist. It is saved in `research_status.json` within the active case project.
+5. Review the tracker-claim table. Every non-empty tracker field starts **UNVERIFIED**. Enter a primary-source citation or reference in the third column; only then can you mark that item **VERIFIED**. Verification badges record the producer's review and are not an independent fact-check.
+6. Review primary records and source footage, add media to the project, complete the script's source log, and clear reuse rights before rendering or uploading.
 
 The curated intro/outro is a draft with explicit source placeholders, not a fully fact-checked narration. The case-card feature adds a conspicuously labeled placeholder graphic, not source footage or evidence. The workflow does not download the tracker’s linked media, verify the spreadsheet's assertions, clear reuse rights, render a finished episode, or publish/upload anything.
 
-## YouTube upload setup
-Before uploading, create a Google Cloud project and enable the YouTube Data API v3. Download your OAuth client file and save it as `client_secret.json` in the project root.
+## Google OAuth setup
+Create a Google Cloud project, enable the Google Drive API and YouTube Data API v3, configure an OAuth desktop client, and save the client file as `client_secret.json` in the app folder. The first Drive archive and YouTube upload each request the required Google sign-in scopes and keep separate local tokens. Never commit OAuth client files or tokens.
 
 ## Episode assembler v10
 

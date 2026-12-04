@@ -3,7 +3,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+import numpy as np
 from reportlab.pdfgen import canvas
+from pypdf import PdfReader
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 import io
@@ -12,6 +14,11 @@ from PyQt6.QtCore import QMimeData, QUrl
 
 from blueprint import export_blueprint
 from credentials import load_api_key, store_api_key
+from drive_archive import (
+    DriveArchiveError,
+    _require_private_folder,
+    archive_episode_to_drive,
+)
 from narration import CAPCUT_MAX_CHARACTERS, export_capcut_scripts, split_tts_text
 from project_manager import Project, PROJECT_SCHEMA_VERSION
 from research import (
@@ -19,13 +26,20 @@ from research import (
     GDELTClient,
     GeminiClient,
     InternetArchiveClient,
+    LocalBuiltinClient,
     MuckRockClient,
     OllamaClient,
     OpenAIClient,
     ResearchServiceError,
     create_ai_client,
 )
-from render import _placeholder_frame
+from render import (
+    _caption_overlay,
+    _narration_intervals,
+    _placeholder_frame,
+    _range,
+    _validate_voice_sync,
+)
 from source_research import (
     InvalidSourceURLError,
     MediaDownloadError,
@@ -37,7 +51,7 @@ from source_research import (
     SourceResearchEngine,
     research_and_draft_episode,
 )
-from subtitles import build_subtitles
+from subtitles import build_project_subtitles, build_subtitles, parse_srt
 from ui import SourceLinkDropArea
 
 
@@ -104,6 +118,139 @@ class FakeResponse:
 
 
 class ProjectModelTests(unittest.TestCase):
+    def test_voice_sync_validation_ignores_timeline_item_without_asset_id(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            project.timeline.append({"role": "video", "start": 0, "duration": 1})
+
+            _validate_voice_sync(project)
+
+    def test_narration_intervals_ignores_timeline_item_without_asset_id(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            project.timeline.append({"role": "voiceover", "start": 0, "duration": 1})
+
+            self.assertEqual(_narration_intervals(project), [])
+
+    def test_narration_interval_uses_actual_audio_duration(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "narration.wav"
+            source.write_bytes(b"audio")
+            project = Project("episode", str(Path(temp_dir) / "project"))
+            asset = project.add_asset("audio", str(source), speaker_role="karma")
+            project.timeline.append({
+                "asset_id": asset["id"],
+                "role": "voiceover",
+                "start": 2,
+                "duration": 10,
+            })
+
+            with patch("render.AudioFileClip") as audio_file_clip:
+                audio_file_clip.return_value.duration = 3.5
+                intervals = _narration_intervals(project)
+
+            self.assertEqual(intervals, [(2.0, 5.5)])
+            audio_file_clip.return_value.close.assert_called_once()
+
+    def test_voice_sync_uses_actual_narration_and_host_clip_durations(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            narration_path = root / "narration.wav"
+            narration_path.write_bytes(b"audio")
+            host_dir = root / "HOST_MEDIA"
+            host_dir.mkdir()
+            host_path = host_dir / "justicehandoff.mp4"
+            host_path.write_bytes(b"video")
+            project = Project("episode", str(root / "project"))
+            narration = project.add_asset(
+                "audio", str(narration_path), speaker_role="karma"
+            )
+            host = project.add_asset("video", str(host_path))
+            project.timeline.extend([
+                {
+                    "asset_id": narration["id"],
+                    "role": "voiceover",
+                    "start": 0,
+                    "duration": 10,
+                },
+                {
+                    "asset_id": host["id"],
+                    "role": "production_interstitial",
+                    "start": 4,
+                    "duration": 6,
+                },
+            ])
+
+            with (
+                patch("render.AudioFileClip") as audio_file_clip,
+                patch("render.VideoFileClip") as video_file_clip,
+            ):
+                audio_file_clip.return_value.duration = 2
+                video_file_clip.return_value.duration = 3
+                _validate_voice_sync(project)
+
+            audio_file_clip.return_value.close.assert_called_once()
+            video_file_clip.return_value.close.assert_called_once()
+
+    def test_voice_sync_rejects_nonfinite_source_duration_and_closes_clip(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            narration_path = root / "narration.wav"
+            narration_path.write_bytes(b"audio")
+            project = Project("episode", str(root / "project"))
+            narration = project.add_asset(
+                "audio", str(narration_path), speaker_role="karma"
+            )
+            project.timeline.append({
+                "asset_id": narration["id"],
+                "role": "voiceover",
+                "start": 0,
+                "duration": 3,
+            })
+
+            with patch("render.AudioFileClip") as audio_file_clip:
+                audio_file_clip.return_value.duration = float("nan")
+                with self.assertRaisesRegex(ValueError, "invalid duration"):
+                    _validate_voice_sync(project)
+
+            audio_file_clip.return_value.close.assert_called_once()
+
+    def test_range_rejects_nonfinite_and_negative_timeline_values(self):
+        for item in (
+            {"start": float("nan"), "duration": 1},
+            {"start": -1, "duration": 1},
+            {"start": 0, "duration": float("inf")},
+        ):
+            with self.subTest(item=item), self.assertRaisesRegex(ValueError, "Timeline"):
+                _range(item, 10)
+
+    def test_drive_archive_rejects_public_destination(self):
+        class FakeRequest:
+            def execute(self):
+                return {"permissions": [{"type": "anyone", "role": "reader"}]}
+
+        class FakeFiles:
+            def get(self, **_kwargs):
+                return FakeRequest()
+
+        class FakeDrive:
+            def files(self):
+                return FakeFiles()
+
+        with self.assertRaisesRegex(DriveArchiveError, "shared with anyone"):
+            _require_private_folder(FakeDrive(), "public-folder")
+
+    def test_load_rejects_non_object_project_json_with_clear_error(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "project.json"
+            path.write_text("[]", encoding="utf-8")
+
+            with self.assertRaisesRegex(
+                ValueError,
+                "Project file must contain a JSON object.",
+            ):
+                Project.load(temp_dir)
+
     def test_load_migrates_legacy_project_defaults_and_saves_schema(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "project.json"
@@ -125,6 +272,41 @@ class ProjectModelTests(unittest.TestCase):
                 json.loads(path.read_text(encoding="utf-8"))["schema_version"],
                 PROJECT_SCHEMA_VERSION,
             )
+
+    def test_asset_release_review_resolves_youtube_publication_blockers(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "clip.mp4"
+            source.write_bytes(b"test media")
+            project = Project("episode", str(Path(temp_dir) / "project"))
+            asset = project.add_asset(
+                "video", str(source), rights_status="licensed"
+            )
+            project.timeline.append({"asset_id": asset["id"]})
+
+            self.assertTrue(project.public_release_blockers())
+            project.set_asset_release_review(
+                asset["id"], "public_safe", "not_required"
+            )
+            project.save()
+
+            self.assertEqual(project.public_release_blockers(), [])
+            saved_asset = Project.load(str(project.root)).assets[0]
+            self.assertEqual(saved_asset["release_status"], "public_safe")
+            self.assertEqual(saved_asset["redaction_status"], "not_required")
+
+    def test_redaction_required_review_cannot_be_marked_complete(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "clip.mp4"
+            source.write_bytes(b"test media")
+            project = Project("episode", str(Path(temp_dir) / "project"))
+            asset = project.add_asset("video", str(source))
+
+            with self.assertRaisesRegex(ValueError, "must have redaction status"):
+                project.set_asset_release_review(
+                    asset["id"], "redaction_required", "applied"
+                )
+
+            self.assertEqual(asset["release_status"], "unreviewed")
 
     def test_load_rejects_newer_project_schema_without_overwriting_it(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -172,6 +354,9 @@ class ProjectModelTests(unittest.TestCase):
             project.save()
             self.assertTrue(Path(asset["path"]).exists())
 
+            with self.assertRaisesRegex(ValueError, "Drive archive"):
+                project.cleanup_working_assets()
+            project.case_info["drive_archive_status"] = "verified"
             deleted = project.cleanup_working_assets()
             project.save()
 
@@ -182,6 +367,100 @@ class ProjectModelTests(unittest.TestCase):
             self.assertTrue(loaded.assets[0]["local_copy_deleted"])
             self.assertEqual(loaded.sources[0]["url"], source["url"])
             self.assertEqual(loaded.scenes[0]["source_ids"], [source["id"]])
+
+    def test_drive_archive_cleans_assets_only_after_manifest_verification(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            source_asset = Path(temp_dir) / "authorized-evidence.mp4"
+            source_asset.write_bytes(b"authorized media")
+            asset = project.add_asset(
+                "video",
+                str(source_asset),
+                rights_status="licensed",
+                attribution="Court archive",
+            )
+            final_video = Path(temp_dir) / "output" / "final_video.mp4"
+            final_video.parent.mkdir(parents=True)
+            final_video.write_bytes(b"rendered episode")
+            managed_asset_path = Path(asset["path"])
+            project.save()
+
+            def verify(_service, remote, local_path):
+                return {
+                    "id": remote["id"],
+                    "name": local_path.name,
+                    "size": local_path.stat().st_size,
+                    "md5": "verified",
+                    "sha256": "verified",
+                }
+
+            verification_count = 0
+
+            def fail_on_manifest(service, remote, local_path):
+                nonlocal verification_count
+                verification_count += 1
+                if verification_count == 6:
+                    raise DriveArchiveError("manifest checksum mismatch")
+                return verify(service, remote, local_path)
+
+            with (
+                patch("drive_archive._drive_service", return_value=object()),
+                patch("drive_archive._require_private_folder"),
+                patch("drive_archive._drive_folder", side_effect=["episode", "assets"]),
+                patch("drive_archive._upload_file", side_effect=lambda _s, _p, name, _i: {"id": name}),
+                patch("drive_archive._verify_upload", side_effect=fail_on_manifest),
+            ):
+                with self.assertRaisesRegex(DriveArchiveError, "checksum mismatch"):
+                    archive_episode_to_drive(temp_dir, final_video)
+
+            self.assertTrue(managed_asset_path.exists())
+            loaded = Project.load(temp_dir)
+            self.assertNotEqual(
+                loaded.case_info.get("drive_archive_status"),
+                "verified",
+            )
+
+    def test_drive_archive_verification_precedes_automatic_cleanup(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            source_asset = Path(temp_dir) / "authorized-evidence.mp4"
+            source_asset.write_bytes(b"authorized media")
+            asset = project.add_asset(
+                "video",
+                str(source_asset),
+                rights_status="licensed",
+                attribution="Court archive",
+            )
+            final_video = Path(temp_dir) / "output" / "final_video.mp4"
+            final_video.parent.mkdir(parents=True)
+            final_video.write_bytes(b"rendered episode")
+            managed_asset_path = Path(asset["path"])
+            project.save()
+
+            def verify(_service, remote, local_path):
+                return {
+                    "id": remote["id"],
+                    "name": local_path.name,
+                    "size": local_path.stat().st_size,
+                    "md5": "verified",
+                    "sha256": "verified",
+                }
+
+            with (
+                patch("drive_archive._drive_service", return_value=object()),
+                patch("drive_archive._require_private_folder"),
+                patch("drive_archive._drive_folder", side_effect=["episode", "assets"]),
+                patch("drive_archive._upload_file", side_effect=lambda _s, _p, name, _i: {"id": name}),
+                patch("drive_archive._verify_upload", side_effect=verify),
+            ):
+                result = archive_episode_to_drive(temp_dir, final_video)
+
+            self.assertEqual(result["deleted_working_copies"], 1)
+            self.assertFalse(managed_asset_path.exists())
+            loaded = Project.load(temp_dir)
+            self.assertEqual(loaded.case_info["drive_archive_status"], "verified")
+            self.assertTrue(loaded.case_info["private_cloud_archive_confirmed"])
+            self.assertTrue(loaded.assets[0]["local_copy_deleted"])
 
     def test_build_scene_timeline_uses_placeholders_for_uncleared_media_and_keeps_audio(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -588,7 +867,7 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(len(manifest), len(chunks) + 1)
         self.assertTrue(all(len(text) <= 500 for text in contents))
         self.assertEqual(script_files[0].name, "scene_001_part_01.txt")
-        self.assertIn("scene_001_part_01.wav", instructions)
+        self.assertIn("scene_001_turn_02_anon_part_01.wav", instructions)
         self.assertEqual(manifest[-1]["target_start_seconds"], 25)
 
     def test_scene_subtitles_follow_timing_including_pause_scenes(self):
@@ -603,12 +882,106 @@ class SubtitleTests(unittest.TestCase):
         self.assertIn("00:00:00,000 --> 00:00:05,000\nOpening", content)
         self.assertIn("00:00:12,000 --> 00:00:16,000\nConclusion", content)
 
+    def test_project_subtitles_use_v136_timeline_offsets_and_keep_dialogue(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            scene = project.add_scene(
+                "Opening exchange",
+                6,
+                dialogue=[
+                    {"speaker": "karma", "text": "Let us look at the record."},
+                    {"speaker": "justice", "text": "And the cameras tell the rest."},
+                ],
+            )
+            project.timeline = [{
+                "scene_id": scene["id"],
+                "start": 9.5,
+                "duration": 6,
+                "role": "video",
+            }]
+
+            path = Path(build_project_subtitles(project, temp_dir))
+            content = path.read_text(encoding="utf-8")
+            cues = parse_srt(content)
+
+        self.assertIn("00:00:09,500", content)
+        self.assertIn("Karma: Let us look at the record.", content)
+        self.assertIn("Justice: And the cameras tell the rest.", content)
+        self.assertAlmostEqual(cues[0]["start"], 9.5)
+
+    def test_caption_overlay_has_no_full_width_background_panel(self):
+        frame = np.full((540, 960, 3), (18, 24, 32), dtype=np.uint8)
+        rendered = _caption_overlay(frame, 1, [{
+            "start": 0,
+            "end": 2,
+            "text": "Karma: The cameras tell the rest.",
+        }])
+
+        self.assertEqual(rendered.shape, frame.shape)
+        self.assertTrue(np.array_equal(rendered[0, 0], frame[0, 0]))
+        self.assertTrue(np.array_equal(rendered[450, 30], frame[450, 30]))
+        self.assertFalse(np.array_equal(rendered, frame))
+
     def test_missing_footage_placeholder_is_renderable_frame(self):
         frame = _placeholder_frame({
             "title": "Court evidence",
             "cue": "Play the verified recording /// pause",
         }, 640, 360)
         self.assertEqual(frame.shape, (360, 640, 3))
+
+
+class ProductionTimelineTests(unittest.TestCase):
+    def test_v136_opening_is_a_direct_karma_to_justice_cut(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            karma_path = root / "00_karma_intro_2 sides.mp4"
+            justice_path = root / "justicehandoff.mp4"
+            karma_path.write_bytes(b"karma clip")
+            justice_path.write_bytes(b"justice clip")
+            project = Project("episode", temp_dir)
+            project.add_asset(
+                "video", str(karma_path), rights_status="owned", copy_to_project=False
+            )
+            project.add_asset(
+                "video", str(justice_path), rights_status="owned", copy_to_project=False
+            )
+            plan = {
+                "sequence": [
+                    {"kind": "segment", "path": str(karma_path)},
+                    {"kind": "segment", "path": str(justice_path)},
+                ],
+                "segments": {
+                    str(karma_path): {"duration": 4},
+                    str(justice_path): {"duration": 5},
+                },
+            }
+
+            project.build_jinxd_timeline(plan)
+
+        self.assertEqual(
+            [(item["start"], item["duration"]) for item in project.timeline],
+            [(0.0, 4.0), (4.0, 5.0)],
+        )
+        self.assertEqual(
+            [item["speaker_role"] for item in project.timeline],
+            ["karma", "justice"],
+        )
+        self.assertEqual(
+            [item["handoff_part"] for item in project.timeline],
+            ["intro", "camera_handoff"],
+        )
+
+    def test_v136_rejects_an_opening_with_wrong_speaker_order(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Project("episode", temp_dir)
+            with self.assertRaisesRegex(ValueError, "cut directly"):
+                project.build_jinxd_timeline({
+                    "sequence": [
+                        {"kind": "segment", "path": "/media/justicehandoff.mp4"},
+                        {"kind": "segment", "path": "/media/00_karma_intro_2 sides.mp4"},
+                    ],
+                    "segments": {},
+                })
 
 
 class BlueprintTests(unittest.TestCase):
@@ -619,6 +992,7 @@ class BlueprintTests(unittest.TestCase):
                 episode_name="Court Episode",
                 case_name="Example case",
                 outcome="Sentencing pending verification",
+                research_prompt="Use the official docket and cite each procedural claim.",
             )
             source = project.add_source(
                 "Court record",
@@ -647,6 +1021,8 @@ class BlueprintTests(unittest.TestCase):
             self.assertEqual(pdf_path.name, "Court Episode.blueprint.pdf")
             self.assertTrue(pdf_path.read_bytes().startswith(b"%PDF-"))
             self.assertGreater(pdf_path.stat().st_size, 1000)
+            pdf_text = "\n".join(page.extract_text() or "" for page in PdfReader(pdf_path).pages)
+            self.assertIn("Use the official docket", pdf_text)
 
 
 class SourceResearchTests(unittest.TestCase):
@@ -690,6 +1066,50 @@ class SourceResearchTests(unittest.TestCase):
         self.assertEqual(result.scenes[0]["title"], "Outcome")
         self.assertEqual(client.research_sources, [source])
 
+    def test_one_prompt_pipeline_fetches_tracker_leads_before_drafting(self):
+        searched_source = ResearchSource.from_search_result({
+            "title": "Court opinion",
+            "url": "https://court.example/opinion",
+        })
+        searched_source.content = "The opinion affirmed the lower court's ruling."
+        tracker_source = ResearchSource.from_search_result({
+            "title": "Tracker record link",
+            "url": "https://records.example/case",
+        })
+        tracker_source.content = "The docket lists a hearing date."
+        report = ResearchReport(query="Example v. State", sources=[searched_source])
+
+        class FakeEngine:
+            async def research_topic(self, query, providers=None, rows_per_provider=5):
+                return report
+
+            async def fetch_many(self, urls):
+                self.seed_urls = list(urls)
+                return [tracker_source]
+
+        class FakeClient:
+            def draft_episode(self, project, instruction, research_sources=None):
+                self.research_sources = research_sources
+                return [{"title": "Outcome", "duration": 30}]
+
+        engine = FakeEngine()
+        client = FakeClient()
+        result = asyncio.run(research_and_draft_episode(
+            engine,
+            client,
+            object(),
+            "Draft a sourced episode.",
+            query="Example v. State",
+            seed_urls=[tracker_source.url],
+        ))
+
+        self.assertEqual(engine.seed_urls, [tracker_source.url])
+        self.assertEqual(
+            [source.url for source in client.research_sources],
+            [tracker_source.url, searched_source.url],
+        )
+        self.assertEqual(result.report.sources, [tracker_source, searched_source])
+
     def test_one_prompt_pipeline_refuses_to_draft_without_retrieved_text(self):
         source = ResearchSource.from_search_result({
             "title": "Search record",
@@ -707,6 +1127,30 @@ class SourceResearchTests(unittest.TestCase):
                 object(),
                 "Draft a sourced episode.",
             ))
+
+    def test_case_compile_fallback_creates_timed_placeholders_without_copying_source_text(self):
+        source_text = "Distinctive source text that must not be copied into the outline."
+        source = ResearchSource.from_search_result({
+            "title": "Court opinion",
+            "url": "https://court.example/opinion",
+        })
+        source.content = source_text
+        project = type("ProjectContext", (), {
+            "case_info": {"research_compile_only": True},
+            "target_duration": 1800,
+        })()
+
+        scenes = LocalBuiltinClient().draft_episode(
+            project,
+            "Research and compile an approximately 30-minute episode.",
+            [source],
+        )
+
+        self.assertEqual(len(scenes), 12)
+        self.assertAlmostEqual(sum(scene["duration"] for scene in scenes), 1800)
+        self.assertTrue(all(not scene["source_urls"] for scene in scenes))
+        self.assertTrue(all("RESEARCH PLACEHOLDER" in scene["dialogue"][0]["text"] for scene in scenes))
+        self.assertTrue(all(source_text not in scene["dialogue"][0]["text"] for scene in scenes))
 
     def test_html_parser_extracts_clean_text_and_tables(self):
         text, tables, metadata = SourceResearchEngine._parse_body(

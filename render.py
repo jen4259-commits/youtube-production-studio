@@ -10,15 +10,102 @@ from moviepy.editor import (
     ImageClip,
     VideoFileClip,
 )
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from jinxd_production import HOST_MEDIA_RELATIVE, default_library_root
+from subtitles import parse_srt
 
 VOICEOVER_ROLES = {"narration", "voiceover"}
 DUCK_LEVEL = 0.15
+APPROVED_NARRATION_SPEAKERS = {"karma", "anon", "justice"}
+
+
+def _read_clip_duration(clip, path, media_kind):
+    try:
+        try:
+            duration = float(clip.duration)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{media_kind} has an invalid duration: {path}") from exc
+    finally:
+        clip.close()
+    if not math.isfinite(duration) or duration < 0:
+        raise ValueError(f"{media_kind} has an invalid duration: {path}")
+    return duration
+
+
+def _validate_voice_sync(project):
+    for item in project.timeline:
+        asset_id = item.get("asset_id")
+        asset = project.get_asset_by_id(asset_id) if asset_id else None
+        if asset and asset.get("type") == "audio" and item.get("role") in VOICEOVER_ROLES:
+            speaker = item.get("speaker_role") or asset.get("speaker_role")
+            if speaker not in APPROVED_NARRATION_SPEAKERS:
+                raise ValueError(
+                    "Host narration must be assigned to Karma, Anon, or Justice. "
+                    "Classify the audio track before rendering."
+                )
+
+    narration = _narration_intervals(project)
+    host_video = []
+    total_duration = project.total_duration()
+    for item in project.timeline:
+        asset_id = item.get("asset_id")
+        asset = project.get_asset_by_id(asset_id) if asset_id else None
+        if not asset:
+            continue
+        if asset.get("type") != "video":
+            continue
+        path = Path(asset.get("path", ""))
+        name = path.name.lower()
+        is_host_clip = (
+            item.get("role") == "production_interstitial"
+            or path.parent.name.upper() == "HOST_MEDIA"
+            or name.startswith((
+                "00_karma_intro_2 sides".lower(),
+                "justicehandoff",
+                "breakin_",
+                "karma_briefing_terminal_tracker",
+                "00_detective_terminal_ad_break_v136",
+                "10_trio_warm_outro",
+            ))
+        )
+        if is_host_clip:
+            start, duration = _range(item, total_duration)
+            if duration <= 0:
+                continue
+            if not path.is_file():
+                raise FileNotFoundError(f"Media file not found: {path}")
+            source = VideoFileClip(str(path))
+            source_duration = _read_clip_duration(source, path, "Host video")
+            duration = min(duration, source_duration)
+            if duration > 0:
+                host_video.append((start, start + duration))
+
+    for voice_start, voice_end in narration:
+        if any(voice_start < host_end and voice_end > host_start
+               for host_start, host_end in host_video):
+            raise ValueError(
+                "Voice-sync check failed: narration overlaps an on-camera host clip. "
+                "Use the clip's synced audio or move narration outside that interval."
+            )
 
 
 def _range(item, total_duration):
-    start = float(item["start"])
-    duration = float(item["duration"])
+    if not isinstance(item, dict) or "start" not in item or "duration" not in item:
+        raise ValueError("Timeline items must include start and duration values.")
+    try:
+        start = float(item["start"])
+        duration = float(item["duration"])
+        total_duration = float(total_duration)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Timeline start and duration must be finite numbers.") from exc
+    if (
+        not math.isfinite(start)
+        or not math.isfinite(duration)
+        or not math.isfinite(total_duration)
+    ):
+        raise ValueError("Timeline start and duration must be finite numbers.")
+    if start < 0 or duration < 0 or total_duration < 0:
+        raise ValueError("Timeline start and duration must not be negative.")
     if start >= total_duration:
         return start, 0.0
     return start, min(duration, max(0.0, total_duration - start))
@@ -34,6 +121,12 @@ def _narration_intervals(project):
             continue
         if asset["type"] == "audio" and item.get("role") in VOICEOVER_ROLES:
             start, duration = _range(item, total_duration)
+            path = Path(asset.get("path", ""))
+            if not path.is_file():
+                raise FileNotFoundError(f"Narration audio not found: {path}")
+            source_audio = AudioFileClip(str(path))
+            source_duration = _read_clip_duration(source_audio, path, "Narration audio")
+            duration = min(duration, source_duration)
             if duration > 0:
                 intervals.append((start, start + duration))
     return intervals
@@ -155,6 +248,223 @@ def _placeholder_frame(scene, width, height):
     return np.array(image)
 
 
+def _silhouette_frame(project, scene, width, height):
+    verified_source_ids = {
+        source.get("id")
+        for source in project.sources
+        if source.get("verified")
+    }
+    if not verified_source_ids.intersection(scene.get("source_ids", [])):
+        raise ValueError(
+            "Anonymous-silhouette gap mode requires a selected verified source."
+        )
+
+    library_root = Path(
+        project.case_info.get("jinxd_library_root") or default_library_root()
+    ).expanduser()
+    badge_path = (
+        library_root / HOST_MEDIA_RELATIVE / "V2_AI_Reconstruction_Glass_Badge.png"
+    )
+    if not badge_path.is_file():
+        raise FileNotFoundError(
+            f"V13.6 reconstruction badge not found: {badge_path}"
+        )
+
+    image = Image.new("RGB", (width, height))
+    pixels = image.load()
+    for y in range(height):
+        blend = y / max(1, height - 1)
+        color = (
+            int(12 + 8 * blend),
+            int(20 + 10 * blend),
+            int(31 + 13 * blend),
+        )
+        for x in range(width):
+            pixels[x, y] = color
+
+    draw = ImageDraw.Draw(image)
+    center_x = width // 2
+    head_radius = max(28, round(height * 0.12))
+    head_top = round(height * 0.19)
+    draw.ellipse(
+        (
+            center_x - head_radius,
+            head_top,
+            center_x + head_radius,
+            head_top + head_radius * 2,
+        ),
+        fill=(4, 8, 14),
+    )
+    shoulder_top = head_top + head_radius * 2 - round(height * 0.03)
+    draw.ellipse(
+        (
+            center_x - round(width * 0.22),
+            shoulder_top,
+            center_x + round(width * 0.22),
+            height + round(height * 0.13),
+        ),
+        fill=(4, 8, 14),
+    )
+    label = "ANONYMOUS SILHOUETTE · NOT CASE FOOTAGE"
+    try:
+        font = ImageFont.truetype("Arial Bold.ttf", max(14, round(height * 0.026)))
+    except OSError:
+        font = ImageFont.load_default()
+    draw.text(
+        (round(width * 0.04), round(height * 0.82)),
+        label,
+        fill=(225, 233, 242),
+        font=font,
+    )
+
+    with Image.open(badge_path) as source_badge:
+        badge = source_badge.convert("RGBA")
+        badge.thumbnail((round(width * 0.24), round(height * 0.16)), Image.Resampling.LANCZOS)
+        image_rgba = image.convert("RGBA")
+        image_rgba.alpha_composite(
+            badge,
+            (width - badge.width - round(width * 0.04), round(height * 0.04)),
+        )
+    return np.asarray(image_rgba.convert("RGB"))
+
+
+def _glass_hud_frame(frame, title: str, text: str):
+    """Draw a translucent, blurred upper-third card over the moving frame."""
+    height, width = frame.shape[:2]
+    scale = height / 1080.0
+    left = round(56 * scale)
+    top = round(68 * scale)
+    card_width = min(round(720 * scale), width - left * 2)
+    has_text = bool(text.strip())
+    card_height = round((96 if has_text else 62) * scale)
+    right = min(width, left + card_width)
+    bottom = min(height, top + card_height)
+    if right <= left or bottom <= top:
+        return frame
+
+    image = Image.fromarray(frame).convert("RGBA")
+    bounds = (left, top, right, bottom)
+    glass = image.crop(bounds).filter(
+        ImageFilter.GaussianBlur(radius=max(2, round(10 * scale)))
+    )
+    overlay = Image.new("RGBA", glass.size, (14, 22, 32, 0))
+    draw = ImageDraw.Draw(overlay)
+    draw.rounded_rectangle(
+        (0, 0, glass.width - 1, glass.height - 1),
+        radius=max(8, round(14 * scale)),
+        fill=(14, 22, 32, 173),
+        outline=(225, 238, 250, 170),
+        width=max(1, round(1.5 * scale)),
+    )
+    glass.alpha_composite(overlay)
+    image.alpha_composite(glass, (left, top))
+    draw = ImageDraw.Draw(image)
+    try:
+        title_font = ImageFont.truetype("Arial Bold.ttf", max(11, round(23 * scale)))
+        body_font = ImageFont.truetype("Arial.ttf", max(10, round(17 * scale)))
+    except OSError:
+        title_font = ImageFont.load_default()
+        body_font = ImageFont.load_default()
+
+    padding = round(22 * scale)
+    draw.text(
+        (left + padding, top + round(13 * scale)),
+        title.strip()[:48],
+        fill=(255, 255, 255, 255),
+        font=title_font,
+    )
+    if has_text:
+        draw.text(
+            (left + padding, top + round(53 * scale)),
+            text.strip()[:44],
+            fill=(224, 233, 243, 255),
+            font=body_font,
+        )
+    return np.asarray(image.convert("RGB"))
+
+
+def _with_glass_hud(clip, hud):
+    if not isinstance(hud, dict) or not hud.get("title"):
+        return clip
+    title = str(hud["title"])
+    text = str(hud.get("text", ""))[:44]
+    return clip.fl_image(lambda frame: _glass_hud_frame(frame, title, text))
+
+
+def _caption_overlay(frame, time_seconds: float, cues: list[dict]):
+    active = [
+        cue for cue in cues
+        if cue["start"] <= time_seconds < cue["end"]
+    ]
+    if not active:
+        return frame
+
+    height, width = frame.shape[:2]
+    scale = height / 1080.0
+    font_size = max(20, round(38 * scale))
+    font = None
+    for font_path in (
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/Library/Fonts/Arial Bold.ttf",
+        "Arial Bold.ttf",
+        "Arial.ttf",
+    ):
+        try:
+            font = ImageFont.truetype(font_path, font_size)
+            break
+        except OSError:
+            continue
+    if font is None:
+        font = ImageFont.load_default()
+
+    image = Image.fromarray(frame).convert("RGBA")
+    text_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(text_layer)
+    max_width = round(width * 0.84)
+    lines = []
+    for cue in active:
+        for source_line in cue["text"].splitlines():
+            words = source_line.split()
+            current = ""
+            for word in words:
+                candidate = f"{current} {word}".strip()
+                if draw.textbbox((0, 0), candidate, font=font)[2] <= max_width:
+                    current = candidate
+                else:
+                    if current:
+                        lines.append(current)
+                    current = word
+            if current:
+                lines.append(current)
+
+    line_height = max(font_size + round(8 * scale), round(44 * scale))
+    top = round(height * 0.83) - len(lines) * line_height // 2
+    stroke_width = max(1, round(2 * scale))
+    for line in lines:
+        bounds = draw.textbbox((0, 0), line, font=font, stroke_width=stroke_width)
+        x = max(0, (width - (bounds[2] - bounds[0])) // 2)
+        draw.text(
+            (x + 1, top + 2),
+            line,
+            font=font,
+            fill=(0, 0, 0, 150),
+            stroke_width=stroke_width,
+            stroke_fill=(0, 0, 0, 190),
+        )
+        draw.text(
+            (x, top),
+            line,
+            font=font,
+            fill=(255, 255, 255, 245),
+            stroke_width=stroke_width,
+            stroke_fill=(0, 0, 0, 220),
+        )
+        top += line_height
+
+    image.alpha_composite(text_layer)
+    return np.asarray(image.convert("RGB"))
+
+
 def render_project(project, output_path: str, width: int = 1920, height: int = 1080, fps: int = 30):
     output = Path(output_path)
     if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
@@ -167,7 +477,14 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
     if total_duration <= 0:
         raise ValueError("Timeline is empty or has zero duration.")
 
+    _validate_voice_sync(project)
     narration_intervals = _narration_intervals(project)
+    captions_path = project.root / "captions.srt"
+    caption_cues = (
+        parse_srt(captions_path.read_text(encoding="utf-8"))
+        if captions_path.is_file()
+        else []
+    )
 
     video_clips = []
     audio_clips = []
@@ -179,7 +496,7 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
         start, duration = _range(item, total_duration)
         if duration <= 0:
             continue
-        if item.get("role") == "placeholder":
+        if item.get("role") in {"placeholder", "gap_mode"}:
             scene = next(
                 (
                     candidate for candidate in project.scenes
@@ -187,7 +504,12 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
                 ),
                 {},
             )
-            visual = ImageClip(_placeholder_frame(scene, width, height))
+            frame = (
+                _silhouette_frame(project, scene, width, height)
+                if item.get("role") == "gap_mode"
+                else _placeholder_frame(scene, width, height)
+            )
+            visual = _with_glass_hud(ImageClip(frame), item.get("hud"))
             video_clips.append(
                 visual.set_duration(duration).set_start(start).set_position("center")
             )
@@ -207,18 +529,29 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             opened.append(source)
 
             clip_duration = min(source.duration, duration)
-            visual = source.subclip(0, clip_duration).without_audio().set_start(start)
+            visual = (
+                source.subclip(0, clip_duration)
+                .without_audio()
+                .resize(newsize=(width, height))
+                .set_start(start)
+            )
+            visual = _with_glass_hud(visual, item.get("hud"))
             video_clips.append(visual)
 
             if source.audio is not None:
-                _ducked_audio(
-                    source_audio=source.audio,
-                    timeline_start=start,
-                    duration=clip_duration,
-                    narration_intervals=narration_intervals,
-                    duck_level=DUCK_LEVEL,
-                    audio_clips=audio_clips,
-                )
+                if role == "production_interstitial":
+                    audio_clips.append(
+                        source.audio.subclip(0, clip_duration).set_start(start)
+                    )
+                else:
+                    _ducked_audio(
+                        source_audio=source.audio,
+                        timeline_start=start,
+                        duration=clip_duration,
+                        narration_intervals=narration_intervals,
+                        duck_level=DUCK_LEVEL,
+                        audio_clips=audio_clips,
+                    )
 
         elif asset_type == "image":
             with Image.open(asset_path) as source_image:
@@ -262,6 +595,12 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
     video_clips.append(_brand_mark(total_duration, width))
 
     final_video = CompositeVideoClip(video_clips, size=(width, height), bg_color=(0, 0, 0))
+    if caption_cues:
+        final_video = final_video.fl(
+            lambda get_frame, time_seconds: _caption_overlay(
+                get_frame(time_seconds), time_seconds, caption_cues
+            )
+        )
     if audio_clips:
         final_audio = CompositeAudioClip(audio_clips).set_duration(total_duration)
         final_video = final_video.set_audio(final_audio)

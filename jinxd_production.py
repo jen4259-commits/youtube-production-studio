@@ -1,0 +1,292 @@
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+
+HOST_MEDIA_RELATIVE = Path(
+    "03_Host_Media_Intros_Outros_And_BRoll"
+) / "01_Host_Media_And_Intros" / "HOST_MEDIA"
+BROLL_RELATIVE = Path(
+    "03_Host_Media_Intros_Outros_And_BRoll"
+) / "03_Raw_Clips_And_BRoll" / "b roll reusable"
+
+OPENING_CLIPS = (
+    "00_karma_intro_2 sides.mp4",
+    "justicehandoff.mp4",
+)
+CLOSING_CLIPS = (
+    "karma_briefing_terminal_tracker.mp4",
+    "00_detective_terminal_ad_break_v136.mp4",
+    "10_trio_warm_outro.mp4",
+)
+BREAKIN_CLIPS = (
+    "breakin_karma_timeline.mp4",
+    "breakin_karma_alt_blazer.mp4",
+    "breakin_anon_contradiction.mp4",
+    "breakin_anon_alt_desk.mp4",
+    "breakin_justice_standard.mp4",
+    "breakin_justice_alt_blazer.mp4",
+    "breakin_trio_pause.mp4",
+)
+EXCLUDED_BROLL_PREFIXES = ("90_", "91_", "92_")
+TOPIC_FOLDERS = {
+    "01_Police_Cruisers_And_Lights": (
+        3,
+        ("police", "officer", "deputy", "trooper", "sheriff", "patrol",
+         "cruiser", "arrest", "bodycam", "body cam", "k-9", "k9", "pursuit",
+         "siren", "pd", "precinct", "interrogation"),
+    ),
+    "02_Courthouse_And_Legal_Records": (
+        3,
+        ("court", "courthouse", "judge", "hearing", "trial", "verdict",
+         "sentencing", "docket", "lawsuit", "complaint", "indictment",
+         "attorney", "prosecutor", "appeal", "settlement", "deposition"),
+    ),
+    "03_Crime_Scene_And_Evidence": (
+        2,
+        ("evidence", "forensic", "crime scene", "weapon", "gun", "firearm",
+         "shooting", "911", "dispatch", "fraud", "corruption", "investigation",
+         "detective", "cctv", "footage"),
+    ),
+    "04_Dark_Atmosphere_And_Transitions": (
+        1,
+        ("jail", "prison", "inmate", "detention", "cell", "custody",
+         "interrogation", "booking", "confinement", "corridor", "hallway"),
+    ),
+    "05_Traffic_Stops_And_Night_Roads": (
+        3,
+        ("traffic stop", "dui", "dwi", "breathalyzer", "sobriety", "dashcam",
+         "highway", "freeway", "roadside", "speeding", "pulled over", "driver",
+         "vehicle"),
+    ),
+    "06_Case_Specific_Arson_Fire": (
+        4,
+        ("arson", "house fire", "flames", "burned", "burnt", "firefighter", "smoke"),
+    ),
+    "07_Case_Specific_CCTV_And_Home": (
+        4,
+        ("cctv", "ring camera", "security camera", "surveillance", "driveway",
+         "home invasion", "burglary", "break-in", "porch", "residential"),
+    ),
+    "08_Rural_Forest_And_Water_Cases": (
+        4,
+        ("woods", "forest", "river", "pond", "lake", "creek", "rural", "trail",
+         "wilderness", "camping", "cabin"),
+    ),
+}
+
+
+class ProductionMediaError(ValueError):
+    pass
+
+
+def default_library_root() -> Path:
+    configured = os.environ.get("JINXD_LIBRARY_ROOT", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    return Path.home() / "Desktop" / "JiN-Xd_Production_Library"
+
+
+def _ffprobe_path() -> str:
+    executable = shutil.which("ffprobe")
+    if not executable:
+        raise ProductionMediaError(
+            "ffprobe is required for V13.6 media validation. Install FFmpeg and restart the app."
+        )
+    return executable
+
+
+def probe_video(path: str | Path) -> dict:
+    media_path = Path(path)
+    if not media_path.is_file():
+        raise ProductionMediaError(f"V13.6 media file not found: {media_path}")
+    try:
+        result = subprocess.run(
+            [
+                _ffprobe_path(), "-v", "error", "-show_entries",
+                "format=duration:stream=codec_type,width,height",
+                "-of", "json", str(media_path),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        data = json.loads(result.stdout)
+        video = next(
+            (stream for stream in data.get("streams", [])
+             if stream.get("codec_type") == "video"),
+            None,
+        )
+        duration = float(data.get("format", {}).get("duration", 0))
+        if not video or duration <= 0:
+            raise ProductionMediaError(f"Not a playable video: {media_path}")
+        return {
+            "duration": duration,
+            "width": int(video.get("width", 0)),
+            "height": int(video.get("height", 0)),
+            "has_audio": any(
+                stream.get("codec_type") == "audio"
+                for stream in data.get("streams", [])
+            ),
+        }
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError) as exc:
+        if isinstance(exc, ProductionMediaError):
+            raise
+        raise ProductionMediaError(f"Could not inspect video {media_path}: {exc}") from exc
+
+
+def is_landscape_16x9(path: str | Path) -> bool:
+    try:
+        video = probe_video(path)
+        return video["width"] > video["height"] and video["width"] >= 1280
+    except ProductionMediaError:
+        return False
+
+
+def _episode_number(project) -> int:
+    candidates = (
+        project.name,
+        str(project.case_info.get("episode", "")),
+        str(project.case_info.get("case_id", "")),
+    )
+    for candidate in candidates:
+        match = re.search(r"\bEP[-_ ]?0*(\d+)\b", candidate, re.IGNORECASE)
+        if match:
+            return max(1, int(match.group(1)))
+    return 1
+
+
+def _scene_text(scene: dict, case_info: dict) -> str:
+    values = [
+        str(scene.get(key, ""))
+        for key in ("title", "narration", "cue", "notes")
+    ]
+    values.extend(
+        str(value) for value in case_info.values()
+        if isinstance(value, (str, int, float))
+    )
+    return " ".join(values).lower()
+
+
+def _match_scene_broll(
+    scene_text: str,
+    broll_root: Path,
+    rotation: int,
+) -> dict | None:
+    candidates = []
+    for folder_name, (weight, keywords) in TOPIC_FOLDERS.items():
+        if folder_name.startswith(EXCLUDED_BROLL_PREFIXES):
+            continue
+        folder = broll_root / folder_name
+        hits = [keyword for keyword in keywords if keyword in scene_text]
+        if not hits or not folder.is_dir():
+            continue
+        score = len(hits) * weight
+        clips = sorted(
+            path for path in folder.iterdir()
+            if path.is_file() and path.suffix.lower() in {".mp4", ".mov"}
+        )
+        if clips:
+            candidates.append((score, folder_name, hits, clips))
+
+    candidates.sort(key=lambda result: (-result[0], result[1]))
+    for score, folder_name, hits, clips in candidates:
+        offset = rotation % len(clips)
+        rotated = clips[offset:] + clips[:offset]
+        for clip in rotated:
+            if is_landscape_16x9(clip):
+                return {
+                    "path": str(clip),
+                    "folder": folder_name,
+                    "matched_keywords": hits[:5],
+                    "score": score,
+                }
+    return None
+
+
+def build_episode_plan(project, library_root: str | Path) -> dict:
+    root = Path(library_root).expanduser().resolve()
+    host_root = root / HOST_MEDIA_RELATIVE
+    broll_root = root / BROLL_RELATIVE
+    if not host_root.is_dir():
+        raise ProductionMediaError(f"V13.6 host-media folder not found: {host_root}")
+    if not broll_root.is_dir():
+        raise ProductionMediaError(f"V13.6 B-roll folder not found: {broll_root}")
+
+    episode_number = _episode_number(project)
+    segment_paths = [host_root / name for name in OPENING_CLIPS + CLOSING_CLIPS]
+    breakin_path = host_root / BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)]
+    segment_paths.append(breakin_path)
+    segments = {}
+    for path in segment_paths:
+        info = probe_video(path)
+        segments[str(path)] = {
+            "path": str(path),
+            "duration": info["duration"],
+            "has_audio": info["has_audio"],
+            "width": info["width"],
+            "height": info["height"],
+        }
+    for name in OPENING_CLIPS + CLOSING_CLIPS + (BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)],):
+        clip = segments[str(host_root / name)]
+        if not clip["has_audio"]:
+            raise ProductionMediaError(
+                f"Required synced V13.6 host clip has no audio stream: {clip['path']}"
+            )
+
+    scenes = []
+    unmatched_scenes = []
+    for index, scene in enumerate(project.scenes):
+        match = None if scene.get("gap_mode") else _match_scene_broll(
+                _scene_text(scene, project.case_info),
+                broll_root,
+                rotation=episode_number - 1 + index,
+            )
+        if match is None:
+            if not scene.get("gap_mode"):
+                unmatched_scenes.append(scene.get("title", scene.get("id", "Scene")))
+        scenes.append({
+            "scene_id": scene["id"],
+            "broll": match,
+            "gap_mode": bool(scene.get("gap_mode")),
+            "hud": {
+                "title": (
+                    "ILLUSTRATIVE B-ROLL" if match
+                    else str(scene.get("title", "Case file")).strip()[:48]
+                ),
+                "text": str(scene.get("cue", "")).strip()[:44],
+            },
+        })
+
+    selected_breakin = str(breakin_path)
+    sequence = [
+        {"kind": "segment", "path": str(host_root / name)}
+        for name in OPENING_CLIPS
+    ]
+    midpoint = max(0, (len(scenes) - 1) // 2)
+    for index, scene_plan in enumerate(scenes):
+        sequence.append({"kind": "scene", **scene_plan})
+        if scenes and index == midpoint:
+            sequence.append({"kind": "segment", "path": selected_breakin})
+    sequence.extend(
+        {"kind": "segment", "path": str(host_root / name)}
+        for name in CLOSING_CLIPS
+    )
+
+    all_breakins = [host_root / name for name in BREAKIN_CLIPS]
+    missing_breakins = [str(path) for path in all_breakins if not path.is_file()]
+    return {
+        "version": "13.6",
+        "episode_number": episode_number,
+        "library_root": str(root),
+        "sequence": sequence,
+        "segments": segments,
+        "unmatched_scenes": unmatched_scenes,
+        "missing_breakins": missing_breakins,
+    }

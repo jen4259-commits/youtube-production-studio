@@ -17,6 +17,7 @@ from PyQt6.QtMultimediaWidgets import QVideoWidget
 from moviepy.editor import AudioFileClip
 from PyQt6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QDialog,
@@ -46,8 +47,19 @@ from PyQt6.QtWidgets import (
 
 from blueprint import export_blueprint
 from credentials import CredentialStoreError, store_api_key
+from drive_archive import archive_episode_to_drive
 from narration import export_capcut_scripts, record_narration, split_tts_text
-from project_manager import Project
+from jinxd_production import (
+    ProductionMediaError,
+    build_episode_plan,
+    default_library_root,
+)
+from project_manager import (
+    Project,
+    normalize_dialogue_turns,
+    parse_dialogue_text,
+    scene_script_text,
+)
 from research import ResearchServiceError, create_ai_client
 from source_research import (
     SourceResearchEngine,
@@ -56,8 +68,20 @@ from source_research import (
     summarize_findings,
 )
 from render import render_project
-from subtitles import build_subtitles
+from subtitles import build_project_subtitles, build_subtitles, validate_srt
 from youtube_upload import upload_to_youtube
+
+
+def _dialogue_for_draft(draft):
+    dialogue = draft.get("dialogue")
+    if dialogue:
+        return normalize_dialogue_turns(dialogue)
+    tagged_narration = str(draft.get("narration", "")).strip()
+    if tagged_narration:
+        return parse_dialogue_text(tagged_narration)
+    raise ValueError(
+        "AI scene has no speaker-tagged dialogue. Regenerate it with Karma, Anon, and Justice turns."
+    )
 
 
 APP_STYLESHEET = """
@@ -212,7 +236,7 @@ QPushButton#sourceSearchButton {
     color: #c9a7ff;
     border-color: #795cb1;
 }
-QLineEdit, QComboBox, QDoubleSpinBox, QTextEdit {
+QLineEdit, QComboBox, QCheckBox, QDoubleSpinBox, QTextEdit {
     background-color: #0b111a;
     color: #f0f4fb;
     border: 1px solid #344155;
@@ -499,6 +523,10 @@ class _EpisodeResearchTask(_BackgroundTask):
                     project,
                     self.instruction,
                     query=self.query,
+                    seed_urls=[
+                        source.get("url", "")
+                        for source in self.project_context.get("sources", [])
+                    ],
                 ))
             self.signals.completed.emit((self.project_root, result))
         except Exception as exc:
@@ -577,6 +605,23 @@ class _YouTubeUploadTask(_BackgroundTask):
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
+class _DriveArchiveTask(_BackgroundTask):
+    def __init__(self, project_root: str, rendered_path: str):
+        super().__init__()
+        self.project_root = project_root
+        self.rendered_path = rendered_path
+
+    def run(self):
+        try:
+            result = archive_episode_to_drive(
+                self.project_root,
+                self.rendered_path,
+            )
+            self.signals.completed.emit((self.project_root, result))
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
 class ProductionStudio(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -588,6 +633,7 @@ class ProductionStudio(QMainWindow):
         self.selected_asset_id = None
         self.fetch_tasks = []
         self.youtube_upload_progress = None
+        self.drive_archive_progress = None
         self.fetch_pool = QThreadPool.globalInstance()
 
         self.media_player = QMediaPlayer()
@@ -659,7 +705,7 @@ class ProductionStudio(QMainWindow):
         record_btn.clicked.connect(self.record_narration)
         action_row.addWidget(record_btn)
 
-        subtitles_btn = QPushButton("Generate Subtitles")
+        subtitles_btn = QPushButton("Review / Edit Captions")
         subtitles_btn.clicked.connect(self.generate_subtitles)
         action_row.addWidget(subtitles_btn)
 
@@ -688,6 +734,9 @@ class ProductionStudio(QMainWindow):
         self.assets_list = QListWidget()
         self.assets_list.itemClicked.connect(self.on_asset_selected)
         assets_layout.addWidget(self.assets_list)
+        review_asset_btn = QPushButton("Review selected asset for release")
+        review_asset_btn.clicked.connect(self.review_selected_asset_release)
+        assets_layout.addWidget(review_asset_btn)
         content_row.addWidget(assets_box, 1)
 
         timeline_box = QWidget()
@@ -1030,13 +1079,36 @@ class ProductionStudio(QMainWindow):
         self.scene_duration_input.setSuffix(" seconds")
         self.scene_narration_input = QTextEdit()
         self.scene_narration_input.setMaximumHeight(72)
+        self.scene_speaker_selector = QComboBox()
+        for speaker in ("Karma", "Anon", "Justice"):
+            self.scene_speaker_selector.addItem(speaker, speaker.lower())
+        self.scene_section_selector = QComboBox()
+        self.scene_section_selector.addItem("Host conversation", "host_exchange")
+        self.scene_section_selector.addItem("Case breakdown", "case_breakdown")
+        self.scene_section_selector.addItem("Evidence / pause", "evidence_pause")
+        self.scene_section_selector.addItem("Victim tribute", "victim_tribute")
+        self.scene_dialogue_input = QTextEdit()
+        self.scene_dialogue_input.setMaximumHeight(100)
+        self.scene_dialogue_input.setPlaceholderText(
+            "One turn per line, for example:\n"
+            "Karma: The report says...\n"
+            "Anon: What does the footage show?\n"
+            "Justice: Let's separate the claim from the finding."
+        )
         self.scene_cue_input = QLineEdit()
         self.scene_notes_input = QLineEdit()
         scene_form.addRow("Scene title", self.scene_title_input)
         scene_form.addRow("Duration", self.scene_duration_input)
-        scene_form.addRow("Narration (use /// for pauses if helpful)", self.scene_narration_input)
+        scene_form.addRow("Episode segment", self.scene_section_selector)
+        scene_form.addRow("Host speaking", self.scene_speaker_selector)
+        scene_form.addRow("Single-speaker text (if no dialogue)", self.scene_narration_input)
+        scene_form.addRow("Conversational dialogue turns", self.scene_dialogue_input)
         scene_form.addRow("Evidence / pause cue", self.scene_cue_input)
         scene_form.addRow("Notes", self.scene_notes_input)
+        self.scene_gap_mode_check = QCheckBox(
+            "Use verified-source anonymous silhouette if no suitable case footage exists"
+        )
+        scene_form.addRow("Missing-footage mode", self.scene_gap_mode_check)
         scene_layout.addLayout(scene_form)
         scene_actions = QHBoxLayout()
         add_scene_btn = QPushButton("Add scene")
@@ -1049,10 +1121,17 @@ class ProductionStudio(QMainWindow):
         timeline_btn.setObjectName("stepTimelineButton")
         timeline_btn.clicked.connect(self.add_scenes_to_timeline)
         scene_actions.addWidget(timeline_btn)
+        jinxd_btn = QPushButton("Apply JiN-Xd V13.6 production sequence")
+        jinxd_btn.setObjectName("stepTimelineButton")
+        jinxd_btn.clicked.connect(self.apply_jinxd_production)
+        scene_actions.addWidget(jinxd_btn)
         scene_layout.addLayout(scene_actions)
-        self.scenes_table = QTableWidget(0, 6)
+        self.scenes_table = QTableWidget(0, 7)
         self.scenes_table.setHorizontalHeaderLabels(
-            ["Scene", "Start", "Duration", "Asset", "Evidence / pause cue", "Narration"]
+            [
+                "Scene", "Start", "Duration", "Segment", "Asset",
+                "Evidence / pause cue", "Host dialogue / narration",
+            ]
         )
         self.scenes_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
@@ -1665,6 +1744,7 @@ class ProductionStudio(QMainWindow):
                 rights_status=rights_status,
                 rights_notes=rights_notes,
                 attribution=attribution,
+                speaker_role="evidence" if asset_type == "audio" else None,
             )
             self.project.save()
             temp_path.unlink(missing_ok=True)
@@ -1703,9 +1783,10 @@ class ProductionStudio(QMainWindow):
                 self,
                 "CapCut scripts ready",
                 f"Created {len(manifest)} numbered text chunks in:\n{output_dir}\n\n"
-                "Generate one CapCut voice clip per .txt file and keep its filename "
-                "(for example scene_001_part_01.wav). Then select all exported clips with "
-                "Import CapCut scene clips. The app measures and aligns each clip to its scene.",
+                "Use the voice named in each filename, and keep that full filename when exporting "
+                "(for example scene_001_turn_02_anon_part_01.wav). Only Karma, Anon, or Justice "
+                "may voice host dialogue. Import all clips together; the app checks speaker labels "
+                "and aligns each turn in order.",
             )
         except Exception as exc:
             QMessageBox.critical(self, "Could not export CapCut scripts", str(exc))
@@ -1718,46 +1799,107 @@ class ProductionStudio(QMainWindow):
             QMessageBox.warning(self, "No scenes", "Run the one-prompt workflow first.")
             return
 
+        legacy_scenes = [
+            scene for scene in self.project.scenes
+            if not scene.get("dialogue") and str(scene.get("narration", "")).strip()
+        ]
+        legacy_speaker = None
+        if legacy_scenes:
+            legacy_speaker, ok = QInputDialog.getItem(
+                self,
+                "Assign legacy CapCut speaker",
+                "These scenes have no speaker-tagged dialogue. Which approved voice was used?",
+                ["Karma", "Anon", "Justice"],
+                0,
+                False,
+            )
+            if not ok:
+                return
+            legacy_speaker = legacy_speaker.lower()
+
+        expected = {}
+        for scene_index, scene in enumerate(self.project.scenes, 1):
+            dialogue = scene.get("dialogue") or []
+            turns = (
+                [(turn_index, turn["speaker"], turn["text"])
+                 for turn_index, turn in enumerate(dialogue, 1)]
+                if dialogue
+                else [(1, legacy_speaker or "karma", scene.get("narration", ""))]
+            )
+            for turn_index, speaker, text in turns:
+                for part_index, _part in enumerate(split_tts_text(text), 1):
+                    key = (scene_index, turn_index, part_index)
+                    if dialogue:
+                        stem = (
+                            f"scene_{scene_index:03d}_turn_{turn_index:02d}_"
+                            f"{speaker}_part_{part_index:02d}"
+                        )
+                    else:
+                        stem = f"scene_{scene_index:03d}_part_{part_index:02d}"
+                    expected[key] = {"speaker": speaker, "stem": stem}
+        if not expected:
+            QMessageBox.warning(self, "No dialogue", "There are no speaker-tagged voice turns to export.")
+            return
+
         file_paths, _ = QFileDialog.getOpenFileNames(
             self,
-            "Select all matching CapCut scene audio clips",
+            "Select all speaker-matched CapCut scene audio clips",
             "",
             "Audio Files (*.wav *.mp3 *.m4a *.aac *.ogg *.flac)",
         )
         if not file_paths:
             return
 
-        expected = {}
-        for scene_index, scene in enumerate(self.project.scenes, 1):
-            part_count = len(split_tts_text(scene.get("narration", "")))
-            for part_index in range(1, part_count + 1):
-                expected[(scene_index, part_index)] = scene
-
-        pattern = re.compile(r"^scene_(\d{3,})_part_(\d{2,})$", re.IGNORECASE)
+        dialogue_pattern = re.compile(
+            r"^scene_(\d{3,})_turn_(\d{2,})_(karma|anon|justice)_part_(\d{2,})$",
+            re.IGNORECASE,
+        )
+        legacy_pattern = re.compile(r"^scene_(\d{3,})_part_(\d{2,})$", re.IGNORECASE)
         selected = {}
         for filename in file_paths:
-            match = pattern.fullmatch(Path(filename).stem)
-            if not match:
-                QMessageBox.warning(
-                    self,
-                    "Audio filename does not match",
-                    f"Rename this audio file to match its script, for example "
-                    f"scene_001_part_01.wav:\n{Path(filename).name}",
+            stem = Path(filename).stem
+            match = dialogue_pattern.fullmatch(stem)
+            if match:
+                key = (
+                    int(match.group(1)),
+                    int(match.group(2)),
+                    int(match.group(4)),
                 )
-                return
-            key = (int(match.group(1)), int(match.group(2)))
+                filename_speaker = match.group(3).lower()
+            else:
+                legacy_match = legacy_pattern.fullmatch(stem)
+                if not legacy_match:
+                    QMessageBox.warning(
+                        self,
+                        "Audio filename does not match",
+                        "Expected a speaker-tagged name such as "
+                        "scene_001_turn_02_anon_part_01.wav.",
+                    )
+                    return
+                key = (int(legacy_match.group(1)), 1, int(legacy_match.group(2)))
+                filename_speaker = None
             if key not in expected:
                 QMessageBox.warning(
                     self,
                     "Unexpected audio clip",
-                    f"No exported CapCut script matches {Path(filename).name}.",
+                    f"No exported dialogue turn matches {Path(filename).name}.",
+                )
+                return
+            expected_speaker = expected[key]["speaker"]
+            if filename_speaker and filename_speaker != expected_speaker:
+                QMessageBox.warning(
+                    self,
+                    "Speaker mismatch",
+                    f"{Path(filename).name} is labeled {filename_speaker.title()}, but this "
+                    f"script turn belongs to {expected_speaker.title()}.",
                 )
                 return
             if key in selected:
                 QMessageBox.warning(
                     self,
                     "Duplicate audio clip",
-                    f"More than one audio file matches scene {key[0]}, part {key[1]}.",
+                    f"More than one audio file matches scene {key[0]}, turn {key[1]}, "
+                    f"part {key[2]}.",
                 )
                 return
             selected[key] = filename
@@ -1765,8 +1907,8 @@ class ProductionStudio(QMainWindow):
         missing = sorted(set(expected) - set(selected))
         if missing:
             names = ", ".join(
-                f"scene_{scene:03d}_part_{part:02d}.wav"
-                for scene, part in missing[:12]
+                f"{expected[key]['stem']}.wav"
+                for key in missing[:12]
             )
             QMessageBox.warning(
                 self,
@@ -1817,7 +1959,7 @@ class ProductionStudio(QMainWindow):
             for scene_index, scene in enumerate(self.project.scenes, 1):
                 voice_duration = sum(
                     duration
-                    for (number, _), duration in durations.items()
+                    for (number, _turn, _part), duration in durations.items()
                     if number == scene_index
                 )
                 scene["duration"] = max(float(scene.get("duration", 0)), voice_duration)
@@ -1831,15 +1973,21 @@ class ProductionStudio(QMainWindow):
 
             for scene_index, scene in enumerate(self.project.scenes, 1):
                 clip_cursor = scene_starts[scene_index]
-                for part_index in range(1, len(split_tts_text(scene.get("narration", ""))) + 1):
-                    filename = selected[(scene_index, part_index)]
-                    duration = durations[(scene_index, part_index)]
+                scene_keys = sorted(
+                    key for key in expected if key[0] == scene_index
+                )
+                for _scene_number, turn_index, part_index in scene_keys:
+                    key = (scene_index, turn_index, part_index)
+                    filename = selected[key]
+                    duration = durations[key]
+                    speaker = expected[key]["speaker"]
                     asset = self.project.add_asset(
                         "audio",
                         filename,
                         duration=duration,
                         rights_status="owned",
                         rights_notes="User-generated narration exported from CapCut.",
+                        speaker_role=speaker,
                     )
                     self.project.timeline.append({
                         "asset_id": asset["id"],
@@ -1847,10 +1995,18 @@ class ProductionStudio(QMainWindow):
                         "duration": duration,
                         "role": "narration",
                         "scene_id": scene["id"],
+                        "speaker_role": speaker,
+                        "turn_number": turn_index,
                         "part_number": part_index,
                     })
                     clip_cursor += duration
 
+            if self.project.case_info.get("jinxd_production_version") == "13.6":
+                plan = build_episode_plan(
+                    self.project,
+                    self.project.case_info["jinxd_library_root"],
+                )
+                self.project.build_jinxd_timeline(plan)
             self.project.save()
         except Exception as exc:
             self.project.timeline = previous_timeline
@@ -1874,10 +2030,7 @@ class ProductionStudio(QMainWindow):
         self.refresh_assets()
         self.refresh_scenes()
         self.refresh_timeline()
-        subtitle_path = build_subtitles(
-            self.project.scenes,
-            str(self.project.root),
-        )
+        subtitle_path = build_project_subtitles(self.project, str(self.project.root))
         self.research_status.setText(
             f"Aligned {len(selected)} CapCut voice clip(s) across {len(self.project.scenes)} scenes. "
             f"Scene timing now covers each measured voice duration; captions refreshed at {Path(subtitle_path).name}. "
@@ -1902,6 +2055,34 @@ class ProductionStudio(QMainWindow):
     def show_fetch_error(self, message):
         self.research_status.setText(f"Source fetch failed: {message}")
         QMessageBox.warning(self, "Source fetch failed", message)
+
+    def show_episode_research_error(self, project_root, message):
+        project = self.project
+        is_active_project = (
+            project is not None
+            and str(project.root.resolve()) == str(Path(project_root).resolve())
+        )
+        if is_active_project:
+            if project.case_info.get("research_compile_only"):
+                project.case_info["research_compilation_status"] = "failed"
+                project.case_info["research_compilation_error"] = message
+                project.case_info.pop("research_compile_only", None)
+                project.save()
+            self.research_status.setText(f"Research compilation failed: {message}")
+            QMessageBox.warning(self, "Research compilation failed", message)
+            return
+
+        try:
+            inactive_project = Project.load(project_root)
+        except (OSError, ValueError, KeyError) as exc:
+            self.log(f"Research failed for inactive project {project_root}; could not update its status: {exc}")
+            return
+        if inactive_project.case_info.get("research_compile_only"):
+            inactive_project.case_info["research_compilation_status"] = "failed"
+            inactive_project.case_info["research_compilation_error"] = message
+            inactive_project.case_info.pop("research_compile_only", None)
+            inactive_project.save()
+        self.log(f"Research failed for inactive project {project_root}: {message}")
 
     def show_fetched_source(self, source):
         self.research_status.setText(
@@ -1999,14 +2180,32 @@ class ProductionStudio(QMainWindow):
         if asset_id and self.project.get_asset_by_id(asset_id) is None:
             asset_id = None
         try:
+            dialogue_text = self.scene_dialogue_input.toPlainText().strip()
+            narration_text = self.scene_narration_input.toPlainText().strip()
+            if dialogue_text and narration_text:
+                raise ValueError(
+                    "Use the dialogue turns field or single-speaker text, not both."
+                )
+            if dialogue_text:
+                dialogue = parse_dialogue_text(dialogue_text)
+            elif narration_text:
+                dialogue = [{
+                    "speaker": self.scene_speaker_selector.currentData(),
+                    "text": narration_text,
+                }]
+            else:
+                dialogue = None
             self.project.add_scene(
                 title=self.scene_title_input.text(),
                 duration=self.scene_duration_input.value(),
-                narration=self.scene_narration_input.toPlainText(),
+                narration=narration_text,
                 cue=self.scene_cue_input.text(),
                 asset_id=asset_id,
                 source_ids=source_ids,
                 notes=self.scene_notes_input.text(),
+                gap_mode=self.scene_gap_mode_check.isChecked(),
+                dialogue=dialogue,
+                section_type=self.scene_section_selector.currentData(),
             )
         except ValueError as exc:
             QMessageBox.warning(self, "Could not add scene", str(exc))
@@ -2015,8 +2214,10 @@ class ProductionStudio(QMainWindow):
         self.script_box.setPlainText(self.project.script)
         self.scene_title_input.clear()
         self.scene_narration_input.clear()
+        self.scene_dialogue_input.clear()
         self.scene_cue_input.clear()
         self.scene_notes_input.clear()
+        self.scene_gap_mode_check.setChecked(False)
         self.refresh_scenes()
 
     def refresh_scenes(self):
@@ -2034,9 +2235,10 @@ class ProductionStudio(QMainWindow):
                 scene.get("title", ""),
                 f"{start:.1f}",
                 f"{float(scene.get('duration', 0)):.1f}",
+                scene.get("section_type", "case_breakdown"),
                 Path(asset["path"]).name if asset else "",
                 scene.get("cue", ""),
-                scene.get("narration", ""),
+                scene_script_text(scene),
             ]
             for column, value in enumerate(values):
                 self.scenes_table.setItem(row, column, QTableWidgetItem(str(value)))
@@ -2116,19 +2318,42 @@ class ProductionStudio(QMainWindow):
             provider=self.ai_provider_selector.currentData(),
         )
         task.signals.completed.connect(self.show_episode_research_draft)
-        task.signals.failed.connect(self.show_fetch_error)
+        task.signals.failed.connect(
+            lambda message, root=str(self.project.root.resolve()):
+            self.show_episode_research_error(root, message)
+        )
         task.signals.completed.connect(lambda _: self._release_fetch_task(task))
         task.signals.failed.connect(lambda _: self._release_fetch_task(task))
         self.fetch_tasks.append(task)
-        self.research_status.setText(
-            "Running your prompt: searching public registries, retrieving source text, drafting scenes, "
-            "organizing the edit, and rendering a review preview."
-        )
+        if self.project.case_info.get("research_compile_only"):
+            self.research_status.setText(
+                "Researching public sources and compiling an unverified source ledger, timed outline, "
+                "and blueprint. No media download, preview render, or publication will be started."
+            )
+        else:
+            self.research_status.setText(
+                "Running your prompt: searching public registries, retrieving source text, drafting scenes, "
+                "organizing the edit, and rendering a review preview."
+            )
         self.fetch_pool.start(task)
 
     def show_episode_research_draft(self, completed):
         project_root, result = completed
         if self.project is None or str(self.project.root.resolve()) != project_root:
+            try:
+                inactive_project = Project.load(project_root)
+            except (OSError, ValueError, KeyError) as exc:
+                self.log(
+                    f"Research finished for inactive project {project_root}; "
+                    f"could not update its status: {exc}"
+                )
+            else:
+                if inactive_project.case_info.pop("research_compile_only", None):
+                    inactive_project.case_info["research_compilation_status"] = "results_not_applied"
+                    inactive_project.case_info["research_compilation_error"] = (
+                        "The active project changed before the research result could be applied."
+                    )
+                    inactive_project.save()
             self.research_status.setText(
                 "Research finished, but the active project changed; results were not added."
             )
@@ -2171,12 +2396,12 @@ class ProductionStudio(QMainWindow):
             added_sources += 1
 
         added_scenes = 0
-        for draft in result.scenes:
+        for draft_index, draft in enumerate(result.scenes):
             try:
                 duration = float(draft.get("duration", 0))
                 if not math.isfinite(duration) or duration <= 0:
                     raise ValueError("Scene duration must be a positive finite number.")
-                narration_parts = split_tts_text(str(draft.get("narration", ""))) or [""]
+                dialogue = _dialogue_for_draft(draft)
                 source_urls = draft.get("source_urls", [])
                 if not isinstance(source_urls, list):
                     source_urls = []
@@ -2212,27 +2437,20 @@ class ProductionStudio(QMainWindow):
                     if draft.get("asset_id") in approved_asset_ids
                     else None
                 )
-                part_weights = [max(1, len(part)) for part in narration_parts]
-                total_characters = sum(part_weights)
-                for part_index, narration_part in enumerate(narration_parts):
-                    part_duration = duration * part_weights[part_index] / total_characters
-                    title = str(draft.get("title", ""))
-                    if len(narration_parts) > 1:
-                        title = f"{title} (part {part_index + 1})"
-                    self.project.add_scene(
-                        title=title,
-                        duration=part_duration,
-                        narration=narration_part,
-                        cue=(
-                            str(draft.get("cue", ""))
-                            if part_index == len(narration_parts) - 1
-                            else ""
-                        ),
-                        asset_id=asset_id,
-                        source_ids=source_ids,
-                        notes=f"AI draft - verify claims and sources. {notes}".strip(),
-                    )
-                    added_scenes += 1
+                self.project.add_scene(
+                    title=str(draft.get("title", "")),
+                    duration=duration,
+                    dialogue=dialogue,
+                    cue=str(draft.get("cue", "")),
+                    asset_id=asset_id,
+                    source_ids=source_ids,
+                    notes=f"AI draft - verify claims and sources. {notes}".strip(),
+                    section_type=str(
+                        draft.get("section_type")
+                        or ("host_exchange" if draft_index % 2 == 0 else "case_breakdown")
+                    ),
+                )
+                added_scenes += 1
             except (TypeError, ValueError) as exc:
                 self.log(f"Skipped invalid AI scene: {exc}")
 
@@ -2247,8 +2465,8 @@ class ProductionStudio(QMainWindow):
             self.project.save()
             self.refresh_timeline()
             try:
-                subtitle_path = build_subtitles(
-                    self.project.scenes,
+                subtitle_path = build_project_subtitles(
+                    self.project,
                     str(self.project.root),
                 )
             except Exception as exc:
@@ -2266,6 +2484,18 @@ class ProductionStudio(QMainWindow):
                 export_capcut_scripts(self.project.scenes, capcut_dir)
             except Exception as exc:
                 self.log(f"CapCut chunk export failed: {exc}")
+
+        compile_only = bool(self.project.case_info.get("research_compile_only"))
+        if compile_only:
+            self.project.case_info["research_compilation_status"] = (
+                "compiled_unverified" if added_scenes and blueprint_path else "partial"
+            )
+            self.project.case_info["research_compilation_error"] = (
+                "" if added_scenes and blueprint_path
+                else "A draft or blueprint could not be fully produced; review the application log."
+            )
+            self.project.case_info.pop("research_compile_only", None)
+            self.project.save()
 
         warnings = "; ".join(
             f"{provider}: {message}"
@@ -2286,9 +2516,11 @@ class ProductionStudio(QMainWindow):
             status += f" Captions: {Path(subtitle_path).name}."
         if warnings:
             status += f" Search/fetch warnings: {warnings}"
+        if compile_only:
+            status += " Claims and rights remain unverified; no media was downloaded or preview rendered."
         self.research_status.setText(status)
         self.log(status)
-        if added_scenes:
+        if added_scenes and not compile_only:
             self.start_episode_preview_render()
 
     def start_episode_preview_render(self):
@@ -2336,7 +2568,22 @@ class ProductionStudio(QMainWindow):
                     for item in self.project.timeline
                 )
                 if not exists:
-                    role = "narration" if asset["type"] == "audio" else "video"
+                    if asset["type"] == "audio":
+                        role = {
+                            "karma": "narration",
+                            "anon": "narration",
+                            "justice": "narration",
+                            "evidence": "evidence_audio",
+                            "music": "music",
+                        }.get(asset.get("speaker_role"), "audio_unclassified")
+                        if role == "audio_unclassified":
+                            self.log(
+                                f"Skipped unclassified audio asset {asset['id']} on timeline."
+                            )
+                            cursor += duration
+                            continue
+                    else:
+                        role = "video"
                     self.project.add_timeline_item(asset_id, cursor, duration, role=role)
                     added += 1
             cursor += duration
@@ -2362,7 +2609,7 @@ class ProductionStudio(QMainWindow):
             ).draft_episode(self.project, instruction)
             sources_by_url = {source["url"]: source["id"] for source in self.project.sources}
             added = 0
-            for draft in drafts:
+            for draft_index, draft in enumerate(drafts):
                 try:
                     duration = float(draft.get("duration", 0))
                     source_urls = draft.get("source_urls", [])
@@ -2386,10 +2633,14 @@ class ProductionStudio(QMainWindow):
                     self.project.add_scene(
                         title=str(draft.get("title", "")),
                         duration=duration,
-                        narration=str(draft.get("narration", "")),
+                        dialogue=_dialogue_for_draft(draft),
                         cue=str(draft.get("cue", "")),
                         source_ids=source_ids,
                         notes=f"AI draft - verify claims and sources. {notes}".strip(),
+                        section_type=str(
+                            draft.get("section_type")
+                            or ("host_exchange" if draft_index % 2 == 0 else "case_breakdown")
+                        ),
                     )
                     added += 1
                 except (TypeError, ValueError) as exc:
@@ -2422,33 +2673,31 @@ class ProductionStudio(QMainWindow):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Create or open a project first.")
             return
-        self.save_case_details()
-        try:
-            blueprint_path = export_blueprint(self.project)
-        except Exception as exc:
-            QMessageBox.critical(self, "Could not preserve blueprint", str(exc))
+        if self.project.case_info.get("drive_archive_status") != "verified":
+            QMessageBox.warning(
+                self,
+                "Drive archive not verified",
+                "Render the episode to start the Drive archive. Working copies are retained "
+                "until every archive file passes verification.",
+            )
             return
-        answer = QMessageBox.question(
-            self,
-            "Confirm cleanup",
-            "The episode has been previewed and approved. Delete only the app-managed "
-            "working copies inside this case's assets folder?\n\n"
-            "The blueprint, project data, source links, and files outside that folder are retained.\n\n"
-            f"Blueprint: {blueprint_path}",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
+        remaining = [
+            asset for asset in self.project.assets
+            if asset.get("managed_copy") and not asset.get("local_copy_deleted")
+        ]
+        if remaining:
+            QMessageBox.warning(
+                self,
+                "Assets changed after archive",
+                "The project changed after its last verified archive. Render again to archive "
+                "the latest assets before cleanup.",
+            )
             return
-        deleted = self.project.cleanup_working_assets()
-        self.project.case_info["finalized"] = True
-        self.project.save()
-        self.refresh_assets()
-        self.log(f"Cleanup complete: removed {len(deleted)} app-managed working copy/copies.")
         QMessageBox.information(
             self,
-            "Cleanup complete",
-            f"Removed {len(deleted)} working copy/copies.\nBlueprint and source records retained.",
+            "Archive and cleanup complete",
+            "Google Drive verified the episode package. App-managed working copies were "
+            "removed; the project, final render, blueprint, and source records remain.",
         )
 
     def create_project(self):
@@ -2518,6 +2767,27 @@ class ProductionStudio(QMainWindow):
             if not file_path:
                 return
 
+        speaker_role = None
+        if asset_type == "audio":
+            audio_roles = [
+                ("Karma narration", "karma"),
+                ("Anon narration", "anon"),
+                ("Justice narration", "justice"),
+                ("Raw case/evidence audio (not host narration)", "evidence"),
+                ("Music / ambience", "music"),
+            ]
+            role_label, ok = QInputDialog.getItem(
+                self,
+                "Identify audio role",
+                "Only Karma, Anon, and Justice can be host narrators:",
+                [label for label, _ in audio_roles],
+                0,
+                False,
+            )
+            if not ok:
+                return
+            speaker_role = dict(audio_roles)[role_label]
+
         rights_options = [
             "Select a rights basis...",
             "I own this media",
@@ -2575,6 +2845,7 @@ class ProductionStudio(QMainWindow):
             rights_status=rights_status,
             rights_notes=rights_notes,
             attribution=attribution,
+            speaker_role=speaker_role,
         )
         self.project.save()
         self.log(f"Added asset: {asset['id']} -> {asset['path']}")
@@ -2618,13 +2889,112 @@ class ProductionStudio(QMainWindow):
 
         for asset in self.project.assets:
             state = " | working copy removed" if asset.get("local_copy_deleted") else ""
+            role = (
+                f" | voice: {asset['speaker_role']}"
+                if asset.get("type") == "audio" and asset.get("speaker_role")
+                else ""
+            )
             display = (
                 f"{asset['id']} | {asset['type']} | {Path(asset['path']).name}"
-                f" | rights: {asset.get('rights_status', 'unverified')}{state}"
+                f" | rights: {asset.get('rights_status', 'unverified')}"
+                f" | release: {asset.get('release_status', 'unreviewed')}{role}{state}"
             )
             item = QListWidgetItem(display)
             item.setData(Qt.ItemDataRole.UserRole, asset["id"])
             self.assets_list.addItem(item)
+
+    def review_selected_asset_release(self):
+        if self.project is None:
+            QMessageBox.warning(self, "No project", "Create or load a project first.")
+            return
+        selected_items = self.assets_list.selectedItems()
+        if not selected_items:
+            QMessageBox.warning(
+                self, "No asset selected", "Select an asset to review first."
+            )
+            return
+
+        asset_id = selected_items[0].data(Qt.ItemDataRole.UserRole)
+        asset = self.project.get_asset_by_id(asset_id)
+        if asset is None:
+            QMessageBox.warning(self, "Asset unavailable", "The selected asset was not found.")
+            return
+
+        release_options = [
+            ("Needs review", "unreviewed"),
+            ("Safe for public release", "public_safe"),
+            ("Redaction required before release", "redaction_required"),
+            ("Private archive only", "private_archive"),
+        ]
+        release_labels = [label for label, _status in release_options]
+        current_release = asset.get("release_status", "unreviewed")
+        release_index = next(
+            (
+                index
+                for index, (_label, status) in enumerate(release_options)
+                if status == current_release
+            ),
+            0,
+        )
+        release_label, accepted = QInputDialog.getItem(
+            self,
+            "Review asset release",
+            "Choose only after reviewing rights and public-release suitability:",
+            release_labels,
+            release_index,
+            False,
+        )
+        if not accepted:
+            return
+        release_status = dict((label, status) for label, status in release_options)[release_label]
+
+        if release_status == "redaction_required":
+            redaction_status = "required"
+        else:
+            redaction_options = [
+                ("Not reviewed", "not_reviewed"),
+                ("Not required", "not_required"),
+                ("Required", "required"),
+                ("Applied and reviewed", "applied"),
+            ]
+            redaction_labels = [label for label, _status in redaction_options]
+            current_redaction = asset.get("redaction_status", "not_reviewed")
+            redaction_index = next(
+                (
+                    index
+                    for index, (_label, status) in enumerate(redaction_options)
+                    if status == current_redaction
+                ),
+                0,
+            )
+            redaction_label, accepted = QInputDialog.getItem(
+                self,
+                "Review asset redaction",
+                "Confirm whether redaction is required or has been applied:",
+                redaction_labels,
+                redaction_index,
+                False,
+            )
+            if not accepted:
+                return
+            redaction_status = dict(
+                (label, status) for label, status in redaction_options
+            )[redaction_label]
+
+        try:
+            self.project.set_asset_release_review(
+                asset_id, release_status, redaction_status
+            )
+            self.project.save()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Could not save asset review", str(exc))
+            return
+
+        self.refresh_assets()
+        self.log(
+            f"Updated release review for {Path(asset['path']).name}: "
+            f"{release_status}, redaction {redaction_status}."
+        )
 
     def refresh_timeline(self):
         self.timeline_table.setRowCount(0)
@@ -2676,11 +3046,164 @@ class ProductionStudio(QMainWindow):
         if not ok_dur:
             return
 
-        role = "narration" if asset["type"] == "audio" else "video"
+        if asset["type"] == "audio":
+            role = {
+                "karma": "narration",
+                "anon": "narration",
+                "justice": "narration",
+                "evidence": "evidence_audio",
+                "music": "music",
+            }.get(asset.get("speaker_role"))
+            if role is None:
+                QMessageBox.warning(
+                    self,
+                    "Audio role required",
+                    "Classify this audio as Karma, Anon, Justice, evidence, or music first.",
+                )
+                return
+        else:
+            role = "video"
         self.project.add_timeline_item(self.selected_asset_id, start, duration, role=role)
         self.project.save()
         self.log(f"Added {self.selected_asset_id} at {start}s for {duration}s")
         self.refresh_timeline()
+
+    def apply_jinxd_production(self):
+        if self.project is None:
+            QMessageBox.warning(self, "No project", "Create or open a project first.")
+            return
+
+        saved_root = self.project.case_info.get("jinxd_library_root")
+        suggested_root = Path(saved_root) if saved_root else default_library_root()
+        library_root = QFileDialog.getExistingDirectory(
+            self,
+            "Select JiN-Xd Production Library",
+            str(suggested_root),
+        )
+        if not library_root:
+            return
+
+        try:
+            plan = build_episode_plan(self.project, library_root)
+        except (OSError, ValueError, ProductionMediaError) as exc:
+            QMessageBox.critical(self, "V13.6 media check failed", str(exc))
+            return
+
+        media_paths = {
+            entry["path"]
+            for entry in plan["sequence"]
+            if entry["kind"] == "segment"
+        }
+        media_paths.update(
+            entry["broll"]["path"]
+            for entry in plan["sequence"]
+            if entry["kind"] == "scene" and entry.get("broll")
+        )
+        missing_broll = len(plan["unmatched_scenes"])
+        summary = (
+            f"V13.6 will sequence the Karma intro → Justice handoff, "
+            f"{len(plan['scenes'])} reviewed scenes, one episode-rotated synced break-in, "
+            "the Case Tracker/ad-break clips, and the trio outro.\n\n"
+            f"{sum(1 for entry in plan['sequence'] if entry['kind'] == 'scene' and entry.get('broll'))} "
+            f"scenes have topic-matched landscape B-roll; {missing_broll} remain without a match "
+            "and will use an already-cleared scene asset or a footage-needed placeholder.\n\n"
+            "Selected media will be linked from the library, not copied. Confirm that you have "
+            "permission to use every selected host and B-roll asset."
+        )
+        if plan["missing_breakins"]:
+            summary += (
+                f"\n\nOther break-in variants not found: {len(plan['missing_breakins'])}. "
+                "The episode-selected variant was validated."
+            )
+        answer = QMessageBox.question(
+            self,
+            "Review V13.6 production sequence",
+            summary,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        rights_options = [
+            "Select a rights basis...",
+            "I own this media",
+            "Licensed for this use",
+            "Verified public domain",
+            "Other authorized use",
+        ]
+        rights_label, ok = QInputDialog.getItem(
+            self,
+            "Confirm V13.6 media rights",
+            "Choose the rights basis that applies to all selected media:",
+            rights_options,
+            0,
+            False,
+        )
+        if not ok:
+            return
+        rights_status = {
+            rights_options[1]: "owned",
+            rights_options[2]: "licensed",
+            rights_options[3]: "public_domain",
+            rights_options[4]: "authorized",
+        }.get(rights_label)
+        if rights_status is None:
+            QMessageBox.warning(
+                self,
+                "Rights basis required",
+                "A rights basis is required before the production sequence can use these files.",
+            )
+            return
+
+        rights_notes = "Rights basis confirmed by the producer for V13.6 sequence use."
+        try:
+            for media_path in sorted(media_paths):
+                registered = next(
+                    (
+                        asset for asset in self.project.assets
+                        if asset.get("type") == "video"
+                        and str(Path(asset.get("path", "")).resolve())
+                        == str(Path(media_path).resolve())
+                    ),
+                    None,
+                )
+                if registered is None:
+                    self.project.add_asset(
+                        "video",
+                        media_path,
+                        rights_status=rights_status,
+                        rights_notes=rights_notes,
+                        copy_to_project=False,
+                    )
+                else:
+                    registered["rights_status"] = rights_status
+                    registered["rights_notes"] = rights_notes
+
+            missing = self.project.build_jinxd_timeline(plan)
+            self.project.case_info["jinxd_library_root"] = str(
+                Path(library_root).expanduser().resolve()
+            )
+            self.project.case_info["jinxd_production_version"] = "13.6"
+            self.project.save()
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.critical(self, "Could not apply V13.6 sequence", str(exc))
+            return
+
+        self.refresh_assets()
+        self.refresh_timeline()
+        self.log(
+            f"Applied JiN-Xd V13.6 sequence: {len(media_paths)} library references, "
+            f"{len(missing)} scene(s) still need cleared footage."
+        )
+        QMessageBox.information(
+            self,
+            "V13.6 sequence ready",
+            f"Applied the V13.6 host handoffs, topic-matched B-roll, rotated break-in, "
+            f"Case Tracker/ad-break, glass HUD scene cards, and trio outro.\n\n"
+            f"{len(missing)} scene(s) still have a labeled footage-needed placeholder. "
+            "Review them and confirm the evidence timing before rendering.",
+        )
 
     def remove_selected_timeline_row(self):
         row = self.timeline_table.currentRow()
@@ -2720,6 +3243,16 @@ class ProductionStudio(QMainWindow):
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
 
+        speaker, ok = QInputDialog.getItem(
+            self,
+            "Choose narrator",
+            "Record narration as one of the approved host voices:",
+            ["Karma", "Anon", "Justice"],
+            0,
+            False,
+        )
+        if not ok:
+            return
         duration, ok = QInputDialog.getDouble(self, "Narration length", "Seconds:", 30.0, 1.0, 600.0, 2)
         if not ok:
             return
@@ -2727,7 +3260,15 @@ class ProductionStudio(QMainWindow):
         output_path = str(Path(self.project.root) / ".recording_temp.wav")
         try:
             record_narration(output_path, duration_seconds=duration)
-            self.project.add_asset("audio", output_path, rights_status="owned")
+            self.project.add_asset(
+                "audio",
+                output_path,
+                rights_status="owned",
+                speaker_role=speaker.lower(),
+                release_status="public_safe",
+                redaction_status="not_required",
+                sensitivity_level="general",
+            )
             Path(output_path).unlink(missing_ok=True)
             self.project.save()
             self.log("Saved narration as an app-managed, locally recorded asset.")
@@ -2743,24 +3284,55 @@ class ProductionStudio(QMainWindow):
             return
 
         if self.project.scenes:
-            subtitle_scenes = [
-                {
-                    "text": scene.get("narration", ""),
-                    "duration": scene.get("duration", 0),
-                }
-                for scene in self.project.scenes
-            ]
+            subtitle_path = build_project_subtitles(
+                self.project,
+                str(self.project.root),
+            )
         else:
             script = self.script_box.toPlainText().strip()
             subtitle_scenes = [line.strip() for line in script.splitlines() if line.strip()]
-        if not subtitle_scenes:
-            QMessageBox.warning(self, "No script", "Paste a script or add timed scenes first.")
+            if not subtitle_scenes:
+                QMessageBox.warning(self, "No script", "Paste a script or add timed scenes first.")
+                return
+            subtitle_path = build_subtitles(subtitle_scenes, str(self.project.root))
+
+        self.project.case_info["captions_reviewed"] = False
+        editor_dialog = QDialog(self)
+        editor_dialog.setWindowTitle("Review and edit episode captions")
+        editor_layout = QVBoxLayout(editor_dialog)
+        editor_layout.addWidget(QLabel(
+            "Check every word, speaker, and timestamp against the rendered audio and picture. "
+            "Add the exact spoken words for the Karma-to-Justice opening handoff; do not guess. "
+            "Captions render as white outlined text without a background box."
+        ))
+        caption_editor = QTextEdit(editor_dialog)
+        caption_editor.setPlainText(
+            Path(subtitle_path).read_text(encoding="utf-8")
+        )
+        editor_layout.addWidget(caption_editor)
+        action_row = QHBoxLayout()
+        save_button = QPushButton("Save and mark reviewed")
+        cancel_button = QPushButton("Cancel")
+        save_button.clicked.connect(editor_dialog.accept)
+        cancel_button.clicked.connect(editor_dialog.reject)
+        action_row.addWidget(save_button)
+        action_row.addWidget(cancel_button)
+        editor_layout.addLayout(action_row)
+
+        if editor_dialog.exec() != QDialog.DialogCode.Accepted:
+            self.project.save()
             return
-
-        subtitle_path = build_subtitles(subtitle_scenes, str(self.project.root))
-
-        self.log(f"Subtitles created: {subtitle_path}")
-        QMessageBox.information(self, "Subtitles ready", f"Saved to:\n{subtitle_path}")
+        caption_content = caption_editor.toPlainText().replace("\r\n", "\n").strip()
+        try:
+            validate_srt(caption_content)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid captions", str(exc))
+            return
+        Path(subtitle_path).write_text(caption_content + "\n", encoding="utf-8")
+        self.project.case_info["captions_reviewed"] = True
+        self.project.save()
+        self.log(f"Reviewed captions saved: {subtitle_path}")
+        QMessageBox.information(self, "Captions reviewed", f"Saved to:\n{subtitle_path}")
 
     def format_time(self, seconds: float) -> str:
         total = int(seconds * 1000)
@@ -2774,37 +3346,132 @@ class ProductionStudio(QMainWindow):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
+        if not self._captions_ready_for_release():
+            return
 
         output_path = str(Path(self.project.root) / "output" / "final_video.mp4")
 
         try:
+            self.project.save()
             render_project(self.project, output_path)
-            self.log(f"Rendered video: {output_path}")
-            QMessageBox.information(self, "Render complete", f"Saved to:\n{output_path}")
+            self.log(f"Rendered video: {output_path}; starting verified Drive archive.")
+            self.start_drive_archive(output_path)
         except Exception as exc:
             self.log(f"Render failed: {exc}")
             QMessageBox.critical(self, "Render failed", str(exc))
+
+    def start_drive_archive(self, rendered_path: str):
+        if self.project is None:
+            return
+        project_root = str(self.project.root.resolve())
+        task = _DriveArchiveTask(project_root, rendered_path)
+        task.signals.completed.connect(self.finish_drive_archive)
+        task.signals.failed.connect(self.fail_drive_archive)
+        task.signals.completed.connect(lambda _: self._release_fetch_task(task))
+        task.signals.failed.connect(lambda _: self._release_fetch_task(task))
+        self.fetch_tasks.append(task)
+
+        progress = QProgressDialog(
+            "Uploading the episode package to Google Drive and verifying every file...",
+            "",
+            0,
+            0,
+            self,
+        )
+        progress.setWindowTitle("Google Drive archive")
+        progress.setCancelButton(None)
+        progress.setMinimumDuration(0)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        progress.setWindowModality(Qt.WindowModality.WindowModal)
+        self.drive_archive_progress = progress
+        progress.show()
+        self.fetch_pool.start(task)
+
+    def _close_drive_archive_progress(self):
+        if self.drive_archive_progress is not None:
+            self.drive_archive_progress.close()
+            self.drive_archive_progress.deleteLater()
+            self.drive_archive_progress = None
+
+    def finish_drive_archive(self, completed):
+        self._close_drive_archive_progress()
+        project_root, result = completed
+        if self.project and str(self.project.root.resolve()) == project_root:
+            self.project = Project.load(project_root)
+            self.refresh_assets()
+            self.refresh_timeline()
+        message = (
+            f"Drive archive verified for {result['episode_name']}: "
+            f"{result['verified_files']} file(s). "
+            f"Removed {result['deleted_working_copies']} app-managed working copy/copies."
+        )
+        self.log(message)
+        QMessageBox.information(self, "Episode archived to Drive", message)
+
+    def fail_drive_archive(self, message):
+        self._close_drive_archive_progress()
+        self.log(
+            f"Google Drive archive failed; no working assets were deleted: {message}"
+        )
+        QMessageBox.critical(
+            self,
+            "Google Drive archive failed",
+            f"{message}\n\nLocal working assets were retained.",
+        )
+
+    def _captions_ready_for_release(self):
+        if not self.project.case_info.get("captions_reviewed"):
+            QMessageBox.warning(
+                self,
+                "Captions need review",
+                "Review and approve the captions against the audio and picture before final render, upload, or cleanup.",
+            )
+            return False
+        captions_path = self.project.root / "captions.srt"
+        try:
+            validate_srt(captions_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(
+                self,
+                "Captions are unavailable or invalid",
+                f"Review and save a valid captions file first.\n\n{exc}",
+            )
+            return False
+        return True
 
     def upload_video(self):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
-
-        output_dir = Path(self.project.root) / "output"
-        default_video = output_dir / "final_video.mp4"
-        start_path = str(default_video if default_video.is_file() else output_dir)
-        video_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select final video",
-            start_path,
-            "Video Files (*.mp4)",
-        )
-        if not video_path:
+        video_path = Path(self.project.root) / "output" / "final_video.mp4"
+        if not video_path.is_file():
+            QMessageBox.warning(
+                self,
+                "Final video not found",
+                "Render this project's final video before uploading.",
+            )
+            return
+        if not self._captions_ready_for_release():
+            return
+        release_blockers = self.project.public_release_blockers()
+        if release_blockers:
+            QMessageBox.warning(
+                self,
+                "Assets need release review",
+                "Resolve asset release and redaction statuses before uploading:\n\n"
+                + "\n".join(f"- {blocker}" for blocker in release_blockers[:12]),
+            )
             return
 
-        title = self.project_name_input.text().strip() or "My channel video"
+        title = (
+            self.episode_name_input.text().strip()
+            or self.project.case_info.get("episode_name")
+            or self.project.name
+        )
         description = "Created using a custom automated video production workflow."
 
+        video_path = str(video_path)
         task = _YouTubeUploadTask(video_path, title, description)
         task.signals.progress.connect(self.update_youtube_upload_progress)
         task.signals.completed.connect(

@@ -213,6 +213,11 @@ def export_blueprint(project, output_path: str | None = None) -> str:
         body,
     ))
     story.append(Paragraph("AI production prompt", styles["BlueprintSection"]))
+    research_prompt = str(case_info.get("research_prompt") or "").strip()
+    if research_prompt:
+        story.append(Paragraph("Research and drafting prompt", styles["Heading3"]))
+        story.append(_paragraph(research_prompt, body))
+
     prompt = (
         "Build a documentary episode from this blueprint and only the authorized local assets. "
         "Treat every source link as a citation, not as permission to reuse linked media. Do not "

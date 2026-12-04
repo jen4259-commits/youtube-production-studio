@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
     QFileDialog,
     QScrollArea,
@@ -379,6 +380,7 @@ class SourceLinkDropArea(QLabel):
 class _FetchSignals(QObject):
     completed = pyqtSignal(object)
     failed = pyqtSignal(str)
+    progress = pyqtSignal(float)
 
 
 class _BackgroundTask(QRunnable):
@@ -554,6 +556,27 @@ class _RenderPreviewTask(_BackgroundTask):
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
+class _YouTubeUploadTask(_BackgroundTask):
+    def __init__(self, video_path: str, title: str, description: str):
+        super().__init__()
+        self.video_path = video_path
+        self.title = title
+        self.description = description
+
+    def run(self):
+        try:
+            result = upload_to_youtube(
+                self.video_path,
+                self.title,
+                self.description,
+                privacy_status="private",
+                progress_callback=self.signals.progress.emit,
+            )
+            self.signals.completed.emit(result)
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
 class ProductionStudio(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -564,6 +587,7 @@ class ProductionStudio(QMainWindow):
         self.project = None
         self.selected_asset_id = None
         self.fetch_tasks = []
+        self.youtube_upload_progress = None
         self.fetch_pool = QThreadPool.globalInstance()
 
         self.media_player = QMediaPlayer()
@@ -1865,7 +1889,7 @@ class ProductionStudio(QMainWindow):
     def _release_fetch_task(self, task):
         signals = getattr(task, "signals", None)
         if signals is not None:
-            for signal in (signals.completed, signals.failed):
+            for signal in (signals.completed, signals.failed, signals.progress):
                 try:
                     signal.disconnect()
                 except (TypeError, RuntimeError):
@@ -2766,20 +2790,86 @@ class ProductionStudio(QMainWindow):
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
 
-        video_path, _ = QFileDialog.getOpenFileName(self, "Select final video", "output", "Video Files (*.mp4)")
+        output_dir = Path(self.project.root) / "output"
+        default_video = output_dir / "final_video.mp4"
+        start_path = str(default_video if default_video.is_file() else output_dir)
+        video_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select final video",
+            start_path,
+            "Video Files (*.mp4)",
+        )
         if not video_path:
             return
 
         title = self.project_name_input.text().strip() or "My channel video"
         description = "Created using a custom automated video production workflow."
 
-        try:
-            upload_to_youtube(video_path, title, description, privacy_status="private")
-            self.log(f"Upload started for: {video_path}")
-            QMessageBox.information(self, "Upload started", "YouTube upload has begun.")
-        except Exception as exc:
-            self.log(f"YouTube upload failed: {exc}")
-            QMessageBox.critical(self, "Upload failed", str(exc))
+        task = _YouTubeUploadTask(video_path, title, description)
+        task.signals.progress.connect(self.update_youtube_upload_progress)
+        task.signals.completed.connect(
+            lambda result: self.finish_youtube_upload(result, video_path, task)
+        )
+        task.signals.failed.connect(
+            lambda message: self.fail_youtube_upload(message, task)
+        )
+        self.fetch_tasks.append(task)
+
+        progress = QProgressDialog(
+            "Preparing YouTube upload...",
+            "",
+            0,
+            100,
+            self,
+        )
+        progress.setWindowTitle("YouTube upload")
+        progress.setCancelButton(None)
+        progress.setMinimumDuration(0)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        progress.setWindowModality(Qt.WindowModality.WindowModal)
+        self.youtube_upload_progress = progress
+        progress.show()
+        self.log(f"Uploading video to YouTube: {video_path}")
+        self.fetch_pool.start(task)
+
+    def update_youtube_upload_progress(self, fraction):
+        progress = self.youtube_upload_progress
+        if progress is None:
+            return
+        percent = int(max(0.0, min(1.0, float(fraction))) * 100)
+        progress.setLabelText(f"Uploading to YouTube... {percent}%")
+        progress.setValue(percent)
+
+    def _close_youtube_upload_progress(self):
+        if self.youtube_upload_progress is not None:
+            self.youtube_upload_progress.close()
+            self.youtube_upload_progress.deleteLater()
+            self.youtube_upload_progress = None
+
+    def finish_youtube_upload(self, result, video_path, task):
+        self._release_fetch_task(task)
+        self._close_youtube_upload_progress()
+        video_id = result.get("id") if isinstance(result, dict) else None
+        if video_id:
+            message = (
+                "YouTube accepted the upload and is processing it.\n\n"
+                f"https://youtu.be/{video_id}"
+            )
+            self.log(f"YouTube upload completed: {video_id}")
+        else:
+            message = (
+                f"YouTube accepted the upload for processing:\n{video_path}\n\n"
+                "The API response did not include a video ID."
+            )
+            self.log(f"YouTube upload completed: {video_path}")
+        QMessageBox.information(self, "Upload complete", message)
+
+    def fail_youtube_upload(self, message, task):
+        self._release_fetch_task(task)
+        self._close_youtube_upload_progress()
+        self.log(f"YouTube upload failed: {message}")
+        QMessageBox.critical(self, "Upload failed", message)
 
 
 def main():

@@ -1,6 +1,6 @@
 # YouTube Production Studio
 
-Python/PyQt6 desktop app for researching and planning documentary episodes, organizing authorized media, editing a timeline, and producing YouTube videos. It also supports importing cases from the public Google Sheets tracker.
+Python/PyQt6 desktop app for researching cases, planning documentary episodes, organizing authorized media, editing timelines, and rendering or uploading YouTube videos. It also supports importing cases from the public Google Sheets tracker.
 
 ## Features
 - Create projects and load episode cases from the public Google Sheets tracker
@@ -27,6 +27,7 @@ Python/PyQt6 desktop app for researching and planning documentary episodes, orga
 - Export `<episode name>.blueprint.pdf` with sources, rights inventory, timing, narration, and production prompts
 - Add authorized video, image, and audio assets; record or import narration
 - Generate scene-timed SRT subtitles, preview media, render MP4 output, and optionally upload to YouTube
+- Upload selected MP4s in resumable background chunks with progress and completion feedback
 - Apply a consistent JiN:X'd brand mark to rendered episodes
 - Explicitly confirm cleanup of app-managed working media copies after finalization
 

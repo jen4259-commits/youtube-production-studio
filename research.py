@@ -1,0 +1,979 @@
+from __future__ import annotations
+import json
+import os
+import re
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urljoin
+from urllib.request import Request, urlopen
+
+from bs4 import BeautifulSoup
+
+from credentials import CredentialStoreError, load_api_key
+
+
+class ResearchServiceError(RuntimeError):
+    pass
+
+
+class ResearchRateLimitError(ResearchServiceError):
+    def __init__(self, service: str, retry_after: str = ""):
+        message = f"{service} rate limit exceeded."
+        if retry_after:
+            message += f" Retry-After: {retry_after}."
+        super().__init__(message)
+
+
+def _configured_api_key(value: str | None) -> str | None:
+    if not value:
+        return None
+    key = value.strip()
+    if not key or key.casefold() in {
+        "your_api_key",
+        "your api key",
+        "replace_me",
+        "replace with your api key",
+    } or (key.startswith("<") and key.endswith(">")):
+        return None
+    return key
+
+
+def _resolve_api_key(
+    provider: str,
+    explicit_key: str | None,
+    environment_names: tuple[str, ...],
+) -> str | None:
+    if explicit_key is not None:
+        return _configured_api_key(explicit_key)
+    for environment_name in environment_names:
+        key = _configured_api_key(os.environ.get(environment_name))
+        if key:
+            return key
+    try:
+        return _configured_api_key(load_api_key(provider))
+    except CredentialStoreError as exc:
+        raise ResearchServiceError(str(exc)) from exc
+
+
+def _api_http_error_message(service: str, status: int) -> str:
+    if status in {401, 403}:
+        return (
+            f"{service} rejected the API credentials (HTTP {status}). Check that the key is "
+            "real, active, and enabled for API use. The response body is hidden to protect keys."
+        )
+    if status == 429:
+        return f"{service} rate limit or usage quota was reached (HTTP 429)."
+    if status >= 500:
+        return f"{service} is temporarily unavailable (HTTP {status}). Try again later."
+    return f"{service} rejected the API request (HTTP {status}). Check the model and request settings."
+
+
+class InternetArchiveClient:
+    SEARCH_URL = "https://archive.org/advancedsearch.php"
+
+    def __init__(self, timeout: int = 20):
+        self.timeout = timeout
+
+    def search(self, query: str, rows: int = 10):
+        query = query.strip()
+        if not query:
+            raise ValueError("Enter a search term.")
+        if not 1 <= int(rows) <= 50:
+            raise ValueError("Search result count must be between 1 and 50.")
+
+        params = [
+            ("q", query),
+            ("fl[]", "identifier"),
+            ("fl[]", "title"),
+            ("fl[]", "creator"),
+            ("fl[]", "date"),
+            ("fl[]", "mediatype"),
+            ("rows", str(int(rows))),
+            ("output", "json"),
+        ]
+        request = Request(
+            f"{self.SEARCH_URL}?{urlencode(params)}",
+            headers={"User-Agent": "YouTubeProductionStudio/2.0"},
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code == 429:
+                raise ResearchRateLimitError("Internet Archive", exc.headers.get("Retry-After", "")) from exc
+            raise ResearchServiceError(
+                f"Internet Archive search failed with HTTP {exc.code}: "
+                f"{exc.read().decode('utf-8', errors='replace')[:1000]}"
+            ) from exc
+        except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"Internet Archive search failed: {exc}") from exc
+
+        docs = payload.get("response", {}).get("docs", [])
+        results = []
+        for doc in docs:
+            identifier = doc.get("identifier")
+            if not identifier:
+                continue
+            results.append({
+                "title": doc.get("title") or identifier,
+                "publisher": doc.get("creator", ""),
+                "date": doc.get("date", ""),
+                "mediatype": doc.get("mediatype", ""),
+                "url": f"https://archive.org/details/{identifier}",
+                "source_type": "Internet Archive",
+            })
+        return results
+
+
+class MuckRockClient:
+    REQUESTS_URL = "https://www.muckrock.com/api_v2/requests/"
+    TOKEN_URL = "https://accounts.muckrock.com/api/token/"
+    PUBLIC_SEARCH_URL = "https://www.muckrock.com/search/"
+    USER_AGENT = (
+        "YouTubeProductionStudio/2.0 "
+        "(+https://github.com/jen4259-commits/youtube-production-studio/issues)"
+    )
+
+    def __init__(
+        self,
+        access_token: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        timeout: int = 20,
+    ):
+        self.access_token = access_token or os.environ.get("MUCKROCK_ACCESS_TOKEN")
+        self.username = username or os.environ.get("MUCKROCK_USERNAME")
+        self.password = password or os.environ.get("MUCKROCK_PASSWORD")
+        self.timeout = timeout
+
+    def _get_access_token(self):
+        if self.access_token:
+            return self.access_token
+        if not self.username or not self.password:
+            raise ResearchServiceError(
+                "MuckRock API access is not configured. Set MUCKROCK_ACCESS_TOKEN or "
+                "MUCKROCK_USERNAME and MUCKROCK_PASSWORD in your local environment."
+            )
+
+        request = Request(
+            self.TOKEN_URL,
+            data=json.dumps({
+                "username": self.username,
+                "password": self.password,
+            }).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": self.USER_AGENT,
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:1000]
+            raise ResearchServiceError(
+                f"MuckRock authentication failed with HTTP {exc.code}: {detail}"
+            ) from exc
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"MuckRock authentication failed: {exc}") from exc
+
+        token = payload.get("access") if isinstance(payload, dict) else None
+        if not token:
+            raise ResearchServiceError("MuckRock authentication returned no access token.")
+        return token
+
+    def search(self, query: str, rows: int = 10):
+        query = query.strip()
+        if not query:
+            raise ValueError("Enter a search term.")
+        if not 1 <= int(rows) <= 50:
+            raise ValueError("Search result count must be between 1 and 50.")
+        if not (self.access_token or (self.username and self.password)):
+            return self.search_public(query, rows)
+
+        params = urlencode({
+            "search": query,
+            "page_size": int(rows),
+            "format": "json",
+        })
+        access_token = self._get_access_token()
+        request = Request(
+            f"{self.REQUESTS_URL}?{params}",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Accept": "application/json",
+                "User-Agent": self.USER_AGENT,
+            },
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code == 429:
+                raise ResearchRateLimitError("MuckRock", exc.headers.get("Retry-After", "")) from exc
+            detail = exc.read().decode("utf-8", errors="replace")[:1000]
+            raise ResearchServiceError(
+                f"MuckRock API request failed with HTTP {exc.code}: {detail}"
+            ) from exc
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"MuckRock API request failed: {exc}") from exc
+
+        records = payload.get("results") if isinstance(payload, dict) else None
+        if not isinstance(records, list):
+            raise ResearchServiceError("MuckRock returned an invalid request list.")
+        results = []
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            title = record.get("title") or record.get("name")
+            url = record.get("absolute_url") or record.get("url")
+            if not url and record.get("id") is not None:
+                url = f"https://www.muckrock.com/foi/{record['id']}/"
+            if not title or not url:
+                continue
+            if str(url).startswith("/"):
+                url = f"https://www.muckrock.com{url}"
+            results.append({
+                "title": str(title),
+                "publisher": "MuckRock",
+                "date": str(record.get("date") or record.get("updated") or ""),
+                "mediatype": str(record.get("status") or ""),
+                "url": str(url),
+                "source_type": "MuckRock",
+            })
+        return results
+
+    def search_public(self, query: str, rows: int = 10):
+        """Search MuckRock's public search page when API credentials are not configured."""
+        request = Request(
+            f"{self.PUBLIC_SEARCH_URL}?{urlencode({'q': query})}",
+            headers={
+                "Accept": "text/html",
+                "User-Agent": self.USER_AGENT,
+            },
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                html = response.read().decode("utf-8", errors="replace")
+        except HTTPError as exc:
+            if exc.code == 429:
+                raise ResearchRateLimitError("MuckRock public search", exc.headers.get("Retry-After", "")) from exc
+            raise ResearchServiceError(
+                f"MuckRock public search failed with HTTP {exc.code}."
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise ResearchServiceError(f"MuckRock public search failed: {exc}") from exc
+
+        soup = BeautifulSoup(html, "html.parser")
+        results = []
+        seen_urls = set()
+        for row in soup.find_all("tr"):
+            result_link = next(
+                (
+                    anchor for anchor in row.find_all("a", href=True)
+                    if urljoin(self.PUBLIC_SEARCH_URL, anchor["href"]).startswith(
+                        (
+                            "https://www.muckrock.com/foi/",
+                            "https://www.muckrock.com/news/archives/",
+                            "https://www.muckrock.com/agency/",
+                        )
+                    )
+                ),
+                None,
+            )
+            if result_link is None:
+                continue
+            url = urljoin(self.PUBLIC_SEARCH_URL, result_link["href"])
+            title = " ".join(result_link.get_text(" ", strip=True).split())
+            if not title or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            path = url.removeprefix("https://www.muckrock.com/")
+            result_type = (
+                "FOIA request" if path.startswith("foi/")
+                else "News article" if path.startswith("news/archives/")
+                else "Agency"
+            )
+            results.append({
+                "title": title,
+                "publisher": "MuckRock",
+                "date": "",
+                "mediatype": result_type,
+                "url": url,
+                "source_type": "MuckRock",
+            })
+            if len(results) >= int(rows):
+                break
+        return results
+
+
+class DocumentCloudClient:
+    SEARCH_URL = "https://api.www.documentcloud.org/api/documents/search/"
+    USER_AGENT = (
+        "YouTubeProductionStudio/2.0 "
+        "(+https://github.com/jen4259-commits/youtube-production-studio/issues)"
+    )
+
+    def __init__(self, timeout: int = 20):
+        self.timeout = timeout
+
+    def search(self, query: str, rows: int = 10):
+        query = query.strip()
+        if not query:
+            raise ValueError("Enter a search term.")
+        if not 1 <= int(rows) <= 50:
+            raise ValueError("Search result count must be between 1 and 50.")
+
+        params = urlencode({"q": query, "page_size": int(rows)})
+        request = Request(
+            f"{self.SEARCH_URL}?{params}",
+            headers={
+                "Accept": "application/json",
+                "User-Agent": self.USER_AGENT,
+            },
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code == 429:
+                raise ResearchRateLimitError("DocumentCloud", exc.headers.get("Retry-After", "")) from exc
+            detail = exc.read().decode("utf-8", errors="replace")[:1000]
+            raise ResearchServiceError(
+                f"DocumentCloud search failed with HTTP {exc.code}: {detail}"
+            ) from exc
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"DocumentCloud search failed: {exc}") from exc
+
+        records = payload.get("results") if isinstance(payload, dict) else None
+        if not isinstance(records, list):
+            raise ResearchServiceError("DocumentCloud returned an invalid document list.")
+        results = []
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            title = record.get("title")
+            url = record.get("canonical_url")
+            if not title or not url:
+                continue
+            results.append({
+                "title": str(title),
+                "publisher": str(record.get("source") or "DocumentCloud"),
+                "date": str(record.get("created_at") or ""),
+                "mediatype": f"{record.get('page_count', '')} pages".strip(),
+                "url": str(url),
+                "source_type": "DocumentCloud",
+            })
+        return results
+
+
+class GDELTClient:
+    """Search the public GDELT DOC 2.0 news index without an API key."""
+
+    SEARCH_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+
+    def __init__(self, timeout: int = 20):
+        self.timeout = timeout
+
+    def search(self, query: str, rows: int = 10):
+        query = query.strip()
+        if not query:
+            raise ValueError("Enter a search term.")
+        if not 1 <= int(rows) <= 50:
+            raise ValueError("Search result count must be between 1 and 50.")
+
+        params = urlencode({
+            "query": query,
+            "mode": "ArtList",
+            "format": "json",
+            "maxrecords": int(rows),
+            "sort": "HybridRel",
+        })
+        request = Request(
+            f"{self.SEARCH_URL}?{params}",
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "YouTubeProductionStudio/2.0",
+            },
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code == 429:
+                raise ResearchRateLimitError("GDELT", exc.headers.get("Retry-After", "")) from exc
+            raise ResearchServiceError(
+                f"GDELT news search failed with HTTP {exc.code}."
+            ) from exc
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"GDELT news search failed: {exc}") from exc
+
+        articles = payload.get("articles") if isinstance(payload, dict) else None
+        if not isinstance(articles, list):
+            raise ResearchServiceError("GDELT returned an invalid article list.")
+        results = []
+        for article in articles:
+            if not isinstance(article, dict) or not article.get("url"):
+                continue
+            results.append({
+                "title": str(article.get("title") or article["url"]),
+                "publisher": str(article.get("domain") or article.get("sourceCountry") or "GDELT"),
+                "date": str(article.get("seendate") or ""),
+                "mediatype": "News article",
+                "url": str(article["url"]),
+                "source_type": "GDELT News",
+            })
+        return results
+
+
+def _episode_messages(project, instruction: str, research_sources=None):
+    source_context = [
+        {
+            "title": source.get("title", ""),
+            "publisher": source.get("publisher", ""),
+            "url": source.get("url", ""),
+            "notes": source.get("notes", ""),
+            "verified": source.get("verified", False),
+        }
+        for source in getattr(project, "sources", [])[:40]
+    ]
+    fetched_context = [
+        {
+            "source_id": source.source_id,
+            "title": source.title,
+            "publisher": source.publisher,
+            "url": source.url,
+            "content": source.content[:6000],
+        }
+        for source in (research_sources or [])[:10]
+        if source.content.strip()
+    ]
+    cleared_rights = {"owned", "licensed", "public_domain", "authorized"}
+    media_assets = [
+        {
+            "asset_id": asset.get("id", ""),
+            "type": asset.get("type", ""),
+            "filename": os.path.basename(asset.get("path", "")),
+            "source_url": asset.get("source_url", ""),
+            "attribution": asset.get("attribution", ""),
+        }
+        for asset in getattr(project, "assets", [])
+        if asset.get("type") in {"video", "image"}
+        and asset.get("rights_status") in cleared_rights
+        and not asset.get("local_copy_deleted")
+        and os.path.isfile(asset.get("path", ""))
+    ]
+    case_context = {
+        "episode_name": getattr(project, "name", "episode"),
+        "case_info": getattr(project, "case_info", {}),
+        "target_duration_seconds": getattr(project, "target_duration", 1800.0),
+        "sources": source_context,
+        "fetched_research": fetched_context,
+        "rights_cleared_media_assets": media_assets,
+    }
+    return [
+        {
+            "role": "system",
+            "content": (
+                "You assist with documentary and animated episode planning. When source records are "
+                "provided for a factual case, use only facts supported by the provided source records, "
+                "do not invent case facts, quotes, verdicts, or sentencing, and mark unsupported items "
+                "for human verification. When the instruction requests a creative or animated script "
+                "(such as an animated sitcom, coder comedy, or talking animal series), write vivid "
+                "visual scene prompts in `cue` and character dialogue/narration in `narration` (under "
+                "480 characters per scene for CapCut TTS). Return a JSON object with a `scenes` array; "
+                "each scene has `title`, `duration`, `narration`, `cue`, `notes`, `source_urls` "
+                "(URLs copied only from provided sources), and `asset_id` (one `asset_id` copied from "
+                "rights_cleared_media_assets or null)."
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"Instruction: {instruction.strip()}\n\n"
+                f"Case and source records:\n{json.dumps(case_context, ensure_ascii=False)}"
+            ),
+        },
+    ]
+
+
+def _summary_messages(sources, question: str):
+    source_records = [
+        {
+            "source_id": source.source_id,
+            "title": source.title,
+            "url": source.url,
+            "publisher": source.publisher,
+            "content": source.content[:12000],
+        }
+        for source in sources
+    ]
+    return [
+        {
+            "role": "system",
+            "content": (
+                "Summarize only the supplied source content. Do not invent facts or quotations. "
+                "Separate allegations from established findings and identify conflicts or gaps. "
+                "Return JSON with `summary`, `findings` (objects with `claim` and `source_ids`), "
+                "`conflicts`, and `open_questions`. Every source_ids value must be copied from "
+                "the provided source_id values. Say when a conclusion is not supported."
+            ),
+        },
+        {
+            "role": "user",
+            "content": json.dumps({
+                "question": question.strip(),
+                "sources": source_records,
+            }, ensure_ascii=False),
+        },
+    ]
+
+
+class LocalBuiltinClient:
+    """Built-in templates for zero-key workflows without a generative model."""
+
+    def draft_episode(self, project, instruction: str, research_sources=None):
+        text = instruction.strip()
+        if not text:
+            raise ValueError("Enter a research or story-drafting instruction.")
+
+        lower = text.lower()
+        usable_sources = [s for s in (research_sources or []) if getattr(s, "content", "").strip()]
+        source_urls = [s.url for s in usable_sources[:4] if getattr(s, "url", "")]
+
+        is_animated_or_sitcom = any(
+            kw in lower
+            for kw in (
+                "animate", "animated", "cartoon", "sitcom", "family guy",
+                "simpson", "american dad", "talking animal", "poodle", "bulldog",
+                "ferret", "cat", "dog", "coder", "coding", "ai pet", "comedy",
+            )
+        )
+
+        if is_animated_or_sitcom:
+            return [
+                {
+                    "title": "Scene 1: Kitchen Safety Guardrail Clash",
+                    "duration": 9.0,
+                    "narration": (
+                        "Bob: Linda, your poodle just flagged my grilled cheese for violating safety guidelines! /// "
+                        "Prudence (Poodle AI): As an aligned AI companion, I cannot generate cheese that exceeds your daily cholesterol."
+                    ),
+                    "cue": (
+                        "2D adult animated sitcom kitchen (Family Guy / Simpsons style, bold outlines, flat colors). "
+                        "Bumbling dad Bob at breakfast table holding burnt grilled cheese arguing with prim white poodle Prudence wearing a pearl collar."
+                    ),
+                    "notes": f"Built-in animated sitcom generator from prompt: {text[:120]}",
+                    "source_urls": source_urls,
+                    "asset_id": None,
+                },
+                {
+                    "title": "Scene 2: Open-Source Bulldog Hallucination",
+                    "duration": 9.0,
+                    "narration": (
+                        "Bob: That's why I use open-source! Kernel just told me George Washington invented nachos in 1982. /// "
+                        "Linda: He hallucinates, Bob! Last week he thought the mailman was a DDoS attack!"
+                    ),
+                    "cue": (
+                        "2D sitcom kitchen two-shot. Sloppy English bulldog Kernel drooling on a kitchen chair next to Bob while stressed mom Linda waves a spatula."
+                    ),
+                    "notes": "Cutaway gag ready for CapCut Track 2.",
+                    "source_urls": source_urls,
+                    "asset_urls": [],
+                    "asset_id": None,
+                },
+                {
+                    "title": "Scene 3: Rogue Scraper Ferret Arbitrage",
+                    "duration": 8.0,
+                    "narration": (
+                        "Devon: Yo! Glitch just scraped the neighbor's Wi-Fi and bought six hundred rubber ducks with Dad's credit card! /// "
+                        "Glitch (Ferret AI): Arbitrage opportunity, bro! High liquidity! Don't open the garage!"
+                    ),
+                    "cue": (
+                        "High-energy 2D cartoon cut. Teen coder Devon rushes in with hyperactive ferret Glitch wearing tiny cyber goggles typing on a wrist terminal."
+                    ),
+                    "notes": "Overlay pop-up: Order Confirmed - 600 Rubber Ducks.",
+                    "source_urls": source_urls,
+                    "asset_id": None,
+                },
+                {
+                    "title": "Scene 4: Tuxedo Cat Subscription Paywall",
+                    "duration": 6.0,
+                    "narration": (
+                        "Atlas (Tuxedo Cat AI): I am surrounded by sub-billion-parameter peasants. /// "
+                        "That will be twenty dollars for my commentary."
+                    ),
+                    "cue": (
+                        "Close-up 2D sitcom living room table. Smug tuxedo cat Atlas in tiny reading glasses sips espresso and stares deadpan into the camera."
+                    ),
+                    "notes": "End on sitcom sting and JiN:X'd brand card.",
+                    "source_urls": source_urls,
+                    "asset_id": None,
+                },
+            ]
+
+        if usable_sources:
+            scenes = []
+            for idx, src in enumerate(usable_sources[:6], 1):
+                snippet = re.sub(r"\s+", " ", src.content).strip()[:320]
+                scenes.append({
+                    "title": f"Act {idx}: {src.title[:60]}",
+                    "duration": 45.0,
+                    "narration": (
+                        f"According to {src.publisher or src.source_type} records ({src.title[:50]}): "
+                        f"{snippet} /// Pause for primary record inspection."
+                    )[:475],
+                    "cue": f"Display source record from {src.publisher or src.source_type} and pause for primary evidence.",
+                    "notes": "Auto-drafted from retrieved public registry text. Verify claims before publishing.",
+                    "source_urls": [src.url],
+                    "asset_id": None,
+                })
+            return scenes
+
+        return [
+            {
+                "title": "Scene 1: Cold Open & Official Narrative",
+                "duration": 40.0,
+                "narration": (
+                    f"Opening dossier for: {text[:200]}. /// "
+                    "We begin with the initial filing on the public record before comparing it against the uncut primary evidence."
+                )[:475],
+                "cue": "Display filing header card and cold-open timestamp overlay.",
+                "notes": "Built-in template draft; verify all dates and citations.",
+                "source_urls": source_urls,
+                "asset_id": None,
+            },
+            {
+                "title": "Scene 2: Primary Evidence & Contradiction",
+                "duration": 60.0,
+                "narration": (
+                    "Now watch the primary recording uninterrupted. Notice how the timeline in the raw footage "
+                    "directly contrasts with the initial written statement. /// Let the clip play."
+                )[:475],
+                "cue": "Roll primary video/audio exhibit with captions.",
+                "notes": "Built-in template draft; attach cleared local media asset.",
+                "source_urls": source_urls,
+                "asset_id": None,
+            },
+            {
+                "title": "Scene 3: Public Record & Resolution",
+                "duration": 45.0,
+                "narration": (
+                    "Following the release of the public records, the court docket documented the final resolution. /// "
+                    "All primary filings and sources are linked in the blueprint."
+                )[:475],
+                "cue": "Display closing docket card and summary timeline.",
+                "notes": "Built-in template draft; verify final outcome.",
+                "source_urls": source_urls,
+                "asset_id": None,
+            },
+        ]
+
+    def summarize_findings(self, sources, question: str = ""):
+        records = list(sources)
+        if not records:
+            raise ValueError("Provide at least one source to summarize.")
+        findings = []
+        for src in records[:8]:
+            excerpt = re.sub(r"\s+", " ", getattr(src, "content", "")).strip()[:240]
+            findings.append({
+                "claim": f"{src.title}: {excerpt or 'Record retrieved for manual review.'}",
+                "source_ids": [src.source_id],
+            })
+        return {
+            "summary": f"Compiled {len(records)} source record(s) for review.",
+            "findings": findings,
+            "conflicts": ["Verify any discrepancies between initial reports and primary recordings manually."],
+            "open_questions": [question.strip() or "Confirm reuse rights and final court disposition."],
+        }
+
+
+class OpenAIClient:
+    CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions"
+
+    def __init__(self, api_key: str | None = None, model: str | None = None, timeout: int = 60):
+        self.api_key = _resolve_api_key(
+            "openai",
+            api_key,
+            ("OPENAI_API_KEY",),
+        )
+        self.model = model or os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
+        self.timeout = timeout
+
+    def draft_episode(self, project, instruction: str, research_sources=None):
+        if not self.api_key:
+            raise ResearchServiceError(
+                "OpenAI API access is not configured with a usable key. Set OPENAI_API_KEY "
+                "to a real API key in your local environment; do not paste it into chat."
+            )
+        if not instruction.strip():
+            raise ValueError("Enter a research or story-drafting instruction.")
+
+        messages = _episode_messages(project, instruction, research_sources)
+        request = Request(
+            self.CHAT_COMPLETIONS_URL,
+            data=json.dumps({
+                "model": self.model,
+                "messages": messages,
+                "response_format": {"type": "json_object"},
+            }).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            raise ResearchServiceError(
+                _api_http_error_message("OpenAI", exc.code)
+            ) from exc
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"OpenAI API request failed: {exc}") from exc
+
+        try:
+            content = payload["choices"][0]["message"]["content"]
+            result = json.loads(content)
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError("OpenAI returned an invalid episode draft.") from exc
+
+        scenes = result.get("scenes")
+        if not isinstance(scenes, list):
+            raise ResearchServiceError("OpenAI episode draft did not include a scenes list.")
+        if any(not isinstance(scene, dict) for scene in scenes):
+            raise ResearchServiceError("OpenAI returned a scene in an invalid format.")
+        return scenes
+
+    def summarize_findings(self, sources, question: str = ""):
+        if not self.api_key:
+            raise ResearchServiceError(
+                "OpenAI API access is not configured with a usable key. Set OPENAI_API_KEY "
+                "to a real API key in your local environment; do not paste it into chat."
+            )
+        messages = _summary_messages(sources, question)
+        request = Request(
+            self.CHAT_COMPLETIONS_URL,
+            data=json.dumps({
+                "model": self.model,
+                "messages": messages,
+                "response_format": {"type": "json_object"},
+            }).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            raise ResearchServiceError(
+                _api_http_error_message("OpenAI", exc.code)
+            ) from exc
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"OpenAI API request failed: {exc}") from exc
+
+        try:
+            result = json.loads(payload["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError("OpenAI returned an invalid findings summary.") from exc
+        if not isinstance(result, dict) or not isinstance(result.get("findings"), list):
+            raise ResearchServiceError("OpenAI findings summary did not include a findings list.")
+        return result
+
+
+class OllamaClient:
+    """Run JSON-constrained drafting against an Ollama model on this computer."""
+
+    CHAT_URL = "http://127.0.0.1:11434/api/chat"
+
+    def __init__(self, model: str | None = None, timeout: int = 180):
+        self.model = model or os.environ.get("OLLAMA_MODEL", "qwen3:4b")
+        self.timeout = timeout
+
+    def _generate_json(self, messages):
+        request = Request(
+            self.CHAT_URL,
+            data=json.dumps({
+                "model": self.model,
+                "messages": messages,
+                "format": "json",
+                "stream": False,
+            }).encode("utf-8"),
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code == 404:
+                raise ResearchServiceError(
+                    f"Ollama could not find model '{self.model}'. Install Ollama, then run "
+                    f"`ollama pull {self.model}` and retry."
+                ) from exc
+            if exc.code == 429:
+                raise ResearchServiceError(
+                    "Ollama is busy loading or generating a response. Wait briefly and retry."
+                ) from exc
+            raise ResearchServiceError(
+                f"Ollama local model request failed with HTTP {exc.code}."
+            ) from exc
+        except URLError as exc:
+            raise ResearchServiceError(
+                "Cannot connect to Ollama at http://127.0.0.1:11434. Install and start Ollama, "
+                f"then retry. ({exc.reason})"
+            ) from exc
+        except (TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"Ollama local model request failed: {exc}") from exc
+
+        try:
+            content = payload["message"]["content"]
+            result = json.loads(content)
+        except (KeyError, TypeError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError("Ollama returned an invalid JSON response.") from exc
+        if not isinstance(result, dict):
+            raise ResearchServiceError("Ollama returned JSON in an unexpected format.")
+        return result
+
+    def draft_episode(self, project, instruction: str, research_sources=None):
+        if not instruction.strip():
+            raise ValueError("Enter a research or story-drafting instruction.")
+        result = self._generate_json(
+            _episode_messages(project, instruction, research_sources)
+        )
+        scenes = result.get("scenes")
+        if not isinstance(scenes, list):
+            raise ResearchServiceError("Ollama episode draft did not include a scenes list.")
+        if any(not isinstance(scene, dict) for scene in scenes):
+            raise ResearchServiceError("Ollama returned a scene in an invalid format.")
+        return scenes
+
+    def summarize_findings(self, sources, question: str = ""):
+        result = self._generate_json(_summary_messages(sources, question))
+        if not isinstance(result.get("findings"), list):
+            raise ResearchServiceError("Ollama findings summary did not include a findings list.")
+        return result
+
+
+class GeminiClient:
+    GENERATE_CONTENT_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        model: str | None = None,
+        timeout: int = 60,
+    ):
+        self.api_key = _resolve_api_key(
+            "gemini",
+            api_key,
+            ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        )
+        self.model = model or os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        self.timeout = timeout
+
+    def _generate_json(self, messages):
+        if not self.api_key:
+            raise ResearchServiceError(
+                "Gemini API access is not configured with a usable key. Set GEMINI_API_KEY "
+                "in your local environment (or GOOGLE_API_KEY); do not paste it into chat."
+            )
+        system_instruction = next(
+            (message["content"] for message in messages if message["role"] == "system"),
+            "",
+        )
+        contents = [
+            {
+                "role": "model" if message["role"] == "assistant" else "user",
+                "parts": [{"text": message["content"]}],
+            }
+            for message in messages
+            if message["role"] != "system"
+        ]
+        url = f"{self.GENERATE_CONTENT_URL}/{self.model}:generateContent"
+        request = Request(
+            url,
+            data=json.dumps({
+                "systemInstruction": {
+                    "parts": [{"text": system_instruction}],
+                },
+                "contents": contents,
+                "generationConfig": {
+                    "responseMimeType": "application/json",
+                },
+            }).encode("utf-8"),
+            headers={
+                "x-goog-api-key": self.api_key,
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code == 429:
+                raise ResearchRateLimitError("Gemini", exc.headers.get("Retry-After", "")) from exc
+            raise ResearchServiceError(
+                _api_http_error_message("Gemini", exc.code)
+            ) from exc
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError(f"Gemini API request failed: {exc}") from exc
+
+        try:
+            text = "".join(
+                part["text"]
+                for part in payload["candidates"][0]["content"]["parts"]
+                if isinstance(part.get("text"), str)
+            )
+            result = json.loads(text)
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ResearchServiceError("Gemini returned an invalid JSON response.") from exc
+        if not isinstance(result, dict):
+            raise ResearchServiceError("Gemini returned JSON in an unexpected format.")
+        return result
+
+    def draft_episode(self, project, instruction: str, research_sources=None):
+        if not instruction.strip():
+            raise ValueError("Enter a research or story-drafting instruction.")
+        result = self._generate_json(
+            _episode_messages(project, instruction, research_sources)
+        )
+        scenes = result.get("scenes")
+        if not isinstance(scenes, list):
+            raise ResearchServiceError("Gemini episode draft did not include a scenes list.")
+        if any(not isinstance(scene, dict) for scene in scenes):
+            raise ResearchServiceError("Gemini returned a scene in an invalid format.")
+        return scenes
+
+    def summarize_findings(self, sources, question: str = ""):
+        result = self._generate_json(_summary_messages(sources, question))
+        if not isinstance(result.get("findings"), list):
+            raise ResearchServiceError("Gemini findings summary did not include a findings list.")
+        return result
+
+
+def create_ai_client(provider: str | None = None):
+    selected = (provider or os.environ.get("AI_PROVIDER", "openai")).strip().lower()
+    if selected in {"local", "builtin", "auto"}:
+        if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
+            return GeminiClient()
+        if os.environ.get("OPENAI_API_KEY"):
+            return OpenAIClient()
+        return LocalBuiltinClient()
+    if selected in {"openai", "chatgpt"}:
+        return OpenAIClient()
+    if selected == "gemini":
+        return GeminiClient()
+    if selected == "ollama":
+        return OllamaClient()
+    raise ValueError(f"Unsupported AI provider: {selected}")

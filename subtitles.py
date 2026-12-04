@@ -1,3 +1,4 @@
+from __future__ import annotations
 from pathlib import Path
 
 
@@ -8,14 +9,22 @@ def build_subtitles(scene_texts, output_dir: str):
     entries = []
     start_time = 0.0
 
-    for idx, text in enumerate(scene_texts, 1):
-        end_time = start_time + 4.0
-        entries.append({
-            "index": idx,
-            "start": format_time(start_time),
-            "end": format_time(end_time),
-            "text": text.strip(),
-        })
+    for text_or_scene in scene_texts:
+        if isinstance(text_or_scene, dict):
+            text = str(text_or_scene.get("text") or text_or_scene.get("narration") or "").strip()
+            duration = float(text_or_scene.get("duration", 0) or 0)
+        else:
+            text = str(text_or_scene).strip()
+            duration = 4.0
+
+        end_time = start_time + max(0.0, duration)
+        if text and end_time > start_time:
+            entries.append({
+                "index": len(entries) + 1,
+                "start": format_time(start_time),
+                "end": format_time(end_time),
+                "text": text,
+            })
         start_time = end_time
 
     file_path = output_path / "captions.srt"

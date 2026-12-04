@@ -1,6 +1,6 @@
 from __future__ import annotations
 from pathlib import Path
-
+import math
 import numpy as np
 from moviepy.editor import (
     AudioFileClip,
@@ -157,6 +157,10 @@ def _placeholder_frame(scene, width, height):
 
 def render_project(project, output_path: str, width: int = 1920, height: int = 1080, fps: int = 30):
     output = Path(output_path)
+    if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        raise ValueError("Render width and height must be positive integers.")
+    if not isinstance(fps, (int, float)) or not math.isfinite(float(fps)) or fps <= 0:
+        raise ValueError("Render fps must be finite and greater than zero.")
     output.parent.mkdir(parents=True, exist_ok=True)
 
     total_duration = project.total_duration()
@@ -262,19 +266,21 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
         final_audio = CompositeAudioClip(audio_clips).set_duration(total_duration)
         final_video = final_video.set_audio(final_audio)
 
-    final_video.write_videofile(
-        str(output),
-        fps=fps,
-        codec="libx264",
-        audio_codec="aac",
-        temp_audiofile=str(output.with_suffix(".temp-audio.m4a")),
-        remove_temp=True,
-    )
-
-    for clip in opened:
-        try:
-            clip.close()
-        except Exception:
-            pass
+    try:
+        final_video.write_videofile(
+            str(output),
+            fps=fps,
+            codec="libx264",
+            audio_codec="aac",
+            temp_audiofile=str(output.with_suffix(".temp-audio.m4a")),
+            remove_temp=True,
+        )
+    finally:
+        final_video.close()
+        for clip in opened:
+            try:
+                clip.close()
+            except Exception:
+                pass
 
     return str(output)

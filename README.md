@@ -1,8 +1,12 @@
 # YouTube Production Studio
 
-Python/PyQt6 desktop app for researching and planning documentary episodes, organizing authorized media, editing a timeline, and producing YouTube videos.
+Python/PyQt6 desktop app for researching and planning documentary episodes, organizing authorized media, editing a timeline, and producing YouTube videos. It also supports importing cases from the public Google Sheets tracker.
 
 ## Features
+- Create projects and load episode cases from the public Google Sheets tracker
+- Preview tracker details, import a case into a project shell, and save a research brief with a source-conscious script draft
+- Review tracker claims and fact-check items; claims start unverified and require citations before being marked verified
+- Add a clearly marked case research title card to the timeline
 - Step-by-step case-to-export workflow with a concise rationale for each step
 - Drag public source links into the source ledger without fetching or downloading them
 - Drag local video, audio, and image files into the asset panel; each import still requires rights confirmation
@@ -105,8 +109,43 @@ The scene editor stores narration text, source links, durations, and evidence/pa
 
 Finalization exports the blueprint before offering cleanup. Cleanup deletes only registered app-managed copies inside the project's `assets/` folder after an explicit confirmation; it retains the blueprint, project data, source records, and original files outside that folder.
 
+## Case tracker workflow
+
+1. Choose **Refresh tracker** to load the public sheet and select a case.
+2. Choose **Import case into project shell**. This creates a unique folder under `projects/`, saves case metadata and a research brief, and pre-fills the script editor with a curated, source-conscious intro, episode outline, and outro.
+3. Work through the fact-check checklist. It is saved in `research_status.json` within the active case project.
+4. Review the tracker-claim table. Every non-empty tracker field starts **UNVERIFIED**. Enter a primary-source citation or reference in the third column; only then can you mark that item **VERIFIED**. Verification badges record the producer's review and are not an independent fact-check.
+5. Review primary records and source footage, add media to the project, complete the script's source log, and clear reuse rights before rendering or uploading.
+
+The curated intro/outro is a draft with explicit source placeholders, not a fully fact-checked narration. The case-card feature adds a conspicuously labeled placeholder graphic, not source footage or evidence. The workflow does not download the tracker’s linked media, verify the spreadsheet's assertions, clear reuse rights, render a finished episode, or publish/upload anything.
+
 ## YouTube upload setup
 Before uploading, create a Google Cloud project and enable the YouTube Data API v3. Download your OAuth client file and save it as `client_secret.json` in the project root.
+
+## Episode assembler v10
+
+The macOS launcher accepts the same episode paths as the desktop project workflow:
+
+```bash
+./scripts/run_assemble_all_v10.command \
+  --ep EP-01 \
+  --dry-run \
+  --dir "$HOME/Desktop/JiNXd_V2_100_Episodes_SAFE" \
+  --host-media "$HOME/Desktop/JiNXd_100_Episodes_Master/HOST_MEDIA" \
+  --master-media "$HOME/Desktop/JiNXd_100_Episodes_Master"
+```
+
+Remove `--dry-run` only after narration, host media, caption cards, source citations, rights, and the production timeline are complete.
+
+## Episode source drafts
+
+Draft blueprints and SRT files are stored under `data/episodes/<EP-ID>/`.
+EP-02 assets are in `data/episodes/EP-02/`; the footage download command is
+local and should be run only after confirming reuse rights.
+
+The master hub is in `data/JiNXd_V2_MASTER_100_EPISODES_HUB.md`. The portable
+startup launcher is `scripts/jinxd_start_here.command`; it defaults to a
+safe EP-26 dry run and accepts an episode ID as its first argument.
 
 ## Notes
 - Use CapCut TTS as the narration source.

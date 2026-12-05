@@ -42,7 +42,7 @@ def records_for(sources, cap=4):
             "url":source.url,"excerpt":content})
     return records
 
-def draft_sections(client, project, instruction, sources, progress=None):
+def draft_sections(client, project, instruction, sources, progress=None, *, stages=STAGES):
     progress=progress or (lambda text: None)
     rows=records_for(sources)
     if not rows:
@@ -52,8 +52,8 @@ def draft_sections(client, project, instruction, sources, progress=None):
     case_info=getattr(project,"case_info",{}) or {}
     case=str(case_info.get("case_name") or getattr(project,"name","case"))
     budget= max(1, float(getattr(project,"target_duration",1800) or 1800))
-    for index,(kind,goal) in enumerate(STAGES,1):
-        progress(f"Writing section {index}/{len(STAGES)} · {goal.split('.')[0]}")
+    for index,(kind,goal) in enumerate(stages,1):
+        progress(f"Writing section {index}/{len(stages)} · {goal.split('.')[0]}")
         previous=[{"title":s["title"],"dialogue": " ".join(t["text"] for t in s["dialogue"])[:280]}
                   for s in scenes[-4:]]
         msg=[

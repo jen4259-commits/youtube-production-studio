@@ -272,6 +272,15 @@ def validate_episode_hook(scenes):
     return hook
 
 
+def validate_recognition(scenes):
+    """Recognition is a dedicated sourced editorial beat before the investigation."""
+    if len(scenes) < 2 or scenes[1].get("section_type") not in {"recognition", "victim_tribute"}:
+        raise ProductionMediaError("Add a recognition segment immediately after the Why Watch hook in the blueprint.")
+    if not scenes[1].get("source_ids"):
+        raise ProductionMediaError("The recognition segment must link to supporting sources.")
+    return scenes[1]
+
+
 def select_outro(host_root: Path, episode_number: int, requested_id=None):
     manifest = host_root / "outros.json"
     if not manifest.is_file():
@@ -318,6 +327,7 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         raise ProductionMediaError(f"V13.6 B-roll folder not found: {broll_root}")
 
     validate_episode_hook(project.scenes)
+    validate_recognition(project.scenes)
     episode_number = _episode_number(project)
     pair_id, opening_paths = select_opening_pair(
         host_root, episode_number, project.case_info.get("opening_pair_id")
@@ -370,13 +380,16 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
 
     selected_breakin = str(breakin_path)
     sequence = [
+        {"kind": "scene", **scenes[0]},
         {"kind": "segment", "path": str(opening_paths[0]), "opening_role": "karma_intro"},
         {"kind": "segment", "path": str(opening_paths[1]), "opening_role": "justice_handoff"},
+        {"kind": "scene", **scenes[1]},
     ]
-    midpoint = max(0, (len(scenes) - 1) // 2)
-    for index, scene_plan in enumerate(scenes):
+    body = scenes[2:]
+    midpoint = max(0, (len(body) - 1) // 2)
+    for index, scene_plan in enumerate(body):
         sequence.append({"kind": "scene", **scene_plan})
-        if scenes and index == midpoint:
+        if index == midpoint:
             sequence.append({"kind": "segment", "path": selected_breakin})
     sequence.extend(
         {"kind": "segment", "path": str(path)}
@@ -389,6 +402,7 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         "version": "13.6",
         "episode_number": episode_number,
         "opening_pair_id": pair_id,
+        "opening_position": 1,
         "outro_id": outro_id,
         "scenes": scenes,
         "library_root": str(root),

@@ -1085,6 +1085,7 @@ class ProductionStudio(QMainWindow):
         self.scene_section_selector = QComboBox()
         self.scene_section_selector.addItem("Host conversation", "host_exchange")
         self.scene_section_selector.addItem("Why watch — 30-second case hook", "why_watch_hook")
+        self.scene_section_selector.addItem("Recognition — before the investigation", "recognition")
         self.scene_section_selector.addItem("Case breakdown", "case_breakdown")
         self.scene_section_selector.addItem("Evidence / pause", "evidence_pause")
         self.scene_section_selector.addItem("Victim tribute", "victim_tribute")
@@ -3102,7 +3103,7 @@ class ProductionStudio(QMainWindow):
         )
         missing_broll = len(plan["unmatched_scenes"])
         summary = (
-            f"V13.6 will sequence the selected host opening, case-specific Why Watch hook, "
+            f"V13.6 will sequence the case-specific Why Watch hook, selected host opening, recognition, "
             f"{len(plan['scenes'])} reviewed scenes, one episode-rotated synced break-in, "
             "the Case Tracker/ad-break clips, and the selected approved outro.\n\n"
             f"{sum(1 for entry in plan['sequence'] if entry['kind'] == 'scene' and entry.get('broll'))} "

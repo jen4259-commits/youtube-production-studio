@@ -21,7 +21,7 @@ ASSET_RIGHTS_STATUSES = {
 NARRATION_SPEAKERS = {"karma", "anon", "justice"}
 AUDIO_SPEAKER_ROLES = NARRATION_SPEAKERS | {"evidence", "music"}
 SCENE_SECTION_TYPES = {
-    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook",
+    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook", "recognition",
 }
 PUBLIC_RELEASE_STATUSES = {
     "unreviewed", "public_safe", "redaction_required", "private_archive",
@@ -246,7 +246,7 @@ class Project:
         section_type = str(section_type).strip().lower()
         if section_type not in SCENE_SECTION_TYPES:
             raise ValueError(
-                "Scene type must be why_watch_hook, host_exchange, case_breakdown, evidence_pause, or victim_tribute."
+                "Scene type must be why_watch_hook, recognition, host_exchange, case_breakdown, evidence_pause, or victim_tribute."
             )
 
         scene = {
@@ -441,7 +441,19 @@ class Project:
     def build_jinxd_timeline(self, plan: Dict[str, Any]) -> List[str]:
         """Build the V13.6 sequence and place pauses around synced host clips."""
         expected_opening = ("00_karma_intro_2 sides.mp4", "justicehandoff.mp4")
-        opening = plan.get("sequence", [])[:2]
+        sequence = plan.get("sequence", [])
+        opening_position = plan.get("opening_position", 0)
+        if opening_position not in (0, 1):
+            raise ValueError("Invalid host opening position.")
+        if opening_position == 1:
+            by_id = {scene["id"]: scene for scene in self.scenes}
+            if len(sequence) < 4 or sequence[0].get("kind") != "scene" or sequence[3].get("kind") != "scene":
+                raise ValueError("Cold open and recognition must surround the host opening.")
+            if by_id.get(sequence[0].get("scene_id"), {}).get("section_type") != "why_watch_hook":
+                raise ValueError("The episode must start with its Why Watch hook.")
+            if by_id.get(sequence[3].get("scene_id"), {}).get("section_type") not in {"recognition", "victim_tribute"}:
+                raise ValueError("Recognition must follow the host opening.")
+        opening = sequence[opening_position:opening_position + 2]
         valid_segments = len(opening) == 2 and all(item.get("kind") == "segment" for item in opening)
         explicit_roles = tuple(item.get("opening_role") for item in opening)
         legacy_names = tuple(Path(item["path"]).name for item in opening)
@@ -479,9 +491,9 @@ class Project:
                     "role": "production_interstitial",
                     **(
                         {"speaker_role": "karma", "handoff_part": "intro"}
-                        if entry_index == 0
+                        if entry_index == opening_position
                         else {"speaker_role": "justice", "handoff_part": "camera_handoff"}
-                        if entry_index == 1
+                        if entry_index == opening_position + 1
                         else {}
                     ),
                 })

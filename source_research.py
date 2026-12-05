@@ -408,7 +408,12 @@ class SourceResearchEngine:
 
     @staticmethod
     def default_providers():
+        from public_collections import archive_media, commons, library_of_congress, collection_search
         return {
+            "archive_media": archive_media,
+            "wikimedia_commons": commons,
+            "library_of_congress": library_of_congress,
+            "dedicated_collections": collection_search,
             "internet_archive": lambda query, rows: InternetArchiveClient().search(query, rows),
             "documentcloud": lambda query, rows: DocumentCloudClient().search(query, rows),
             "muckrock": lambda query, rows: MuckRockClient().search(query, rows),
@@ -671,11 +676,15 @@ class SourceResearchEngine:
             title=url,
             url=url,
         )
-        source.content, source.tables, source.metadata = self._parse_body(
+        previous_metadata = dict(source.metadata)
+        source.content, source.tables, parsed_metadata = self._parse_body(
             body,
             content_type,
             current_url,
         )
+        source.metadata = {**previous_metadata, **parsed_metadata}
+        source.metadata["media_candidates"] = list(dict.fromkeys(
+            previous_metadata.get("media_candidates", []) + parsed_metadata.get("media_candidates", [])))
         source.metadata.update({
             "content_type": content_type,
             "final_url": current_url,

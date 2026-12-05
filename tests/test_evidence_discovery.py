@@ -12,10 +12,11 @@ class EvidenceDiscoveryTests(unittest.TestCase):
             SimpleNamespace(sources=[src],provider_errors={}),
             SimpleNamespace(sources=[],provider_errors={"recent_news":"blocked"}),
             SimpleNamespace(sources=[],provider_errors={}),
+            SimpleNamespace(sources=[],provider_errors={}),
             SimpleNamespace(sources=[src],provider_errors={}),
         ]))
         report=asyncio.run(search_evidence(engine,"Case"))
-        self.assertEqual(engine.research_topic.call_count,4)
+        self.assertEqual(engine.research_topic.call_count,5)
         self.assertEqual(len(report.sources),1)
         self.assertEqual(src.metadata["discovery_lanes"],["public_records","news_context"])
         self.assertIn("official_release:recent_news",report.provider_errors)

@@ -9,7 +9,7 @@ import re
 from urllib.parse import urlsplit
 from google_query import SearchQuery
 
-REGISTRIES=("documentcloud","muckrock","internet_archive")
+REGISTRIES=("documentcloud","muckrock","internet_archive","archive_media","library_of_congress","wikimedia_commons")
 SOURCE_LANES=("public_records","official_release","auditor_footage","news_context")
 VIDEO_SEARCH_SUFFIXES=(
     " official police body camera full release",
@@ -25,7 +25,7 @@ def evidence_kind(source):
     typ=str(getattr(source,"source_type","") or "").lower()
     if host.endswith((".gov",".mil")) or host in {"gov","mil"}:
         return "government_host"
-    for domain in ("documentcloud.org","muckrock.com","archive.org"):
+    for domain in ("documentcloud.org","muckrock.com","archive.org","loc.gov","commons.wikimedia.org","courtlistener.com","govinfo.gov","chicagocopa.org","lapdonline.org"):
         if host==domain or host.endswith("."+domain):
             return "record_repository"
     if "documentcloud" in typ or "muckrock" in typ or "internet archive" in typ:
@@ -46,6 +46,7 @@ def lanes_for(query, expanded=True):
     if expanded and registry:
         lanes.extend([
             ("official_release",f"({query}) site:gov",("recent_news",)),
+            ("dedicated_collections",query,("dedicated_collections",)),
             ("auditor_footage",f'({query}) (bodycam OR "body camera" OR "first amendment audit" OR "public records" OR "dashcam")',("recent_news",)),
         ])
     lanes.append(("news_context",query,("recent_news",)))

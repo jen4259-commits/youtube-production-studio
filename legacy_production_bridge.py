@@ -118,12 +118,13 @@ def discovery(project, agent, source_engine, progress):
     subject=subject_name(project)
     leads={}
     records=[]
-    def add(url,title,parent="",direct=False,lane="source_page"):
+    def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
         if not url or url in leads: return
         try: safe_public_url(source_engine,url)
         except Exception: return
         leads[url]={"url":url,"title":title,"parent_source":parent,"direct":direct,
-                    "discovery_lane":lane,"case_match_reviewed":False,"rights_reviewed":False}
+                    "discovery_lane":lane,"case_match_reviewed":False,"rights_reviewed":False,
+                    "source_metadata":{k:v for k,v in (metadata or {}).items() if k.startswith("reported_") or k in {"collection_id","collection_url","metadata_api"}}}
     # Search additional public registries for the selected case, not the
     # general keyword slate. Keep only explicit title matches as unverified leads.
     progress("Searching public records and media registries for "+subject)
@@ -139,15 +140,18 @@ def discovery(project, agent, source_engine, progress):
             source["media_candidates"]=item.metadata.get("media_candidates",[])
             source["discovery_lanes"]=item.metadata.get("discovery_lanes",[])
             source["evidence_kind"]=evidence_kind(item)
+            source["public_metadata"]={k:v for k,v in item.metadata.items() if k.startswith("reported_") or k in {"collection_id","collection_url","metadata_api"}}
             known.add(item.url)
     except Exception as exc:
         progress("Additional registry search unavailable; continuing with other providers: "+str(exc)[:180])
     for source in project.sources:
         url=source["url"]
         candidates=list(source.get("media_candidates",[]))
+        metadata=dict(source.get("public_metadata",{}))
         try:
             fetched=source_engine.fetch(url)
             candidates += fetched.metadata.get("media_candidates",[])
+            metadata.update(fetched.metadata)
             records.append({"url":url,"title":fetched.title,"publisher":fetched.publisher,
                             "content":fetched.content[:18000],
                             "image_leads":fetched.metadata.get("image_leads",[]),
@@ -157,11 +161,13 @@ def discovery(project, agent, source_engine, progress):
             progress("Source page unavailable; retaining other leads: "+str(exc)[:150])
         for candidate in candidates:
             if urlsplit(candidate).path.lower().endswith(VIDEO_SUFFIXES):
-                add(candidate,source.get("title",subject),url,True)
+                add(candidate,source.get("title",subject),url,True,metadata=metadata)
             elif urlsplit(candidate).hostname in {"www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com","archive.org"}:
-                add(candidate,source.get("title",subject),url)
+                add(candidate,source.get("title",subject),url,metadata=metadata)
         if urlsplit(url).path.lower().endswith(VIDEO_SUFFIXES):
-            add(url,source.get("title",subject),url,True)
+            add(url,source.get("title",subject),url,True,metadata=metadata)
+        elif urlsplit(url).hostname in {"www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com"}:
+            add(url,source.get("title",subject),url,lane="dedicated_video",metadata=metadata)
     def search_runner(command, **kwargs):
         from studio_runtime import run_watched
         args=list(command)

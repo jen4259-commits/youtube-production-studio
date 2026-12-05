@@ -61,3 +61,29 @@ class OpeningPairTests(unittest.TestCase):
             self.assertEqual(project.timeline[0]["duration"], 7.2)
             self.assertEqual(project.timeline[0]["handoff_part"], "signature_intro")
             self.assertNotIn("speaker_role", project.timeline[0])
+
+    def test_v5_is_single_opening_with_embedded_notice(self):
+        import hashlib
+        from unittest.mock import patch
+        from jinxd_production import approved_episode_opening, APPROVED_EPISODE_OPENING_ID
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            path = root / "JINXD_Episode_Opening_V5_Diamond.mp4"
+            with self.assertRaises(ProductionMediaError):
+                approved_episode_opening(root)
+            path.write_bytes(b"test v5")
+            with self.assertRaises(ProductionMediaError):
+                approved_episode_opening(root)
+            with patch("jinxd_production.APPROVED_EPISODE_OPENING_SHA256", hashlib.sha256(b"test v5").hexdigest()):
+                self.assertEqual(select_opening_pair(root, 18), (APPROVED_EPISODE_OPENING_ID, (path.resolve(),)))
+            project = Project("episode", d)
+            project.add_asset("video", str(path), rights_status="owned", copy_to_project=False)
+            plan = {"opening_pair_id":APPROVED_EPISODE_OPENING_ID, "opening_position":0, "opening_notice_seconds":0,
+                    "sequence":[{"kind":"segment","path":str(path),"opening_role":"signature_intro"}],
+                    "segments":{str(path):{"duration":22.321333}}}
+            project.build_jinxd_timeline(plan)
+            self.assertEqual(len(project.timeline), 1)
+            self.assertTrue(project.timeline[0]["embedded_opening_notice"])
+            self.assertEqual(project.timeline[0]["start"], 0)
+            with self.assertRaises(ValueError):
+                project.build_jinxd_timeline({**plan, "opening_notice_seconds":6})

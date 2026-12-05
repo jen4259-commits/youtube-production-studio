@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import re
 import shutil
@@ -17,6 +18,9 @@ BROLL_RELATIVE = Path(
 
 SIGNATURE_OPENING = "JINXD_MASTER_INTRO_APPROVED.mp4"
 SIGNATURE_OPENING_ID = "ep18_original_signature"
+APPROVED_EPISODE_OPENING = "JINXD_Episode_Opening_V5_Diamond.mp4"
+APPROVED_EPISODE_OPENING_ID = "jinxd_v5_diamond"
+APPROVED_EPISODE_OPENING_SHA256 = "ff99b29d6b7600bd4e8953f46866a5fe3f9d628dfcf87f756f8f6e9cbd7a5ed2"
 
 OPENING_CLIPS = (
     "00_karma_intro_2 sides.mp4",
@@ -213,8 +217,22 @@ def _match_scene_broll(
     return None
 
 
+def approved_episode_opening(host_root: Path):
+    """Only the exact owner-approved V5 file, including its embedded advisory."""
+    path = host_root / APPROVED_EPISODE_OPENING
+    if not path.is_file() or not path.resolve().is_relative_to(host_root.resolve()):
+        raise ProductionMediaError("Install the approved V5 diamond opening: " + str(path))
+    with path.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    if digest != APPROVED_EPISODE_OPENING_SHA256:
+        raise ProductionMediaError("V5 opening differs from the approved original; restore the exact file.")
+    return path.resolve()
+
+
 def select_opening_pair(host_root: Path, episode_number: int, requested_id=None):
     """Use explicitly approved matching takes; never guess host identity from filenames."""
+    if requested_id == APPROVED_EPISODE_OPENING_ID or (not requested_id and (host_root / APPROVED_EPISODE_OPENING).is_file()):
+        return APPROVED_EPISODE_OPENING_ID, (approved_episode_opening(host_root),)
     signature = host_root / SIGNATURE_OPENING
     if requested_id == SIGNATURE_OPENING_ID or (not requested_id and signature.is_file()):
         if not signature.is_file():
@@ -393,12 +411,15 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     sequence = [
         {"kind": "scene", **scenes[0]},
         *([{"kind": "segment", "path": str(opening_paths[0]), "opening_role": "signature_intro"}]
-          if pair_id == SIGNATURE_OPENING_ID else [
+          if pair_id in {SIGNATURE_OPENING_ID, APPROVED_EPISODE_OPENING_ID} else [
               {"kind": "segment", "path": str(opening_paths[0]), "opening_role": "karma_intro"},
               {"kind": "segment", "path": str(opening_paths[1]), "opening_role": "justice_handoff"},
           ]),
         {"kind": "scene", **scenes[1]},
     ]
+    if pair_id == APPROVED_EPISODE_OPENING_ID:
+        sequence = [{"kind": "segment", "path": str(opening_paths[0]), "opening_role": "signature_intro"},
+                    {"kind": "scene", **scenes[0]}, {"kind": "scene", **scenes[1]}]
     # Host analysis belongs to the case-specific blueprint, not a clock or a
     # rotating generic clip. Preserve its exact authored scene order.
     sequence.extend({"kind": "scene", **scene_plan} for scene_plan in scenes[2:])
@@ -413,8 +434,8 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         "version": "13.6",
         "episode_number": episode_number,
         "opening_pair_id": pair_id,
-        "opening_position": 1,
-        "opening_notice_seconds": 6.0,
+        "opening_position": 0 if pair_id == APPROVED_EPISODE_OPENING_ID else 1,
+        "opening_notice_seconds": 0.0 if pair_id == APPROVED_EPISODE_OPENING_ID else 6.0,
         "outro_id": outro_id,
         "scenes": scenes,
         "library_root": str(root),

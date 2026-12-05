@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from project_manager import Project
-from jinxd_production import default_library_root, HOST_MEDIA_RELATIVE, probe_video, select_opening_pair, select_outro, CLOSING_CLIPS
+from jinxd_production import default_library_root, HOST_MEDIA_RELATIVE, probe_video, select_outro, CLOSING_CLIPS, approved_episode_opening, APPROVED_EPISODE_OPENING_ID
 from source_research import SourceResearchEngine
 from evidence_discovery import search_evidence, evidence_kind, VIDEO_SEARCH_SUFFIXES
 from production_fulfillment import digest, probe, write_report
@@ -657,9 +657,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     review.case_info["partial_private_review"]=bool(incomplete)
     host=Path(config["library"])/HOST_MEDIA_RELATIVE
     try:
-        opening_id, opening=select_opening_pair(host,_episode_number(project),project.case_info.get("opening_pair_id") or "ep18_original_signature")
-        if tuple(p.name for p in opening) == ("00_karma_intro_2 sides.mp4", "justicehandoff.mp4"):
-            raise ValueError("Rejected opening combination; install the approved original EP-18 signature.")
+        opening_id, opening=APPROVED_EPISODE_OPENING_ID, (approved_episode_opening(host),)
         report["opening_pair_id"]=opening_id
         review.case_info["opening_pair_id"]=opening_id
         _, outro=select_outro(host,_episode_number(project),project.case_info.get("outro_id"))
@@ -670,22 +668,22 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     except Exception as exc:
         report["errors"].append("V13.6 host sequence: "+str(exc))
         return report
-    cursor=6.0
+    cursor=0.0
     captions=[]
     media_by_path={m["path"]:m for m in media}
-    review.timeline.append({"role":"opening_notice","start":0.0,"duration":6.0})
-    def host_segment(path):
+    def host_segment(path, *, opening_notice=False):
         nonlocal cursor
         info=probe_video(path)
         a=review.add_asset("video",str(path),duration=info["duration"],rights_status="owned",copy_to_project=False,
                            rights_notes="Existing approved reusable JiN-Xd host library.")
-        review.timeline.append({"asset_id":a["id"],"role":"production_interstitial","start":cursor,"duration":info["duration"],"source_start":0})
+        review.timeline.append({"asset_id":a["id"],"role":"production_interstitial","start":cursor,"duration":info["duration"],"source_start":0, **({"embedded_opening_notice":True} if opening_notice else {})})
         cursor+=info["duration"]
     pairs=[(scene,row) for scene,row in zip(review.scenes,report["scenes"]) if row in eligible]
     review.scenes=[scene for scene,_ in pairs]
+    for p in opening:host_segment(p, opening_notice=True)
+    opening_end=cursor
+    report["opening_seconds"]=opening_end
     for index,(scene,row) in enumerate(pairs):
-        if index==1:
-            for p in opening:host_segment(p)
         current=cursor
         for seg in row["segments"]:
             a=review.add_asset(seg["type"],seg["path"],rights_status="unverified",source_url=seg["url"],
@@ -719,8 +717,6 @@ def build_private(project, config, media, records, voice_parts, work, progress):
                     captions.append({"timeline_start":cursor+cue["start"]-left,
                         "duration":cue["end"]-cue["start"],"text":cue["text"]})
             cursor+=seg["duration"]
-    if len(pairs)==1:
-        for p in opening:host_segment(p)
     for p in closing:host_segment(p)
     review.save()
     build_subtitles(sorted(captions,key=lambda c:c["timeline_start"]),str(review.root))
@@ -732,7 +728,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     measured=media_info(output)
     from production_validation import validate_render
     progress("Automatic quality validation · decoding the entire rendered video and audio.")
-    report["render_validation"]=validate_render(output,review.total_duration())
+    report["render_validation"]=validate_render(output,review.total_duration(),notice_seconds=opening_end)
     report["errors"].extend(report["render_validation"]["warnings"])
     target=float(project.target_duration or 1800)
     short=measured["duration"]+1<target and not project.case_info.get("urgent_short_report_approved")
@@ -772,6 +768,7 @@ def build(project_root, progress=print):
         from production_validation import validate_code
         progress("Automatic validation · running local production tests.")
         report["code_validation"]=validate_code(Path(__file__).resolve().parent,work/"unit_tests.log")
+        approved_episode_opening(Path(config["library"])/HOST_MEDIA_RELATIVE)
         report["stage"]="source_acquisition";checkpoint()
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
             leads,records=(fast_discovery if fast_mode else discovery)(project,agent,engine,progress)
@@ -820,7 +817,7 @@ def build(project_root, progress=print):
             apply_manifest(project,voice_manifest,project.root)
         report["stage"]="private_render";checkpoint()
         result=build_private(project,config,report["media"],records,parts,work,progress)
-        report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"))
+        report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])
         if result.get("output"):
             report.update(output=result["output"],measured_media=result["measured_media"])

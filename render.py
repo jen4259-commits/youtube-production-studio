@@ -365,12 +365,12 @@ def _hud_fit(draw, value, font, width):
 
 
 def _opening_notice_frame(width, height):
-    """Black/red/white JiN-Xd house advisory, not an official classification."""
+    """Black/blue/white JiN-Xd house advisory, not an official classification."""
     image = Image.new("RGB", (width, height), (0, 0, 0))
     draw = ImageDraw.Draw(image)
     scale = height / 1080
     lines = [
-        ("WARNING", .22, 76, True, (235, 35, 45)),
+        ("WARNING", .22, 76, True, (57, 159, 255)),
         ("18+  |  MATURE AUDIENCES", .36, 48, True, (255, 255, 255)),
         ("May contain disturbing evidence and strong language.", .51, 32, False, (255, 255, 255)),
         ("Legal commentary is not legal advice.", .60, 32, False, (255, 255, 255)),
@@ -650,7 +650,7 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
     background = ColorClip(size=(width, height), color=(0, 0, 0), duration=total_duration)
     video_clips.insert(0, background)
     notice_end = max((float(i["start"]) + float(i["duration"]) for i in project.timeline
-                      if i.get("role") == "opening_notice"), default=0.0)
+                      if i.get("role") == "opening_notice" or i.get("embedded_opening_notice")), default=0.0)
     if total_duration > notice_end:
         video_clips.append(_brand_mark(total_duration - notice_end, width).set_start(notice_end))
         if project.case_info.get("private_review_only"):

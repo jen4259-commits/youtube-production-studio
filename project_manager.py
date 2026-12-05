@@ -452,7 +452,10 @@ class Project:
         opening_position = plan.get("opening_position", 0)
         if opening_position not in (0, 1):
             raise ValueError("Invalid host opening position.")
-        signature = plan.get("opening_pair_id") == "ep18_original_signature"
+        v5 = plan.get("opening_pair_id") == "jinxd_v5_diamond"
+        signature = v5 or plan.get("opening_pair_id") == "ep18_original_signature"
+        if v5 and (opening_position != 0 or plan.get("opening_notice_seconds", 0)):
+            raise ValueError("V5 must start the episode and already includes the advisory.")
         opening_count = 1 if signature else 2
         recognition_position = opening_position + opening_count
         if opening_position == 1:
@@ -467,7 +470,7 @@ class Project:
         valid_segments = len(opening) == opening_count and all(item.get("kind") == "segment" for item in opening)
         explicit_roles = tuple(item.get("opening_role") for item in opening)
         legacy_names = tuple(Path(item.get("path", "")).name for item in opening)
-        role_match = (explicit_roles == ("signature_intro",) and legacy_names == ("JINXD_MASTER_INTRO_APPROVED.mp4",)) if signature else (bool(plan.get("opening_pair_id")) and explicit_roles == ("karma_intro", "justice_handoff"))
+        role_match = (explicit_roles == ("signature_intro",) and legacy_names == (("JINXD_Episode_Opening_V5_Diamond.mp4" if v5 else "JINXD_MASTER_INTRO_APPROVED.mp4"),)) if signature else (bool(plan.get("opening_pair_id")) and explicit_roles == ("karma_intro", "justice_handoff"))
         if not valid_segments or not (role_match or (not signature and explicit_roles == (None, None) and legacy_names == expected_opening)):
             raise ValueError(
                 "The V13.6 opening must cut directly from Karma's intro to Justice's handoff."
@@ -506,7 +509,7 @@ class Project:
                     "duration": duration,
                     "role": "production_interstitial",
                     **(
-                        {"handoff_part": "signature_intro"}
+                        {"handoff_part": "signature_intro", **({"embedded_opening_notice": True} if v5 else {})}
                         if signature and entry_index == opening_position
                         else {"speaker_role": "karma", "handoff_part": "intro"}
                         if not signature and entry_index == opening_position

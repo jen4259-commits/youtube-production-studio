@@ -40,11 +40,11 @@ class RenderQualityTests(unittest.TestCase):
         fitted = _hud_fit(draw, "W" * 100, font, 150)
         self.assertLessEqual(draw.textlength(fitted, font=font), 150)
 
-    def test_opening_notice_uses_only_black_red_white_palette_and_antialiasing(self):
+    def test_opening_notice_uses_black_blue_white_palette_and_antialiasing(self):
         frame = _opening_notice_frame(960, 540)
         self.assertTrue((frame[0, 0] == 0).all())
-        red = (frame[:,:,0] > 120) & (frame[:,:,0] > frame[:,:,1] * 1.5)
-        self.assertTrue(red.any())
+        blue = (frame[:,:,2] > 120) & (frame[:,:,2] > frame[:,:,0] * 1.5)
+        self.assertTrue(blue.any())
         self.assertTrue((frame == 255).all(axis=2).any())
 
     def test_hud_leaves_overwhelming_majority_of_frame_untouched(self):

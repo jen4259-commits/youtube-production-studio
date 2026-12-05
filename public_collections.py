@@ -187,19 +187,70 @@ def national_archives(query,rows):
     return result
 
 def courtlistener(query,rows):
+    """Read-only v4 legal search. Search each relevant data type separately."""
     token=os.getenv("COURTLISTENER_API_TOKEN","").strip()
     if not token:return []
-    data=read_json("https://www.courtlistener.com/api/rest/v4/search/",
-        {"q":query,"type":"o"},{"Authorization":"Token "+token,"Accept":"application/json"})
-    result=[]
-    for row in data.get("results",[])[:rows]:
-        path=row.get("absolute_url","")
-        if not path.startswith("/opinion/") or not row.get("caseName"):continue
-        result.append({"title":as_text(row["caseName"]),"publisher":as_text(row.get("court") or "CourtListener"),
-            "url":urljoin("https://www.courtlistener.com",path),"source_type":"CourtListener opinion",
-            "date":as_text(row.get("dateFiled")),"docket_number":as_text(row.get("docketNumber")),
-            "citation":row.get("citation",[])})
-    return result
+    headers={"Authorization":"Token "+token,"Accept":"application/json"}
+    kinds={"o":"opinion","r":"federal docket with filings","rd":"federal filing","d":"federal docket","oa":"oral argument"}
+    # Keep searches bounded, and make semantic mode opt-in for opinions only.
+    # Do not create alerts, buy PACER documents, or send credentials to downloads.
+    result=[]; seen=set(); failures=[]
+    for kind,label in kinds.items():
+        params={"q":query,"type":kind}
+        if kind=="o" and os.getenv("COURTLISTENER_SEMANTIC","").lower() in {"1","true","yes"}:
+            params["semantic"]="true"
+        try:
+            data=read_json("https://www.courtlistener.com/api/rest/v4/search/",params,headers)
+        except Exception as exc:
+            failures.append(kind+": "+type(exc).__name__)
+            continue
+        for row in data.get("results",[])[:rows]:
+            if not isinstance(row,dict):continue
+            path=str(row.get("absolute_url") or "")
+            if not path.startswith(("/opinion/","/docket/","/audio/")):continue
+            title=as_text(row.get("caseName") or row.get("caseNameFull"))
+            if not title:continue
+            url=urljoin("https://www.courtlistener.com",path)
+            nested=[]
+            for field in ("opinions","recap_documents"):
+                values=row.get(field) or []
+                if isinstance(values,list):nested.extend(v for v in values if isinstance(v,dict))
+            media=[]
+            for record in [row]+nested:
+                if record.get("is_available") is False or record.get("blocked") is True:continue
+                for field in ("local_path","filepath_local","download_url"):
+                    val=record.get(field)
+                    if not isinstance(val,str) or not val:continue
+                    if field!="download_url" and not val.startswith(("http://","https://","//")):
+                        val=urljoin("https://storage.courtlistener.com/",val.lstrip("/"))
+                    parsed=urlsplit(val)
+                    if parsed.scheme in {"http","https"} and parsed.hostname and parsed.path.lower().endswith(DOCUMENT+AUDIO):
+                        media.append(val)
+            entry={"title":title,"publisher":as_text(row.get("court") or "CourtListener"),
+                "url":url,"source_type":"CourtListener "+label,
+                "date":as_text(row.get("dateFiled") or row.get("dateArgued")),
+                "docket_number":as_text(row.get("docketNumber")),
+                "citation":row.get("citation",[]),"court_id":row.get("court_id"),
+                "courtlistener_search_type":kind,"more_docs":bool(row.get("more_docs")),
+                "snippet":plain(row.get("snippet") or " ".join(as_text(v.get("snippet")) for v in nested))[:2000],
+                "media_candidates":list(dict.fromkeys(media))}
+            if url in seen:
+                existing=next(v for v in result if v["url"]==url)
+                existing["media_candidates"]=list(dict.fromkeys(existing["media_candidates"]+entry["media_candidates"]))
+                existing["more_docs"]=existing["more_docs"] or entry["more_docs"]
+                continue
+            seen.add(url);result.append(entry)
+    if failures and not result:raise RuntimeError("CourtListener search unavailable: "+"; ".join(failures))
+    # Keep one result from each available data type before taking extra hits.
+    # This prevents a large opinion set from displacing recordings/filings.
+    buckets={}
+    for entry in result:buckets.setdefault(entry["courtlistener_search_type"],[]).append(entry)
+    ordered=[]
+    while buckets:
+        for kind in list(buckets):
+            ordered.append(buckets[kind].pop(0))
+            if not buckets[kind]:del buckets[kind]
+    return ordered[:max(rows,len(kinds))]
 
 def optional_provider_status():
     return {"national_archives":bool(os.getenv("NARA_API_KEY","").strip()),

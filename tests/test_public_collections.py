@@ -45,3 +45,22 @@ class PublicCollectionTests(unittest.TestCase):
             result=national_archives("case",3)
         self.assertEqual(result[0]["url"],"https://catalog.archives.gov/id/123")
         self.assertEqual(result[0]["reported_license"],"Unrestricted")
+
+    def test_courtlistener_searches_multiple_record_types(self):
+        import os
+        from public_collections import courtlistener
+        opinion={"absolute_url":"/opinion/123/test/","caseName":"Test v. City","opinions":[{"snippet":"Opinion excerpt"}]}
+        docket={"absolute_url":"/docket/456/test/","caseName":"Test v. City","more_docs":True,
+                "recap_documents":[{"filepath_local":"recap/example.pdf","is_available":True},
+                                   {"filepath_local":"recap/unavailable.pdf","is_available":False}]}
+        audio={"absolute_url":"/audio/789/test/","caseName":"Test v. City","local_path":"audio/test.mp3"}
+        with patch.dict(os.environ,{"COURTLISTENER_API_TOKEN":"test","COURTLISTENER_SEMANTIC":"true"}), \
+             patch("public_collections.read_json",side_effect=[{"results":[opinion]},{"results":[docket]},
+                 {"results":[]},{"results":[]},{"results":[audio]}]) as request:
+            result=courtlistener("test",3)
+        self.assertEqual([c.args[1]["type"] for c in request.call_args_list],["o","r","rd","d","oa"])
+        self.assertEqual(request.call_args_list[0].args[1]["semantic"],"true")
+        self.assertNotIn("semantic",request.call_args_list[-1].args[1])
+        self.assertEqual(result[1]["media_candidates"],["https://storage.courtlistener.com/recap/example.pdf"])
+        self.assertTrue(result[1]["more_docs"])
+        self.assertEqual(result[2]["media_candidates"],["https://storage.courtlistener.com/audio/test.mp3"])

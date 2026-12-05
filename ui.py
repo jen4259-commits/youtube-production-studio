@@ -1089,6 +1089,7 @@ class ProductionStudio(QMainWindow):
         self.scene_section_selector.addItem("Case breakdown", "case_breakdown")
         self.scene_section_selector.addItem("Evidence / pause", "evidence_pause")
         self.scene_section_selector.addItem("Victim tribute", "victim_tribute")
+        self.scene_section_selector.addItem("Side of the badge — documented human impact", "badge_impact")
         self.scene_dialogue_input = QTextEdit()
         self.scene_dialogue_input.setMaximumHeight(100)
         self.scene_dialogue_input.setPlaceholderText(

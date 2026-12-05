@@ -167,10 +167,10 @@ def _scene_text(scene: dict, case_info: dict) -> str:
         str(scene.get(key, ""))
         for key in ("title", "narration", "cue", "notes")
     ]
-    values.extend(
-        str(value) for value in case_info.values()
-        if isinstance(value, (str, int, float))
-    )
+    # Match the actual scene, not the whole case or its production instructions.
+    # Otherwise the same case-wide keywords can cause unrelated footage to win.
+    values.extend(str(turn.get("text", "")) for turn in scene.get("dialogue", [])
+                  if isinstance(turn, dict))
     return " ".join(values).lower()
 
 
@@ -357,13 +357,17 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     scenes = []
     unmatched_scenes = []
     for index, scene in enumerate(project.scenes):
-        match = None if scene.get("gap_mode") else _match_scene_broll(
+        asset = project.get_asset_by_id(scene.get("asset_id")) if scene.get("asset_id") else None
+        has_evidence = bool(asset and asset.get("type") in {"video", "image"}
+            and asset.get("rights_status") in {"owned", "licensed", "public_domain", "authorized"}
+            and not asset.get("local_copy_deleted") and Path(asset.get("path", "")).is_file())
+        match = None if scene.get("gap_mode") or has_evidence else _match_scene_broll(
                 _scene_text(scene, project.case_info),
                 broll_root,
                 rotation=episode_number - 1 + index,
             )
         if match is None:
-            if not scene.get("gap_mode"):
+            if not scene.get("gap_mode") and not has_evidence:
                 unmatched_scenes.append(scene.get("title", scene.get("id", "Scene")))
         scenes.append({
             "scene_id": scene["id"],

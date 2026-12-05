@@ -21,7 +21,7 @@ ASSET_RIGHTS_STATUSES = {
 NARRATION_SPEAKERS = {"karma", "anon", "justice"}
 AUDIO_SPEAKER_ROLES = NARRATION_SPEAKERS | {"evidence", "music"}
 SCENE_SECTION_TYPES = {
-    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook", "recognition",
+    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook", "recognition", "badge_impact",
 }
 PUBLIC_RELEASE_STATUSES = {
     "unreviewed", "public_safe", "redaction_required", "private_archive",
@@ -246,7 +246,7 @@ class Project:
         section_type = str(section_type).strip().lower()
         if section_type not in SCENE_SECTION_TYPES:
             raise ValueError(
-                "Scene type must be why_watch_hook, recognition, host_exchange, case_breakdown, evidence_pause, or victim_tribute."
+                "Scene type must be why_watch_hook, recognition, host_exchange, case_breakdown, evidence_pause, victim_tribute, or badge_impact."
             )
 
         scene = {
@@ -518,12 +518,12 @@ class Project:
             scene_starts[scene["id"]] = scene_cursor
 
             broll = entry.get("broll")
-            asset = (
-                self._production_asset_for_path(broll["path"])
-                if broll else None
-            )
-            if asset is None:
-                asset = self.get_asset_by_id(scene.get("asset_id"))
+            asset = self.get_asset_by_id(scene.get("asset_id"))
+            evidence_usable = bool(asset and asset.get("type") in {"video", "image"}
+                and asset.get("rights_status") in {"owned", "licensed", "public_domain", "authorized"}
+                and not asset.get("local_copy_deleted") and Path(asset.get("path", "")).is_file())
+            if not evidence_usable and broll and not scene.get("gap_mode"):
+                asset = self._production_asset_for_path(broll["path"])
             usable_asset = (
                 asset
                 and asset.get("type") in {"video", "image"}

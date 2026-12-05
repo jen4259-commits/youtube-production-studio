@@ -163,7 +163,11 @@ def export_blueprint(project, output_path: str | None = None) -> str:
                 f"{_format_duration(duration)})",
                 styles["Heading3"],
             ))
-            if scene.get("narration"):
+            story.append(_paragraph(f"Segment: {scene.get('section_type', 'case_breakdown')}", small))
+            if scene.get("dialogue"):
+                for turn in scene["dialogue"]:
+                    story.append(_paragraph(f"{str(turn.get('speaker', '')).title()}: {turn.get('text', '')}", body))
+            elif scene.get("narration"):
                 story.append(_paragraph(f"Narration: {scene['narration']}", body))
             if scene.get("cue"):
                 story.append(_paragraph(f"Evidence / pause cue: {scene['cue']}", body))

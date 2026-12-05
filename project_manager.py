@@ -20,6 +20,7 @@ ASSET_RIGHTS_STATUSES = {
 }
 NARRATION_SPEAKERS = {"karma", "anon", "justice"}
 AUDIO_SPEAKER_ROLES = NARRATION_SPEAKERS | {"evidence", "music"}
+VOICEOVER_ROLES = {"narration", "voiceover"}
 SCENE_SECTION_TYPES = {
     "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook", "recognition", "badge_impact", "channel_context", "closing_resources",
 }
@@ -223,9 +224,13 @@ class Project:
         gap_mode: bool = False,
         dialogue: List[Dict[str, str]] | None = None,
         section_type: str = "case_breakdown",
+        source_start: float = 0.0,
     ) -> Dict[str, Any]:
         scene_duration = float(duration)
-        if scene_duration <= 0:
+        source_start = float(source_start)
+        if not math.isfinite(source_start) or source_start < 0:
+            raise ValueError("Scene source start must be finite and nonnegative.")
+        if not math.isfinite(scene_duration) or scene_duration <= 0:
             raise ValueError("Scene duration must be greater than zero.")
         if asset_id and self.get_asset_by_id(asset_id) is None:
             raise ValueError(f"Unknown asset: {asset_id}")
@@ -261,6 +266,7 @@ class Project:
             "gap_mode": bool(gap_mode),
             "dialogue": selected_dialogue,
             "section_type": section_type,
+            "source_start": source_start,
         }
         self.scenes.append(scene)
         self.case_info["captions_reviewed"] = False
@@ -416,6 +422,7 @@ class Project:
                 "asset_id": asset_id or "",
                 "start": cursor,
                 "duration": duration,
+                "source_start": float(scene.get("source_start", 0.0)) if asset_id else 0.0,
                 "role": (
                     "video" if asset_id
                     else "gap_mode" if scene.get("gap_mode")
@@ -544,6 +551,7 @@ class Project:
                 "asset_id": asset_id,
                 "start": 0.0,
                 "duration": duration,
+                "source_start": float(scene.get("source_start", 0.0)) if evidence_usable and asset_id else 0.0,
                 "role": (
                     "video" if asset_id
                     else "gap_mode" if scene.get("gap_mode")

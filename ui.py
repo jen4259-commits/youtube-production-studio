@@ -2448,6 +2448,7 @@ class ProductionStudio(QMainWindow):
                     dialogue=dialogue,
                     cue=str(draft.get("cue", "")),
                     asset_id=asset_id,
+                    source_start=float(draft.get("source_start") or 0.0) if asset_id else 0.0,
                     source_ids=source_ids,
                     notes=f"AI draft - verify claims and sources. {notes}".strip(),
                     section_type=str(

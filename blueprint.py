@@ -176,7 +176,7 @@ def export_blueprint(project, output_path: str | None = None) -> str:
             asset = assets_by_id.get(scene.get("asset_id"))
             if asset:
                 story.append(_paragraph(
-                    f"Asset: {Path(asset.get('path', '')).name} | "
+                    f"Asset: {Path(asset.get('path', '')).name} | Source start: {float(scene.get('source_start', 0.0)):.3f}s | "
                     f"Rights: {asset.get('rights_status', 'unverified')} | "
                     f"Attribution: {asset.get('attribution') or 'not entered'}",
                     body,

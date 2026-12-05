@@ -555,7 +555,7 @@ def _episode_messages(project, instruction: str, research_sources=None):
                 "`case_breakdown`, `evidence_pause`, `victim_tribute`, `badge_impact`, "
                 "`channel_context`, or `closing_resources`), `duration`, `dialogue`, optional `narration`, "
                 "`cue`, `notes`, `source_urls` (copied only from provided sources), and `asset_id` "
-                "(a cleared asset ID or null)."
+                "(a cleared asset ID or null), and optional source_start (seconds, only when the supplied records establish the exact clip start; otherwise omit)."
             ),
         },
         {

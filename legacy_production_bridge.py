@@ -6,7 +6,7 @@ overwritten. No cloud AI, paid TTS, uploads or cleanup are invoked here.
 """
 from __future__ import annotations
 import argparse
-from collections import Counter
+import asyncio
 import hashlib
 import importlib.util
 import json
@@ -84,12 +84,15 @@ def preflight():
     runtime=Path.home()/"Library"/"Application Support"/"JiN-Xd Studio"
     voice_python=runtime/"voice"/"bin"/"python"
     whisper_python=Path(os.getenv("JINXD_FASTER_WHISPER_PYTHON",str(runtime/"whisper"/"bin"/"python"))).expanduser()
+    samples={role:host/file for role,file in {
+        "karma":"Karma_Voice_Sample 2.wav","justice":"justice_sample 2.wav","anon":"anon_clean.wav"}.items()}
     return {"scripts":str(folder),"library":str(root),"tools":tools,
             "voice_python":str(voice_python),"voice_runtime_present":voice_python.is_file(),
             "whisper_python":str(whisper_python),"whisper_runtime_present":whisper_python.is_file(),
             "host_media_present":host.is_dir(),
-            "voice_samples":{role:str(host/file) for role,file in {
-              "karma":"Karma_Voice_Sample 2.wav","justice":"justice_sample 2.wav","anon":"anon_clean.wav"}.items()},
+            "voice_samples":{role:str(path) for role,path in samples.items()},
+            "voice_samples_present":{role:path.is_file() for role,path in samples.items()},
+            "free_disk_gb":round(shutil.disk_usage(folder).free/1e9,2),
             "legacy_sha256":{name:file_hash(folder/name) for name in REQUIRED},
             "publication":"disabled","paid_services":"disabled"}
 
@@ -120,6 +123,21 @@ def discovery(project, agent, source_engine, progress):
         except Exception: return
         leads[url]={"url":url,"title":title,"parent_source":parent,"direct":direct,
                     "case_match_reviewed":False,"rights_reviewed":False}
+    # Search additional public registries for the selected case, not the
+    # general keyword slate. Keep only explicit title matches as unverified leads.
+    progress("Searching public records and media registries for "+subject)
+    try:
+        report=asyncio.run(source_engine.research_topic(subject+" public records body camera court footage",
+            providers=["internet_archive","documentcloud","muckrock","gdelt","recent_news"],rows_per_provider=3))
+        known={x["url"] for x in project.sources}
+        for item in report.sources:
+            if item.url in known or not relevant_title(subject,item.title):continue
+            source=project.add_source(title=item.title,url=item.url,publisher=item.publisher,
+                source_type=item.source_type,notes="Automatically discovered case lead; verify incident and rights.")
+            source["media_candidates"]=item.metadata.get("media_candidates",[])
+            known.add(item.url)
+    except Exception as exc:
+        progress("Additional registry search unavailable; continuing with other providers: "+str(exc)[:180])
     for source in project.sources:
         url=source["url"]
         candidates=list(source.get("media_candidates",[]))
@@ -483,7 +501,13 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     from render import render_project
     render_project(review,str(output),width=960,height=540,fps=24)
     from delivery_tools import media_info
-    report.update(status="private_review_rendered",output=str(output),measured_media=media_info(output))
+    measured=media_info(output)
+    target=float(project.target_duration or 1800)
+    short=measured["duration"]+1<target and not project.case_info.get("urgent_short_report_approved")
+    report.update(status="private_review_short_of_target" if short else "private_review_rendered",
+                  output=str(output),measured_media=measured)
+    if short:
+        report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
     return report
 
 def build(project_root, progress=print):

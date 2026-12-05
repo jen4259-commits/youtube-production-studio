@@ -51,3 +51,8 @@ The automatic continuation from a selected Radar case now runs the builder after
 Downloaded candidates are registered as private, unverified assets in the original project.
 Actual measured local narration supplies the private review timeline; original audio excerpts and
 caption cues are derived from retrieved transcripts. This is not an editorial clearance or final release.
+
+Additional pass: the builder searches all five configured record/news registries as well as the
+original video-lead finder. Only matching case-title leads are appended; old project edits are retained.
+The private render reports its measured runtime separately from the target. A shorter cut is not a
+completed documentary. Generic new-case automatic builds also use staged local narration drafting.

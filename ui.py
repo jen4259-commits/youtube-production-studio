@@ -587,6 +587,7 @@ class _EpisodeResearchTask(_BackgroundTask):
                     self.instruction,
                     query=self.query,
                     strict_seed_only=bool(self.project_context.get("case_info", {}).get("radar_candidate")),
+                    staged_local=bool(self.project_context.get("case_info", {}).get("automatic_build_requested")) and self.provider in {"ollama","local","auto"},
                     progress=self.signals.stage.emit,
                     seed_urls=[
                         source.get("url", "")
@@ -2572,6 +2573,9 @@ class ProductionStudio(QMainWindow):
         QMessageBox.critical(self, "Fulfillment failed", message)
 
     def approve_urgent_report(self):
+        if self.fetch_tasks:
+            QMessageBox.information(self, "Production active", "Finish the current job before modifying the runtime decision.")
+            return
         if self.project is None:
             QMessageBox.warning(self, "No project", "Open the specific urgent case first.")
             return
@@ -2617,7 +2621,13 @@ class ProductionStudio(QMainWindow):
             self.load_case_fields()
             self.log(f"Created project automatically from AI prompt: {project_root}")
 
+        if auto_build and not self.case_name_input.text().strip():
+            name = self.archive_query_input.text().strip() or instruction
+            self.case_name_input.setText(name[:180])
+            if not self.episode_name_input.text().strip():
+                self.episode_name_input.setText(name[:180])
         self.save_case_details()
+        self.project.case_info["automatic_build_requested"] = bool(auto_build)
         self.project.case_info["research_prompt"] = instruction
         self.project.save()
         project_context = {

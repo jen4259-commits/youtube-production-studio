@@ -165,6 +165,13 @@ def queue_candidates(candidates, root):
             project = Project.load(str(path))
             if project.case_info.get("radar_key") != key:
                 raise ValueError(f"Existing project collision: {path}")
+            known={source["url"] for source in project.sources}
+            for url in urls:
+                if url not in known:
+                    project.add_source(title=url,url=url,notes="New Radar lead; verification and rights review required.")
+                    known.add(url)
+            project.case_info["radar_source_urls"]=list(dict.fromkeys(project.case_info.get("radar_source_urls",[])+urls))
+            project.save()
         else:
             project = Project(path.name, str(path))
             project.case_info.update(case_name=title, episode_name=title, radar_key=key,

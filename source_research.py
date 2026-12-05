@@ -835,8 +835,11 @@ class SourceResearchEngine:
                 fig = img.find_parent("figure")
                 caption = fig.find("figcaption") if fig else None
                 label = " ".join(filter(None,[img.get("alt",""), caption.get_text(" ",strip=True) if caption else ""]))
-                candidate = urljoin(url,raw)
-                parsed = urlsplit(candidate)
+                try:
+                    candidate = urljoin(url,raw)
+                    parsed = urlsplit(candidate)
+                except ValueError:
+                    continue
                 if raw and label and parsed.scheme in {"http","https"} and parsed.hostname:
                     image_leads.append({"url":candidate,"label":label[:350]})
                 if len(image_leads)>=30: break
@@ -996,6 +999,7 @@ async def research_and_draft_episode(
     max_sources_for_ai: int = 10,
     seed_urls: Iterable[str] = (),
     strict_seed_only: bool = False,
+    staged_local: bool = False,
     progress=None,
 ) -> EpisodeResearchResult:
     """Search, fetch, and draft scenes from retrieved source text without downloading media."""
@@ -1102,7 +1106,7 @@ async def research_and_draft_episode(
             "No searchable source text was retrieved. Try a more specific case name "
             "or add source links to the project first."
         )
-    if strict_seed_only and usable_sources and hasattr(client, "_generate_json"):
+    if (strict_seed_only or staged_local) and usable_sources and hasattr(client, "_generate_json"):
         # Radar projects use the bounded local documentary writer, rather than
         # a single huge outline prompt. Keep the standard client path for other workflows.
         from staged_documentary import draft_sections

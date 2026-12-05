@@ -1,8 +1,9 @@
 import unittest
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from legacy_production_bridge import relevant_title, choose_segments, build_private
+from legacy_production_bridge import relevant_title, choose_segments, build_private, build
 from project_manager import Project
 
 class LegacyBridgeTests(unittest.TestCase):
@@ -65,3 +66,29 @@ class LegacyBridgeTests(unittest.TestCase):
             self.assertTrue(any(i.get("role")=="narration" and i["duration"]==3 for i in review.timeline))
             self.assertTrue(any(a["rights_status"]=="unverified" for a in review.assets))
             self.assertEqual(Project.load(str(p.root)).scenes[0]["duration"],10)
+
+    def test_failed_preflight_preserves_diagnostic_report(self):
+        with TemporaryDirectory() as directory:
+            p=Project("case",str(Path(directory)/"project"))
+            p.add_scene("Test scene",10,dialogue=[{"speaker":"karma","text":"Test."}])
+            p.save()
+            with patch("legacy_production_bridge.preflight",side_effect=FileNotFoundError("Missing runtime fixture")):
+                result=build(p.root,lambda _:None)
+            self.assertEqual(result["status"],"incomplete")
+            self.assertEqual(result["stage"],"preflight")
+            self.assertIn("Missing runtime fixture",result["errors"])
+            self.assertEqual(json.loads(Path(result["report_path"]).read_text()),result)
+
+    def test_missing_media_tools_preserves_preflight(self):
+        with TemporaryDirectory() as directory:
+            p=Project("case",str(Path(directory)/"project"))
+            p.add_scene("Test scene",10,dialogue=[{"speaker":"karma","text":"Test."}])
+            p.save()
+            config={"tools":{"ffmpeg":None,"ffprobe":"/fixture/ffprobe","yt-dlp":"/fixture/yt-dlp"}}
+            with patch("legacy_production_bridge.preflight",return_value=config),patch("legacy_production_bridge.load_legacy") as load:
+                result=build(p.root,lambda _:None)
+            self.assertEqual(result["status"],"incomplete")
+            self.assertEqual(result["preflight"],config)
+            self.assertEqual(result["stage"],"preflight")
+            self.assertTrue(Path(result["report_path"]).is_file())
+            load.assert_not_called()

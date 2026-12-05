@@ -1,0 +1,86 @@
+"""Evidence-first discovery for Radar and the selected-case media builder.
+
+Search lanes indicate how a lead was found, not whether it is authentic,
+case-matched, licensed or an official record. Keep all retrieved leads private
+until the existing review gates are satisfied.
+"""
+from __future__ import annotations
+import re
+from urllib.parse import urlsplit
+from google_query import SearchQuery
+
+REGISTRIES=("documentcloud","muckrock","internet_archive")
+SOURCE_LANES=("public_records","official_release","auditor_footage","news_context")
+VIDEO_SEARCH_SUFFIXES=(
+    " official police body camera full release",
+    " public records police bodycam dashcam CCTV original footage",
+    " full court hearing public record",
+    " first amendment auditor original recording public records",
+    " official video statement",
+)
+
+def evidence_kind(source):
+    url=str(getattr(source,"url","") or "")
+    host=(urlsplit(url).hostname or "").lower()
+    typ=str(getattr(source,"source_type","") or "").lower()
+    if host.endswith((".gov",".mil")) or host in {"gov","mil"}:
+        return "government_host"
+    for domain in ("documentcloud.org","muckrock.com","archive.org"):
+        if host==domain or host.endswith("."+domain):
+            return "record_repository"
+    if "documentcloud" in typ or "muckrock" in typ or "internet archive" in typ:
+        return "record_repository"
+    if host in {"youtube.com","www.youtube.com","youtu.be","vimeo.com","player.vimeo.com"}:
+        return "video_platform"
+    return "other"
+
+def evidence_priority(source):
+    return {"government_host":3,"record_repository":2,"video_platform":1,"other":0}[evidence_kind(source)]
+
+def lanes_for(query, expanded=True):
+    rule=SearchQuery(query)
+    registry=rule.registry_text()
+    lanes=[]
+    if registry:
+        lanes.append(("public_records",registry,REGISTRIES))
+    if expanded and registry:
+        lanes.extend([
+            ("official_release",f"({query}) site:gov",("recent_news",)),
+            ("auditor_footage",f'({query}) (bodycam OR "body camera" OR "first amendment audit" OR "public records" OR "dashcam")',("recent_news",)),
+        ])
+    lanes.append(("news_context",query,("recent_news",)))
+    return lanes
+
+async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None):
+    """Run each lane even if another succeeds; use existing no-key providers.
+
+    Explicit user filters are evaluated on every accepted record. Provider
+    result limits and inaccessible pages may prevent finding all material.
+    """
+    from source_research import ResearchReport
+    rule=SearchQuery(query)
+    report=ResearchReport(query=query)
+    by_url={}
+    for lane,term,providers in lanes_for(query,expanded):
+        if progress:progress(f"Searching {lane.replace('_',' ')} · {query}")
+        try:
+            result=await engine.research_topic(term,providers=list(providers),rows_per_provider=rows)
+        except Exception as exc:
+            report.provider_errors[lane]=f"{type(exc).__name__}: {exc}"
+            continue
+        report.provider_errors.update({f"{lane}:{name}":error for name,error in result.provider_errors.items()})
+        for source in result.sources:
+            if not source.content.strip() or (rule.explicit and not rule.matches(source)):
+                continue
+            key=source.url
+            previous=by_url.get(key)
+            if previous:
+                previous.metadata["discovery_lanes"]=list(dict.fromkeys(previous.metadata["discovery_lanes"]+[lane]))
+                continue
+            metadata=dict(getattr(source,"metadata",{}) or {})
+            metadata["discovery_lanes"]=list(dict.fromkeys(metadata.get("discovery_lanes",[])+[lane]))
+            metadata["evidence_kind"]=evidence_kind(source)
+            source.metadata=metadata
+            by_url[key]=source
+    report.sources=sorted(by_url.values(),key=lambda source:-evidence_priority(source))
+    return report

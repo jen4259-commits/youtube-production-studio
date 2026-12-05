@@ -24,6 +24,7 @@ from uuid import uuid4
 from project_manager import Project
 from jinxd_production import default_library_root, HOST_MEDIA_RELATIVE, probe_video, select_opening_pair, select_outro, CLOSING_CLIPS
 from source_research import SourceResearchEngine
+from evidence_discovery import search_evidence, evidence_kind, VIDEO_SEARCH_SUFFIXES
 from production_fulfillment import digest, probe, write_report
 from narration import split_tts_text
 from subtitles import build_subtitles
@@ -117,24 +118,27 @@ def discovery(project, agent, source_engine, progress):
     subject=subject_name(project)
     leads={}
     records=[]
-    def add(url,title,parent="",direct=False):
+    def add(url,title,parent="",direct=False,lane="source_page"):
         if not url or url in leads: return
         try: safe_public_url(source_engine,url)
         except Exception: return
         leads[url]={"url":url,"title":title,"parent_source":parent,"direct":direct,
-                    "case_match_reviewed":False,"rights_reviewed":False}
+                    "discovery_lane":lane,"case_match_reviewed":False,"rights_reviewed":False}
     # Search additional public registries for the selected case, not the
     # general keyword slate. Keep only explicit title matches as unverified leads.
     progress("Searching public records and media registries for "+subject)
     try:
-        report=asyncio.run(source_engine.research_topic(subject+" public records body camera court footage",
-            providers=["internet_archive","documentcloud","muckrock","gdelt","recent_news"],rows_per_provider=3))
+        report=asyncio.run(search_evidence(source_engine,subject,expanded=True,rows=3,progress=progress))
+        for name,error in report.provider_errors.items():
+            progress("Research provider "+name+": "+str(error)[:150])
         known={x["url"] for x in project.sources}
         for item in report.sources:
             if item.url in known or not relevant_title(subject,item.title):continue
             source=project.add_source(title=item.title,url=item.url,publisher=item.publisher,
                 source_type=item.source_type,notes="Automatically discovered case lead; verify incident and rights.")
             source["media_candidates"]=item.metadata.get("media_candidates",[])
+            source["discovery_lanes"]=item.metadata.get("discovery_lanes",[])
+            source["evidence_kind"]=evidence_kind(item)
             known.add(item.url)
     except Exception as exc:
         progress("Additional registry search unavailable; continuing with other providers: "+str(exc)[:180])
@@ -146,7 +150,9 @@ def discovery(project, agent, source_engine, progress):
             candidates += fetched.metadata.get("media_candidates",[])
             records.append({"url":url,"title":fetched.title,"publisher":fetched.publisher,
                             "content":fetched.content[:18000],
-                            "image_leads":fetched.metadata.get("image_leads",[])})
+                            "image_leads":fetched.metadata.get("image_leads",[]),
+                            "evidence_kind":evidence_kind(fetched),
+                            "discovery_lanes":source.get("discovery_lanes",[])})
         except Exception as exc:
             progress("Source page unavailable; retaining other leads: "+str(exc)[:150])
         for candidate in candidates:
@@ -163,15 +169,27 @@ def discovery(project, agent, source_engine, progress):
             i=args.index("--remote-components");del args[i:i+2]
         args.insert(1,"--ignore-config")
         return run_watched(args,**kwargs)
-    for suffix in (" full body camera raw footage"," full court hearing public record"," official video statement"):
+    for suffix in VIDEO_SEARCH_SUFFIXES:
         progress("Discovering actual video sources · "+subject+suffix)
         try:
             for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix,runner=search_runner):
                 if relevant_title(subject,lead.get("title","")):
-                    add(lead.get("url",""),lead["title"])
+                    lane="auditor_footage" if "auditor" in suffix else "case_video"
+                    add(lead.get("url",""),lead["title"],lane=lane)
         except Exception as exc:
             progress("Video search failed for this provider: "+str(exc)[:160])
-    return list(leads.values())[:12],records
+    # Reserve acquisition slots for each available discovery lane so a page
+    # with many embeds cannot crowd out primary recordings or auditor leads.
+    buckets={}
+    for lead in leads.values():
+        buckets.setdefault(lead["discovery_lane"],[]).append(lead)
+    selected=[]
+    while buckets and len(selected)<12:
+        for lane in list(buckets):
+            selected.append(buckets[lane].pop(0))
+            if not buckets[lane]: del buckets[lane]
+            if len(selected)>=12: break
+    return selected,records
 
 def acquired_clip(lead, root, runtime, source_engine):
     """Use original staged downloader for public video pages, direct HTTP for files."""
@@ -529,7 +547,10 @@ def build(project_root, progress=print):
     try:
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
             leads,records=discovery(project,agent,engine,progress)
-            report["leads"]=leads;checkpoint()
+            report["leads"]=leads
+            report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
+            project.save()
+            checkpoint()
             for index,lead in enumerate(leads,1):
                 progress(f"Acquiring public research source {index}/{len(leads)} · "+lead["title"][:100])
                 try:

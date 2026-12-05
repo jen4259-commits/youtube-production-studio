@@ -1036,9 +1036,13 @@ async def research_and_draft_episode(
         if failures:
             report.provider_errors["direct_sources"] = json.dumps(failures, ensure_ascii=False)
     if not strict_seed_only and len(report.sources) < 2 and search_query:
-        searched = await engine.research_topic(
-            search_query, providers=providers, rows_per_provider=rows_per_provider,
-        )
+        if staged_local and providers is None and not is_creative:
+            from evidence_discovery import search_evidence
+            searched = await search_evidence(engine,search_query,expanded=True,rows=rows_per_provider,progress=progress)
+        else:
+            searched = await engine.research_topic(
+                search_query, providers=providers, rows_per_provider=rows_per_provider,
+            )
         if not prompt_urls:
             report = searched
         else:

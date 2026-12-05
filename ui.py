@@ -2445,7 +2445,7 @@ class ProductionStudio(QMainWindow):
         task.signals.completed.connect(lambda _: self._release_fetch_task(task))
         task.signals.failed.connect(lambda _: self._release_fetch_task(task))
         self.fetch_tasks.append(task)
-        self.research_status.setText("Searching recent news and ranking distinct case candidates locally.")
+        self.research_status.setText("Searching public records, official releases, auditor footage, archives and news.")
         self.fetch_pool.start(task)
 
     def show_keyword_radar(self, result):

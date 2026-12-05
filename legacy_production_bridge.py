@@ -470,7 +470,6 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         scene["duration"]=duration or scene["duration"]
         segments=choose_segments(scene,media,scene["duration"],used)
         covered=sum(s["duration"] for s in segments)
-        report["stage"]="source_acquisition";checkpoint()
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
             segments+=record_visuals(scene,records,project,engine,work/"source_exhibits",max(0,scene["duration"]-covered),used_records)
         covered=sum(s["duration"] for s in segments)
@@ -611,7 +610,7 @@ def build(project_root, progress=print):
         from production_validation import validate_code
         progress("Automatic validation · running local production tests.")
         report["code_validation"]=validate_code(Path(__file__).resolve().parent,work/"unit_tests.log")
-        checkpoint()
+        report["stage"]="source_acquisition";checkpoint()
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
             leads,records=discovery(project,agent,engine,progress)
             report["leads"]=leads

@@ -3,7 +3,6 @@ from pathlib import Path
 import csv
 import re
 import wave
-import sounddevice as sd
 
 
 CAPCUT_MAX_CHARACTERS = 480
@@ -122,6 +121,10 @@ def export_capcut_scripts(scenes, output_dir: str) -> list[dict]:
 
 
 def record_narration(output_path: str, duration_seconds: float = 30, sample_rate: int = 44100, channels: int = 1):
+    # Only microphone recording needs a live audio device; text and render
+    # workflows must also work on headless test runners.
+    import sounddevice as sd
+
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
 

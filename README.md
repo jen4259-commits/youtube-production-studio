@@ -6,6 +6,7 @@ Desktop app for creating YouTube videos from footage, narration, images, and mus
 - Create projects and load episode cases from the public Google Sheets tracker
 - Preview tracker details, import a case into a project shell, and save a research brief with a source-conscious script draft
 - Research and compile a selected tracker case in one action, including tracker URLs, an unverified timed outline, and its blueprint PDF
+- Generate an editable episode blueprint with a source/rights ledger, timestamped scene plan, three-host cue slots, overlays, platform-review prompts, and local render/caption settings
 - Review tracker claims and fact-check items; claims start unverified and require citations before being marked verified
 - Add a clearly marked case research title card to the timeline
 - Step-by-step case-to-export workflow with a concise rationale for each step
@@ -129,8 +130,11 @@ The Drive archive is private storage, not publication approval. Public YouTube r
 4. Work through the fact-check checklist. It is saved in `research_status.json` within the active case project.
 5. Review the tracker-claim table. Every non-empty tracker field starts **UNVERIFIED**. Enter a primary-source citation or reference in the third column; only then can you mark that item **VERIFIED**. Verification badges record the producer's review and are not an independent fact-check.
 6. Review primary records and source footage, add media to the project, complete the script's source log, and clear reuse rights before rendering or uploading.
+7. Choose **Edit/export episode blueprint** for the imported case to revise `episode_blueprint.md` in the project or export a Markdown copy. Tracker URLs remain research references; document permission and provenance for each source before using footage.
+8. Generate draft blueprints from the separate 100-episode master tracker with `python3 scripts/generate_episode_blueprints.py --dry-run`, then omit `--dry-run` to create missing `data/episodes/EP-##/episode_blueprint.md` files. Existing blueprint files are never overwritten.
 
 The curated intro/outro is a draft with explicit source placeholders, not a fully fact-checked narration. The case-card feature adds a conspicuously labeled placeholder graphic, not source footage or evidence. The workflow does not download the tracker’s linked media, verify the spreadsheet's assertions, clear reuse rights, render a finished episode, or publish/upload anything.
+The blueprint is a planning worksheet, not automated research, platform compliance advice, rights clearance, or a finished edit. Cleanup defaults to generated intermediates only; original media, case records, and research files are not deleted by this workflow.
 
 ## Google OAuth setup
 Create a Google Cloud project, enable the Google Drive API and YouTube Data API v3, configure an OAuth desktop client, and save the client file as `client_secret.json` in the app folder. The first Drive archive and YouTube upload each request the required Google sign-in scopes and keep separate local tokens. Never commit OAuth client files or tokens.

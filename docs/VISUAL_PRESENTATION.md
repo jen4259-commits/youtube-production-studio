@@ -9,7 +9,7 @@ During footage and host dialogue, use small edge-positioned white captions, comp
 source labels and restrained pointers. No large opaque boxes, background blurs,
 or cards hiding evidence. Keep captions readable, and review positioning against
 the actual footage. Placeholder storyboard cards are internal only, never final
-content. The compact HUD renderer no longer draws any background panel.
+content. The compact HUD renderer uses a 12% tint and a 30% opacity hairline edge, with no blur. A short pointer is allowed only at explicitly reviewed normalized coordinates.
 
 Bob's support prompt uses the exact line: Apparently, Karma thinks servers run on
 "justice" and good intentions. I've checked. They don't. The future Terminal UI

@@ -385,26 +385,54 @@ def _opening_notice_frame(width, height):
     return np.asarray(image)
 
 
-def _glass_hud_frame(frame, title: str, text: str):
-    """Compact edge typography; no panels, background blur, or obscuring boxes."""
+def _glass_hud_frame(frame, title: str, text: str, pointer=None):
+    """Clear compact glass label; preserve the underlying image without blur."""
     height, width = frame.shape[:2]
     scale = height / 1080.0
     left = max(4, round(44 * scale))
     top = max(4, round(36 * scale))
-    available = min(round(660 * scale), width - 2 * left)
+    available = min(round(620 * scale), width - 2 * left)
     if available <= 0:
         return frame
-    image = Image.fromarray(frame).convert("RGB")
-    draw = ImageDraw.Draw(image)
+    image = Image.fromarray(frame).convert("RGBA")
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
     title_font = _hud_font(max(10, round(24 * scale)), bold=True)
     body_font = _hud_font(max(9, round(18 * scale)))
-    stroke = max(1, round(1.8 * scale))
-    draw.text((left, top), _hud_fit(draw, title, title_font, available),
-              font=title_font, fill=(255, 255, 255), stroke_width=stroke, stroke_fill=(0, 0, 0))
-    if text.strip():
-        draw.text((left, top + round(31 * scale)), _hud_fit(draw, text, body_font, available),
-                  font=body_font, fill=(227, 237, 245), stroke_width=stroke, stroke_fill=(0, 0, 0))
-    return np.asarray(image)
+    pad = max(4, round(12 * scale))
+    title = _hud_fit(draw, title, title_font, max(1, available - 2 * pad))
+    text = _hud_fit(draw, text, body_font, max(1, available - 2 * pad))
+    label_width = min(available, math.ceil(max(draw.textlength(title, font=title_font),
+                      draw.textlength(text, font=body_font))) + 2 * pad)
+    label_height = max(20, round((76 if text else 46) * scale))
+    right, bottom = left + label_width, top + label_height
+    # Only 12% background tint and 30% outline opacity; never blur evidence.
+    draw.rounded_rectangle((left, top, right, bottom), radius=max(3, round(8 * scale)),
+                           fill=(10, 18, 28, 30), outline=(220, 242, 255, 76),
+                           width=max(1, round(scale)))
+    stroke = max(1, round(1.6 * scale))
+    draw.text((left + pad, top + pad), title, font=title_font, fill=(255, 255, 255, 255),
+              stroke_width=stroke, stroke_fill=(0, 0, 0, 220))
+    if text:
+        draw.text((left + pad, top + round(39 * scale)), text, font=body_font,
+                  fill=(227, 237, 245, 255), stroke_width=stroke, stroke_fill=(0, 0, 0, 220))
+    # Never infer evidence coordinates. Only render a manually reviewed pointer.
+    if isinstance(pointer, dict) and pointer.get("reviewed") is True:
+        try:
+            x, y = float(pointer["x"]), float(pointer["y"])
+            if not (0.07 <= x <= 0.93 and 0.07 <= y <= 0.93):
+                raise ValueError("pointer outside safe region")
+            tip = (round(x * width), round(y * height))
+            length = max(10, round(34 * scale))
+            start = (tip[0] - length, tip[1] - length)
+            line_width = max(1, round(2.5 * scale))
+            draw.line([start, tip], fill=(255, 255, 255, 245), width=line_width)
+            wing = max(4, round(10 * scale))
+            draw.line([(tip[0] - wing, tip[1]), tip, (tip[0], tip[1] - wing)],
+                      fill=(255, 255, 255, 245), width=line_width)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            pass
+    return np.asarray(Image.alpha_composite(image, overlay).convert("RGB"))
 
 
 def _with_glass_hud(clip, hud):
@@ -412,7 +440,8 @@ def _with_glass_hud(clip, hud):
         return clip
     title = str(hud["title"])
     text = str(hud.get("text", ""))
-    return clip.fl_image(lambda frame: _glass_hud_frame(frame, title, text))
+    pointer = hud.get("pointer")
+    return clip.fl_image(lambda frame: _glass_hud_frame(frame, title, text, pointer))
 
 
 def _caption_overlay(frame, time_seconds: float, cues: list[dict]):

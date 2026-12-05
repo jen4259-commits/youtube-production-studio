@@ -41,6 +41,19 @@ class RenderQualityTests(unittest.TestCase):
         self.assertLess(np.any(frame != changed, axis=2).mean(), .025)
         np.testing.assert_array_equal(frame[100:], changed[100:])
 
+    def test_glass_keeps_background_detail_and_arrow_requires_review(self):
+        frame = np.full((540, 960, 3), 120, dtype=np.uint8)
+        plain = _glass_hud_frame(frame, "SOURCE", "Court document")
+        unreviewed = _glass_hud_frame(frame, "SOURCE", "Court document",
+                                     {"x": .7, "y": .6})
+        np.testing.assert_array_equal(plain, unreviewed)
+        reviewed = _glass_hud_frame(frame, "SOURCE", "Court document",
+                                   {"x": .7, "y": .6, "reviewed": True})
+        self.assertTrue(np.any(reviewed[300:330, 640:680] != plain[300:330, 640:680]))
+        np.testing.assert_array_equal(frame[100:280], reviewed[100:280])
+        # The glass fill must retain at least 88% of the original image.
+        self.assertTrue((plain[25, 30] >= 105).all())
+
 
 if __name__ == "__main__":
     unittest.main()

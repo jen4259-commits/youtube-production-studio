@@ -1090,6 +1090,8 @@ class ProductionStudio(QMainWindow):
         self.scene_section_selector.addItem("Evidence / pause", "evidence_pause")
         self.scene_section_selector.addItem("Victim tribute", "victim_tribute")
         self.scene_section_selector.addItem("Side of the badge — documented human impact", "badge_impact")
+        self.scene_section_selector.addItem("Channel, Tracker and Terminal — editorial context", "channel_context")
+        self.scene_section_selector.addItem("Closing action and support resources", "closing_resources")
         self.scene_dialogue_input = QTextEdit()
         self.scene_dialogue_input.setMaximumHeight(100)
         self.scene_dialogue_input.setPlaceholderText(
@@ -3106,8 +3108,8 @@ class ProductionStudio(QMainWindow):
         missing_broll = len(plan["unmatched_scenes"])
         summary = (
             f"V13.6 will sequence the case-specific Why Watch hook, selected host opening, recognition, "
-            f"{len(plan['scenes'])} reviewed scenes, one episode-rotated synced break-in, "
-            "the Case Tracker/ad-break clips, and the selected approved outro.\n\n"
+            f"{len(plan['scenes'])} reviewed scenes, synced chapter break-ins, "
+            "the Tracker/Terminal editorial clips, and the selected approved outro.\n\n"
             f"{sum(1 for entry in plan['sequence'] if entry['kind'] == 'scene' and entry.get('broll'))} "
             f"scenes have topic-matched landscape B-roll; {missing_broll} remain without a match "
             "and will use an already-cleared scene asset or a footage-needed placeholder.\n\n"
@@ -3204,7 +3206,7 @@ class ProductionStudio(QMainWindow):
             self,
             "V13.6 sequence ready",
             f"Applied the V13.6 host handoffs, topic-matched B-roll, rotated break-in, "
-            f"Case Tracker/ad-break, glass HUD scene cards, and trio outro.\n\n"
+            f"Tracker/Terminal editorial, glass HUD scene cards, and trio outro.\n\n"
             f"{len(missing)} scene(s) still have a labeled footage-needed placeholder. "
             "Review them and confirm the evidence timing before rendering.",
         )

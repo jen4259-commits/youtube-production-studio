@@ -16,6 +16,8 @@ from subtitles import parse_srt
 
 VOICEOVER_ROLES = {"narration", "voiceover"}
 DUCK_LEVEL = 0.15
+DUCK_ATTACK_SECONDS = 0.12
+DUCK_RELEASE_SECONDS = 0.25
 APPROVED_NARRATION_SPEAKERS = {"karma", "anon", "justice"}
 
 
@@ -45,6 +47,10 @@ def _validate_voice_sync(project):
                 )
 
     narration = _narration_intervals(project)
+    ordered = sorted(narration)
+    for previous, following in zip(ordered, ordered[1:]):
+        if following[0] < previous[1] - 0.001:
+            raise ValueError("Voice-sync check failed: host narration tracks overlap.")
     host_video = []
     total_duration = project.total_duration()
     for item in project.timeline:
@@ -76,7 +82,7 @@ def _validate_voice_sync(project):
                 raise FileNotFoundError(f"Media file not found: {path}")
             source = VideoFileClip(str(path))
             source_duration = _read_clip_duration(source, path, "Host video")
-            duration = min(duration, source_duration)
+            _, duration = _source_window(item, source_duration, duration)
             if duration > 0:
                 host_video.append((start, start + duration))
 
@@ -111,6 +117,22 @@ def _range(item, total_duration):
     return start, min(duration, max(0.0, total_duration - start))
 
 
+def _source_window(item, source_duration, requested_duration):
+    """Resolve source time independently from the timeline position."""
+    offset = float(item.get("source_start", 0.0))
+    length = float(source_duration)
+    requested = float(requested_duration)
+    if not all(math.isfinite(v) for v in (offset, length, requested)):
+        raise ValueError("Source clip timing must be finite.")
+    if offset < 0 or length < 0 or requested < 0:
+        raise ValueError("Source clip timing cannot be negative.")
+    if offset >= length and requested > 0:
+        raise ValueError("Source clip start is outside the available media.")
+    if offset > 0 and requested > length - offset + 0.001:
+        raise ValueError("Requested source clip extends beyond the available media.")
+    return offset, min(requested, max(0.0, length - offset))
+
+
 def _narration_intervals(project):
     total_duration = project.total_duration()
     intervals = []
@@ -126,66 +148,54 @@ def _narration_intervals(project):
                 raise FileNotFoundError(f"Narration audio not found: {path}")
             source_audio = AudioFileClip(str(path))
             source_duration = _read_clip_duration(source_audio, path, "Narration audio")
-            duration = min(duration, source_duration)
+            _, duration = _source_window(item, source_duration, duration)
             if duration > 0:
                 intervals.append((start, start + duration))
     return intervals
 
 
+def _duck_gain(t, intervals, duck_level=DUCK_LEVEL):
+    """Smooth attack/release envelope, taking the strongest active duck."""
+    times = np.asarray(t, dtype=float)
+    gain = np.ones_like(times, dtype=float)
+    for start, end in intervals:
+        attack = np.clip((times - (start - DUCK_ATTACK_SECONDS)) / DUCK_ATTACK_SECONDS, 0, 1)
+        release = np.clip((end + DUCK_RELEASE_SECONDS - times) / DUCK_RELEASE_SECONDS, 0, 1)
+        amount = np.minimum(attack, release)
+        gain = np.minimum(gain, 1.0 - (1.0 - duck_level) * amount)
+    return gain
+
+
 def _ducked_audio(source_audio, timeline_start, duration, narration_intervals, duck_level, audio_clips):
-    end = timeline_start + duration
-    points = {timeline_start, end}
+    duration = min(duration, source_audio.duration)
+    if duration <= 0:
+        return
+    clip = source_audio.subclip(0, duration)
+    relevant = [(a, b) for a, b in narration_intervals
+                if a - DUCK_ATTACK_SECONDS < timeline_start + duration
+                and b + DUCK_RELEASE_SECONDS > timeline_start]
 
-    for ns, ne in narration_intervals:
-        if ns < end and ne > timeline_start:
-            points.add(max(timeline_start, ns))
-            points.add(min(end, ne))
+    def mix(get_frame, t):
+        samples = np.asarray(get_frame(t))
+        gain = _duck_gain(np.asarray(t) + timeline_start, relevant, duck_level)
+        if np.ndim(gain) and samples.ndim > np.ndim(gain):
+            gain = np.expand_dims(gain, -1)
+        return samples * gain
 
-    points = sorted(points)
-
-    for seg_start, seg_end in zip(points, points[1:]):
-        seg_len = seg_end - seg_start
-        if seg_len <= 0:
-            continue
-
-        middle = (seg_start + seg_end) / 2
-        narration_active = any(ns <= middle < ne for ns, ne in narration_intervals)
-
-        volume = duck_level if narration_active else 1.0
-
-        src_start = max(0.0, seg_start - timeline_start)
-        src_end = min(source_audio.duration, seg_end - timeline_start)
-
-        if src_end <= src_start:
-            continue
-
-        clip = (
-            source_audio
-            .subclip(src_start, src_end)
-            .volumex(volume)
-            .set_start(seg_start)
-        )
-        audio_clips.append(clip)
+    audio_clips.append(clip.fl(mix, keep_duration=True).set_start(timeline_start))
 
 
 def _brand_mark(duration, width):
-    image_width, image_height = 300, 66
+    """Small translucent wordmark, never a black card."""
+    image_width = max(90, round(width * .13))
+    image_height = max(24, round(image_width * .22))
     image = Image.new("RGBA", (image_width, image_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle(
-        (0, 0, image_width - 1, image_height - 1),
-        radius=12,
-        fill=(0, 0, 0, 150),
-        outline=(255, 255, 255, 210),
-        width=2,
-    )
-    try:
-        font = ImageFont.truetype("Arial.ttf", 28)
-    except OSError:
-        font = ImageFont.load_default()
-    draw.text((18, 17), "JiN:X'd", fill=(255, 255, 255, 255), font=font)
-    clip = ImageClip(np.array(image)).set_duration(duration)
-    return clip.set_position((max(12, width - image_width - 24), 24))
+    font = _hud_font(max(12, round(image_height * .6)), bold=True)
+    draw.text((image_width / 2, image_height / 2), "JiN-Xd", anchor="mm",
+              fill=(255, 255, 255, 192), font=font, stroke_width=1, stroke_fill=(0, 0, 0, 160))
+    return ImageClip(np.array(image)).set_duration(duration).set_position(
+        (max(8, width - image_width - round(width * .015)), round(width * .012)))
 
 
 def _placeholder_frame(scene, width, height):
@@ -328,67 +338,103 @@ def _silhouette_frame(project, scene, width, height):
     return np.asarray(image_rgba.convert("RGB"))
 
 
-def _glass_hud_frame(frame, title: str, text: str):
-    """Draw a translucent, blurred upper-third card over the moving frame."""
+def _hud_font(size, bold=False):
+    names = ("Arial Bold.ttf", "DejaVuSans-Bold.ttf") if bold else ("Arial.ttf", "DejaVuSans.ttf")
+    for name in names:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def _hud_fit(draw, value, font, width):
+    """Fit by measured pixel width, not an arbitrary character count."""
+    value = " ".join(str(value).split())
+    if draw.textlength(value, font=font) <= width:
+        return value
+    while value and draw.textlength(value + "…", font=font) > width:
+        value = value[:-1]
+    return value.rstrip() + "…" if value else ""
+
+
+def _opening_notice_frame(width, height):
+    """Black/red/white JiN-Xd house advisory, not an official classification."""
+    image = Image.new("RGB", (width, height), (0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    scale = height / 1080
+    lines = [
+        ("WARNING", .22, 76, True, (235, 35, 45)),
+        ("18+  |  MATURE AUDIENCES", .36, 48, True, (255, 255, 255)),
+        ("May contain disturbing evidence and strong language.", .51, 32, False, (255, 255, 255)),
+        ("Legal commentary is not legal advice.", .60, 32, False, (255, 255, 255)),
+        ("Reenactments, where used, are labeled.", .69, 32, False, (255, 255, 255)),
+        ("JiN-Xd editorial advisory • not an official rating", .83, 22, False, (255, 255, 255)),
+    ]
+    for line, y, size, bold, color in lines:
+        font = _hud_font(max(10, round(size * scale)), bold=bold)
+        draw.text((width / 2, height * y), _hud_fit(draw, line, font, int(width * .90)),
+                  font=font, anchor="mm", fill=color)
+    return np.asarray(image)
+
+
+def _glass_hud_frame(frame, title: str, text: str, pointer=None):
+    """Clear compact glass label; preserve the underlying image without blur."""
     height, width = frame.shape[:2]
     scale = height / 1080.0
-    left = round(56 * scale)
-    top = round(68 * scale)
-    card_width = min(round(720 * scale), width - left * 2)
-    has_text = bool(text.strip())
-    card_height = round((96 if has_text else 62) * scale)
-    right = min(width, left + card_width)
-    bottom = min(height, top + card_height)
-    if right <= left or bottom <= top:
+    left = max(4, round(44 * scale))
+    top = max(4, round(36 * scale))
+    available = min(round(620 * scale), width - 2 * left)
+    if available <= 0:
         return frame
-
     image = Image.fromarray(frame).convert("RGBA")
-    bounds = (left, top, right, bottom)
-    glass = image.crop(bounds).filter(
-        ImageFilter.GaussianBlur(radius=max(2, round(10 * scale)))
-    )
-    overlay = Image.new("RGBA", glass.size, (14, 22, 32, 0))
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    draw.rounded_rectangle(
-        (0, 0, glass.width - 1, glass.height - 1),
-        radius=max(8, round(14 * scale)),
-        fill=(14, 22, 32, 173),
-        outline=(225, 238, 250, 170),
-        width=max(1, round(1.5 * scale)),
-    )
-    glass.alpha_composite(overlay)
-    image.alpha_composite(glass, (left, top))
-    draw = ImageDraw.Draw(image)
-    try:
-        title_font = ImageFont.truetype("Arial Bold.ttf", max(11, round(23 * scale)))
-        body_font = ImageFont.truetype("Arial.ttf", max(10, round(17 * scale)))
-    except OSError:
-        title_font = ImageFont.load_default()
-        body_font = ImageFont.load_default()
-
-    padding = round(22 * scale)
-    draw.text(
-        (left + padding, top + round(13 * scale)),
-        title.strip()[:48],
-        fill=(255, 255, 255, 255),
-        font=title_font,
-    )
-    if has_text:
-        draw.text(
-            (left + padding, top + round(53 * scale)),
-            text.strip()[:44],
-            fill=(224, 233, 243, 255),
-            font=body_font,
-        )
-    return np.asarray(image.convert("RGB"))
+    title_font = _hud_font(max(10, round(24 * scale)), bold=True)
+    body_font = _hud_font(max(9, round(18 * scale)))
+    pad = max(4, round(12 * scale))
+    title = _hud_fit(draw, title, title_font, max(1, available - 2 * pad))
+    text = _hud_fit(draw, text, body_font, max(1, available - 2 * pad))
+    label_width = min(available, math.ceil(max(draw.textlength(title, font=title_font),
+                      draw.textlength(text, font=body_font))) + 2 * pad)
+    label_height = max(20, round((76 if text else 46) * scale))
+    right, bottom = left + label_width, top + label_height
+    # Only 12% background tint and 30% outline opacity; never blur evidence.
+    draw.rounded_rectangle((left, top, right, bottom), radius=max(3, round(8 * scale)),
+                           fill=(10, 18, 28, 30), outline=(220, 242, 255, 76),
+                           width=max(1, round(scale)))
+    stroke = max(1, round(1.6 * scale))
+    draw.text((left + pad, top + pad), title, font=title_font, fill=(255, 255, 255, 255),
+              stroke_width=stroke, stroke_fill=(0, 0, 0, 220))
+    if text:
+        draw.text((left + pad, top + round(39 * scale)), text, font=body_font,
+                  fill=(227, 237, 245, 255), stroke_width=stroke, stroke_fill=(0, 0, 0, 220))
+    # Never infer evidence coordinates. Only render a manually reviewed pointer.
+    if isinstance(pointer, dict) and pointer.get("reviewed") is True:
+        try:
+            x, y = float(pointer["x"]), float(pointer["y"])
+            if not (0.07 <= x <= 0.93 and 0.07 <= y <= 0.93):
+                raise ValueError("pointer outside safe region")
+            tip = (round(x * width), round(y * height))
+            length = max(10, round(34 * scale))
+            start = (tip[0] - length, tip[1] - length)
+            line_width = max(1, round(2.5 * scale))
+            draw.line([start, tip], fill=(255, 255, 255, 245), width=line_width)
+            wing = max(4, round(10 * scale))
+            draw.line([(tip[0] - wing, tip[1]), tip, (tip[0], tip[1] - wing)],
+                      fill=(255, 255, 255, 245), width=line_width)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            pass
+    return np.asarray(Image.alpha_composite(image, overlay).convert("RGB"))
 
 
 def _with_glass_hud(clip, hud):
     if not isinstance(hud, dict) or not hud.get("title"):
         return clip
     title = str(hud["title"])
-    text = str(hud.get("text", ""))[:44]
-    return clip.fl_image(lambda frame: _glass_hud_frame(frame, title, text))
+    text = str(hud.get("text", ""))
+    pointer = hud.get("pointer")
+    return clip.fl_image(lambda frame: _glass_hud_frame(frame, title, text, pointer))
 
 
 def _caption_overlay(frame, time_seconds: float, cues: list[dict]):
@@ -496,6 +542,10 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
         start, duration = _range(item, total_duration)
         if duration <= 0:
             continue
+        if item.get("role") == "opening_notice":
+            frame = _opening_notice_frame(width, height)
+            video_clips.append(ImageClip(frame).set_duration(duration).set_start(start))
+            continue
         if item.get("role") in {"placeholder", "gap_mode"}:
             scene = next(
                 (
@@ -528,24 +578,25 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             source = VideoFileClip(str(asset_path))
             opened.append(source)
 
-            clip_duration = min(source.duration, duration)
+            offset, clip_duration = _source_window(item, source.duration, duration)
             visual = (
-                source.subclip(0, clip_duration)
+                source.subclip(offset, offset + clip_duration)
                 .without_audio()
-                .resize(newsize=(width, height))
+                .resize(min(width / source.w, height / source.h))
+                .set_position("center")
                 .set_start(start)
             )
             visual = _with_glass_hud(visual, item.get("hud"))
             video_clips.append(visual)
 
-            if source.audio is not None:
+            if source.audio is not None and not item.get("mute_source", False):
                 if role == "production_interstitial":
                     audio_clips.append(
-                        source.audio.subclip(0, clip_duration).set_start(start)
+                        source.audio.subclip(offset, offset + clip_duration).set_start(start)
                     )
                 else:
                     _ducked_audio(
-                        source_audio=source.audio,
+                        source_audio=source.audio.subclip(offset, offset + clip_duration),
                         timeline_start=start,
                         duration=clip_duration,
                         narration_intervals=narration_intervals,
@@ -572,14 +623,14 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             source = AudioFileClip(str(asset_path))
             opened.append(source)
 
-            clip_duration = min(source.duration, duration)
+            offset, clip_duration = _source_window(item, source.duration, duration)
 
             if role in VOICEOVER_ROLES:
-                clip = source.subclip(0, clip_duration).set_start(start)
+                clip = source.subclip(offset, offset + clip_duration).set_start(start)
                 audio_clips.append(clip)
             else:
                 _ducked_audio(
-                    source_audio=source,
+                    source_audio=source.subclip(offset, offset + clip_duration),
                     timeline_start=start,
                     duration=clip_duration,
                     narration_intervals=narration_intervals,
@@ -592,14 +643,23 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
 
     background = ColorClip(size=(width, height), color=(0, 0, 0), duration=total_duration)
     video_clips.insert(0, background)
-    video_clips.append(_brand_mark(total_duration, width))
+    notice_end = max((float(i["start"]) + float(i["duration"]) for i in project.timeline
+                      if i.get("role") == "opening_notice"), default=0.0)
+    if total_duration > notice_end:
+        video_clips.append(_brand_mark(total_duration - notice_end, width).set_start(notice_end))
+        if project.case_info.get("private_review_only"):
+            mark = Image.new("RGBA",(width,max(30,round(height*.055))),(0,0,0,0))
+            draw = ImageDraw.Draw(mark)
+            label = "PARTIAL PRIVATE REVIEW · NOT FOR PUBLICATION" if project.case_info.get("partial_private_review") else "PRIVATE RESEARCH REVIEW · NOT FOR PUBLICATION"
+            draw.text((width//2,mark.height//2),label,anchor="mm",font=_hud_font(max(12,round(height*.022)),bold=True),fill=(255,255,255,220),stroke_width=1,stroke_fill=(0,0,0,180))
+            video_clips.append(ImageClip(np.array(mark)).set_duration(total_duration-notice_end).set_start(notice_end).set_position(("center",round(height*.06))))
 
     final_video = CompositeVideoClip(video_clips, size=(width, height), bg_color=(0, 0, 0))
     if caption_cues:
         final_video = final_video.fl(
             lambda get_frame, time_seconds: _caption_overlay(
                 get_frame(time_seconds), time_seconds, caption_cues
-            )
+            ) if time_seconds >= notice_end else get_frame(time_seconds)
         )
     if audio_clips:
         final_audio = CompositeAudioClip(audio_clips).set_duration(total_duration)

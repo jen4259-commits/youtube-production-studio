@@ -3,6 +3,7 @@ import asyncio
 import mimetypes
 import math
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 from dataclasses import asdict
@@ -11,8 +12,8 @@ import re
 from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 
-from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QUrl, Qt, pyqtSignal
-from PyQt6.QtMultimedia import QMediaPlayer
+from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QTimer, QUrl, Qt, pyqtSignal
+from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from moviepy.editor import AudioFileClip
 from PyQt6.QtWidgets import (
@@ -33,6 +34,8 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QProgressDialog,
+    QProgressBar,
+    QSizePolicy,
     QPushButton,
     QFileDialog,
     QScrollArea,
@@ -46,6 +49,13 @@ from PyQt6.QtWidgets import (
 )
 
 from blueprint import export_blueprint
+from production_fulfillment import write_report, runtime_floor, apply_manifest, voice_parts
+from research_handoff import preserve_result, load_result
+from legacy_production_bridge import build as build_automatic_episode
+from delivery_tools import write_receipt, verify_receipt
+from editorial_radar import scan as scan_radar, queue_candidates, DEFAULT_KEYWORDS, release_plan
+from research import OllamaClient
+from zoneinfo import ZoneInfo
 from credentials import CredentialStoreError, store_api_key
 from drive_archive import archive_episode_to_drive
 from narration import export_capcut_scripts, record_narration, split_tts_text
@@ -405,6 +415,7 @@ class _FetchSignals(QObject):
     completed = pyqtSignal(object)
     failed = pyqtSignal(str)
     progress = pyqtSignal(float)
+    stage = pyqtSignal(str)
 
 
 class _BackgroundTask(QRunnable):
@@ -495,6 +506,58 @@ class _SummaryTask(_BackgroundTask):
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
+class _AutoBuildTask(_BackgroundTask):
+    def __init__(self, project_root):
+        super().__init__()
+        self.project_root = project_root
+
+    def run(self):
+        try:
+            report = build_automatic_episode(self.project_root, self.signals.stage.emit)
+            self.signals.completed.emit((self.project_root, report))
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
+class _FulfillmentTask(_BackgroundTask):
+    def __init__(self, project_root, manifest_path):
+        super().__init__()
+        self.project_root = project_root
+        self.manifest_path = Path(manifest_path)
+
+    def run(self):
+        try:
+            project = Project.load(self.project_root)
+            report = apply_manifest(project, json.loads(self.manifest_path.read_text(encoding="utf-8")), self.manifest_path.parent)
+            self.signals.completed.emit((self.project_root, report))
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
+class _RadarTask(_BackgroundTask):
+    def __init__(self, keywords, preferred):
+        super().__init__()
+        self.keywords = keywords
+        self.preferred = preferred
+
+    def run(self):
+        try:
+            root = Path("radar").resolve()
+            root.mkdir(exist_ok=True)
+            with SourceResearchEngine(cache_path=str(root / "radar_cache.sqlite3")) as engine:
+                candidates, errors = asyncio.run(scan_radar(engine, OllamaClient(), self.keywords, self.preferred))
+            candidates = queue_candidates(candidates, Path("projects").resolve())
+            now = datetime.now(ZoneInfo("America/Chicago"))
+            plan = release_plan(now, candidates)
+            plan["provider_errors"] = errors
+            plan["tracker_duplicate_check"] = "local candidate identity only; live tracker not checked"
+            path = root / f"slate_{now:%Y%m%d_%H%M%S}.json"
+            path.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+            self.signals.completed.emit((candidates, str(path)))
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
 class _EpisodeResearchTask(_BackgroundTask):
     def __init__(
         self,
@@ -523,12 +586,16 @@ class _EpisodeResearchTask(_BackgroundTask):
                     project,
                     self.instruction,
                     query=self.query,
+                    strict_seed_only=bool(self.project_context.get("case_info", {}).get("radar_candidate")),
+                    staged_local=bool(self.project_context.get("case_info", {}).get("automatic_build_requested")) and self.provider in {"ollama","local","auto"},
+                    progress=self.signals.stage.emit,
                     seed_urls=[
                         source.get("url", "")
                         for source in self.project_context.get("sources", [])
                     ],
                 ))
-            self.signals.completed.emit((self.project_root, result))
+            saved = preserve_result(self.project_root, result)
+            self.signals.completed.emit((self.project_root, result, str(saved)))
         except Exception as exc:
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -626,17 +693,23 @@ class ProductionStudio(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("YouTube Production Studio")
-        self.resize(1300, 900)
+        screen = QApplication.primaryScreen()
+        available = screen.availableGeometry() if screen else None
+        self.resize(min(1280, available.width() - 32), min(760, available.height() - 40)) if available else self.resize(1100, 720)
         self.setStyleSheet(APP_STYLESHEET)
 
         self.project = None
         self.selected_asset_id = None
         self.fetch_tasks = []
+        self._auto_build_root = None
+        self._pending_auto_build_root = None
         self.youtube_upload_progress = None
         self.drive_archive_progress = None
         self.fetch_pool = QThreadPool.globalInstance()
 
         self.media_player = QMediaPlayer()
+        self.preview_audio_output = QAudioOutput(self)
+        self.media_player.setAudioOutput(self.preview_audio_output)
         self.video_widget = QVideoWidget()
 
         self.central = QWidget()
@@ -657,15 +730,53 @@ class ProductionStudio(QMainWindow):
         quick_run_btn.setObjectName("optionalButton")
         quick_run_btn.clicked.connect(self._run_from_quick_bar)
         quick_bar.addWidget(quick_run_btn)
+        radar_btn = QPushButton("Keyword radar")
+        radar_btn.clicked.connect(self.start_keyword_radar)
+        quick_bar.addWidget(radar_btn)
+        fill_btn = QPushButton("Fill storyboard")
+        fill_btn.clicked.connect(self.fill_storyboard)
+        quick_bar.addWidget(fill_btn)
+        auto_btn = QPushButton("Build episode")
+        auto_btn.setObjectName("primaryButton")
+        auto_btn.clicked.connect(self.start_automatic_build)
+        quick_bar.addWidget(auto_btn)
+        urgent_btn = QPushButton("Urgent report")
+        urgent_btn.clicked.connect(self.approve_urgent_report)
+        quick_bar.addWidget(urgent_btn)
         root_layout.addLayout(quick_bar)
+
+        # Always visible, outside both tabs and every scrolling workflow page.
+        activity_row = QHBoxLayout()
+        self.activity_label = QLabel("READY · Open a case or run Keyword Radar")
+        self.activity_label.setObjectName("workflowRail")
+        self.activity_label.setMinimumWidth(0)
+        self.activity_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        activity_row.addWidget(self.activity_label, 1)
+        self.activity_progress = QProgressBar()
+        self.activity_progress.setRange(0, 0)
+        self.activity_progress.setTextVisible(False)
+        self.activity_progress.setFixedSize(80, 8)
+        self.activity_progress.hide()
+        activity_row.addWidget(self.activity_progress)
+        details_btn = QPushButton("Job details")
+        details_btn.clicked.connect(self.show_activity_details)
+        activity_row.addWidget(details_btn)
+        resume_btn = QPushButton("Recover research")
+        resume_btn.clicked.connect(self.recover_research)
+        activity_row.addWidget(resume_btn)
+        root_layout.addLayout(activity_row)
 
         self.tabs = QTabWidget()
         root_layout.addWidget(self.tabs)
 
-        editor_page = QWidget()
+        editor_page = QScrollArea()
+        editor_page.setWidgetResizable(True)
+        editor_page.setFrameShape(QScrollArea.Shape.NoFrame)
+        editor_content = QWidget()
+        editor_page.setWidget(editor_content)
         self.editor_page = editor_page
         self.tabs.addTab(editor_page, "Timeline editor")
-        self.main_layout = QVBoxLayout(editor_page)
+        self.main_layout = QVBoxLayout(editor_content)
         self.main_layout.setContentsMargins(14, 14, 14, 14)
         self.main_layout.setSpacing(12)
 
@@ -774,13 +885,52 @@ class ProductionStudio(QMainWindow):
 
         self.status = QTextEdit()
         self.status.setReadOnly(True)
+        self.status.setMinimumHeight(65)
+        self.status.setMaximumHeight(130)
         self.main_layout.addWidget(self.status)
         self._build_research_tab()
+        self._active_since = None
+        self.activity_timer = QTimer(self)
+        self.activity_timer.timeout.connect(self.refresh_activity)
+        self.activity_timer.start(500)
+        self.refresh_activity()
         self.tabs.setCurrentIndex(1)
         self.ai_instruction_input.setFocus()
 
     def log(self, msg: str):
         self.status.append(msg)
+
+    def refresh_activity(self):
+        active = [task for task in self.fetch_tasks if getattr(task, "signals", None) is not None]
+        detail = self.research_status.text()
+        if active:
+            if self._active_since is None:
+                self._active_since = time.monotonic()
+            elapsed = int(time.monotonic() - self._active_since)
+            prefix = f"WORKING · {elapsed // 60:02d}:{elapsed % 60:02d} · "
+            self.activity_progress.show()
+        else:
+            self._active_since = None
+            prefix = "STATUS · "
+            self.activity_progress.hide()
+        compact = " ".join(detail.split())
+        self.activity_label.setToolTip(detail)
+        self.activity_label.setText(self.activity_label.fontMetrics().elidedText(
+            prefix + compact, Qt.TextElideMode.ElideRight, max(100, self.activity_label.width() - 38)))
+
+    def show_activity_details(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("JiN-Xd · Job details")
+        dialog.resize(700, 440)
+        layout = QVBoxLayout(dialog)
+        detail = QTextEdit()
+        detail.setReadOnly(True)
+        detail.setPlainText(self.research_status.text() + "\n\n" + self.status.toPlainText())
+        layout.addWidget(detail)
+        close = QPushButton("Close")
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec()
 
     def update_workflow_stepper(self, *_):
         index = self.workflow_stack.currentIndex()
@@ -865,18 +1015,16 @@ class ProductionStudio(QMainWindow):
             step_content = QWidget()
             step_layout = QVBoxLayout(step_content)
             step_layout.setContentsMargins(8, 8, 8, 8)
-            step_layout.setSpacing(12)
+            step_layout.setSpacing(10)
+            step_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
             step_scroll.setWidget(step_content)
             step_page_layout.addWidget(step_scroll)
             self.workflow_stack.addWidget(step_page)
             self.workflow_step_layouts.append(step_layout)
-        page_layout.addWidget(self.workflow_stack, 1)
-
+        # The status text is mirrored in the persistent top activity rail.
         self.research_status = QLabel(
-            "Search returns source records and links; it does not download footage."
-        )
-        self.research_status.setWordWrap(True)
-        page_layout.addWidget(self.research_status)
+            "Ready to research. Retrieved links require review.", self)
+        self.research_status.hide()
 
         nav_row = QHBoxLayout()
         self.workflow_back_btn = QPushButton("← Previous step")
@@ -889,6 +1037,7 @@ class ProductionStudio(QMainWindow):
         self.workflow_next_btn.clicked.connect(self.next_workflow_step)
         nav_row.addWidget(self.workflow_next_btn)
         page_layout.addLayout(nav_row)
+        page_layout.addWidget(self.workflow_stack, 1)
         self.workflow_stack.currentChanged.connect(self.update_workflow_stepper)
         self.update_workflow_stepper()
 
@@ -903,7 +1052,11 @@ class ProductionStudio(QMainWindow):
 
         case_group = QGroupBox("01 · Case and episode")
         case_group.setObjectName("stepCaseCard")
+        case_group.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         case_form = QFormLayout(case_group)
+        case_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        case_form.setFormAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        case_form.setVerticalSpacing(9)
         self.case_name_input = QLineEdit()
         self.episode_name_input = QLineEdit()
         self.case_status_input = QLineEdit()
@@ -1031,7 +1184,8 @@ class ProductionStudio(QMainWindow):
         ai_layout = QVBoxLayout(ai_group)
         ai_provider_row = QHBoxLayout()
         self.ai_provider_selector = QComboBox()
-        self.ai_provider_selector.addItem("Auto / Built-in templates (No Key)", "auto")
+        self.ai_provider_selector.addItem("Auto / Local Ollama (No Key)", "auto")
+        self.ai_provider_selector.addItem("Built-in templates (No Key)", "builtin")
         self.ai_provider_selector.addItem("OpenAI / ChatGPT API", "openai")
         self.ai_provider_selector.addItem("Google Gemini API", "gemini")
         self.ai_provider_selector.addItem("Ollama local model (No API Key)", "ollama")
@@ -1084,9 +1238,14 @@ class ProductionStudio(QMainWindow):
             self.scene_speaker_selector.addItem(speaker, speaker.lower())
         self.scene_section_selector = QComboBox()
         self.scene_section_selector.addItem("Host conversation", "host_exchange")
+        self.scene_section_selector.addItem("Why watch — 30-second case hook", "why_watch_hook")
+        self.scene_section_selector.addItem("Recognition — before the investigation", "recognition")
         self.scene_section_selector.addItem("Case breakdown", "case_breakdown")
         self.scene_section_selector.addItem("Evidence / pause", "evidence_pause")
         self.scene_section_selector.addItem("Victim tribute", "victim_tribute")
+        self.scene_section_selector.addItem("Side of the badge — documented human impact", "badge_impact")
+        self.scene_section_selector.addItem("Channel, Tracker and Terminal — editorial context", "channel_context")
+        self.scene_section_selector.addItem("Closing action and support resources", "closing_resources")
         self.scene_dialogue_input = QTextEdit()
         self.scene_dialogue_input.setMaximumHeight(100)
         self.scene_dialogue_input.setPlaceholderText(
@@ -1210,8 +1369,7 @@ class ProductionStudio(QMainWindow):
             )
         elif provider == "auto":
             self.ai_provider_help.setText(
-                "Auto uses OpenAI or Gemini when configured; without those keys it falls back to "
-                "built-in templates, which are not a generative AI model."
+                "Auto uses local Ollama only. It will never silently charge a cloud AI provider."
             )
         else:
             self.ai_provider_help.setText(
@@ -1998,6 +2156,7 @@ class ProductionStudio(QMainWindow):
                         "speaker_role": speaker,
                         "turn_number": turn_index,
                         "part_number": part_index,
+                        "script_sha256": voice_parts(self.project).get((scene["id"], turn_index, part_index, speaker)),
                     })
                     clip_cursor += duration
 
@@ -2042,7 +2201,7 @@ class ProductionStudio(QMainWindow):
     def _release_fetch_task(self, task):
         signals = getattr(task, "signals", None)
         if signals is not None:
-            for signal in (signals.completed, signals.failed, signals.progress):
+            for signal in (signals.completed, signals.failed, signals.progress, signals.stage):
                 try:
                     signal.disconnect()
                 except (TypeError, RuntimeError):
@@ -2051,12 +2210,18 @@ class ProductionStudio(QMainWindow):
             task.signals = None
         if task in self.fetch_tasks:
             self.fetch_tasks.remove(task)
+        if not self.fetch_tasks and self._pending_auto_build_root:
+            requested = self._pending_auto_build_root
+            self._pending_auto_build_root = None
+            if self.project and str(self.project.root.resolve()) == requested:
+                QTimer.singleShot(0, self.start_automatic_build)
 
     def show_fetch_error(self, message):
         self.research_status.setText(f"Source fetch failed: {message}")
         QMessageBox.warning(self, "Source fetch failed", message)
 
     def show_episode_research_error(self, project_root, message):
+        self._auto_build_root = None
         project = self.project
         is_active_project = (
             project is not None
@@ -2256,6 +2421,187 @@ class ProductionStudio(QMainWindow):
         self.script_box.setPlainText(self.project.script)
         self.refresh_scenes()
 
+    def start_keyword_radar(self):
+        if any(isinstance(t, (_RadarTask, _EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "A discovery or research job is already running.")
+            return
+        raw = self.quick_prompt_input.text().strip()
+        preferred, ok = QInputDialog.getText(self, "Keyword radar", "Optional preferred case or topic. Google-style OR, -exclusions, site:, after:, before: and quoted phrases are supported. Leave blank to use your search keywords:")
+        if not ok:
+            return
+        keywords = [p.strip() for p in raw.split(",") if p.strip()] or list(DEFAULT_KEYWORDS)
+        # A single search in the top bar is a topic in its own right.
+        chosen = preferred.strip() or (keywords[0] if len(keywords) == 1 else "")
+        try:
+            from google_query import SearchQuery
+            for query in [*keywords, chosen]:
+                SearchQuery(query)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid search", str(exc))
+            return
+        task = _RadarTask(keywords[:6], chosen)
+        task.signals.completed.connect(self.show_keyword_radar)
+        task.signals.failed.connect(self.show_fetch_error)
+        task.signals.completed.connect(lambda _: self._release_fetch_task(task))
+        task.signals.failed.connect(lambda _: self._release_fetch_task(task))
+        self.fetch_tasks.append(task)
+        self.research_status.setText("Searching public records, official releases, auditor footage, archives and news.")
+        self.fetch_pool.start(task)
+
+    def show_keyword_radar(self, result):
+        candidates, path = result
+        if not candidates:
+            QMessageBox.warning(self, "No supported candidates", "No usable distinct story groups. Review fetch failures in " + path)
+            return
+        labels = [f"{i+1}. {'[Preferred] ' if c.get('preferred_match') else ''}{c['title']} ({c['source_count']} sources, {c['distinct_hosts']} hosts)" for i,c in enumerate(candidates)]
+        plan = json.loads(Path(path).read_text(encoding="utf-8"))
+        preferred_error = plan.get("provider_errors", {}).get("preferred_case")
+        if preferred_error:
+            QMessageBox.information(self, "Preferred case not found", preferred_error + "\nChoose an alternative only if you want to cover it.")
+        choice, ok = QInputDialog.getItem(self, "Ranked story slate", "Separate candidate projects saved. Choose a case to draft now; remaining cases stay queued.", labels, 0, False)
+        if not ok:
+            return
+        candidate = candidates[labels.index(choice)]
+        self.project = Project.load(candidate["project_path"])
+        self.selected_asset_id = None
+        self.project_name_input.setText(self.project.name)
+        self.script_box.setPlainText(self.project.script)
+        self.refresh_assets()
+        self.refresh_timeline()
+        self.refresh_sources()
+        self.refresh_scenes()
+        self.load_case_fields()
+        self.archive_query_input.setText(candidate["title"])
+        instruction = "Investigate only this specific case: " + candidate["title"] + ". Use only the supplied case records. Important urgent stories may be concise; never pad or invent facts."
+        if candidate.get("incident_relationship_review_required"):
+            instruction += " The source list is a research dossier, not proof of one incident. First distinguish dates, jurisdictions and events. Include only material demonstrably related to the same incident; omit unrelated incidents and flag uncertain links for review. Do not merge separate charges or claim corroboration based only on a shared name."
+        self.ai_instruction_input.setText(instruction)
+        self.quick_prompt_input.setText(instruction)
+        self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
+        self.tabs.setCurrentIndex(1)
+        self.research_and_build_episode(auto_build=True)
+
+    def start_automatic_build(self):
+        if self.fetch_tasks:
+            QMessageBox.information(self, "Job active", "Finish the current job before building.")
+            return
+        if self.project is None or not self.project.scenes:
+            prompt = self.quick_prompt_input.text().strip() or self.ai_instruction_input.text().strip()
+            if not prompt:
+                prompt, ok = QInputDialog.getText(self, "Choose your episode", "Enter the exact case or story you want to investigate:")
+                if not ok or not prompt.strip():
+                    return
+            self.quick_prompt_input.setText(prompt)
+            self.ai_instruction_input.setText(prompt)
+            self.archive_query_input.setText(prompt)
+            self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
+            self.research_and_build_episode(auto_build=True)
+            return
+        self.project.save()
+        task = _AutoBuildTask(str(self.project.root.resolve()))
+        task.signals.stage.connect(self.research_status.setText)
+        task.signals.stage.connect(self.log)
+        task.signals.completed.connect(self.finish_automatic_build)
+        task.signals.failed.connect(self.fail_automatic_build)
+        task.signals.completed.connect(lambda _: self._release_fetch_task(task))
+        task.signals.failed.connect(lambda _: self._release_fetch_task(task))
+        self.fetch_tasks.append(task)
+        self.tabs.setEnabled(False)
+        self.research_status.setText("Building episode: finding original V13.6 runtime and discovering case footage.")
+        self.fetch_pool.start(task)
+
+    def finish_automatic_build(self, result):
+        self.tabs.setEnabled(True)
+        root, report = result
+        if self.project is not None and str(self.project.root.resolve()) == root:
+            self.project = Project.load(root)
+            self.refresh_assets()
+            self.refresh_timeline()
+            self.refresh_scenes()
+            self.refresh_sources()
+        message = (f"Private production pass: {report['status']}\n"
+                   f"Acquired footage: {len(report.get('media', []))} source(s)\n"
+                   f"Measured voice parts: {len(report.get('voices', []))}\n"
+                   f"Report: {report.get('report_path','')}\n")
+        if report.get("omitted_scene_ids"):
+            message += f"PARTIAL REVIEW ONLY: {len(report['omitted_scene_ids'])} incomplete scene(s) omitted. Original script retained.\n"
+        errors = report.get("errors", [])
+        if errors:
+            message += "\nOutstanding issues:\n" + "\n".join(str(e)[:300] for e in errors[:8])
+        if report.get("render_validation"):
+            message += "\nAutomatic media validation: " + report["render_validation"]["status"]
+        if report.get("output"):
+            message += "\nPrivate review: " + report["output"]
+            self.media_player.setSource(QUrl.fromLocalFile(report["output"]))
+            self.tabs.setCurrentWidget(self.editor_page)
+            self.media_player.play()
+        self.research_status.setText(message)
+        self.log(message)
+        QMessageBox.information(self, "Production pass finished", message)
+
+    def fail_automatic_build(self, message):
+        self.tabs.setEnabled(True)
+        self.research_status.setText("Build stopped: " + message)
+        self.log(message)
+        QMessageBox.warning(self, "Automatic build stopped", message)
+
+    def fill_storyboard(self):
+        if self.project is None:
+            QMessageBox.warning(self, "No project", "Open a case project first.")
+            return
+        if self.fetch_tasks:
+            QMessageBox.warning(self, "Job active", "Wait for active jobs before filling storyboard.")
+            return
+        report = write_report(self.project)
+        filename, _ = QFileDialog.getOpenFileName(self, "Open reviewed asset manifest (optional)", str(self.project.root), "JSON (*.json)")
+        if not filename:
+            detail = "\n".join(report["preview_blockers"]) or "Assets aligned; review accuracy, captions and timing."
+            QMessageBox.information(self, "Storyboard worklist", detail + "\n\n" + str(self.project.root / "production_fulfillment.json"))
+            return
+        task = _FulfillmentTask(str(self.project.root), filename)
+        task.signals.completed.connect(self.finish_fulfillment)
+        task.signals.failed.connect(self.fail_fulfillment)
+        task.signals.completed.connect(lambda _: self._release_fetch_task(task))
+        task.signals.failed.connect(lambda _: self._release_fetch_task(task))
+        self.fetch_tasks.append(task)
+        self.research_status.setText("Linking approved assets and measuring narration; authorized direct downloads may be retrieved.")
+        self.setEnabled(False)
+        self.fetch_pool.start(task)
+
+    def finish_fulfillment(self, result):
+        self.setEnabled(True)
+        project_root, report = result
+        self.project = Project.load(project_root)
+        self.refresh_assets()
+        self.refresh_scenes()
+        self.refresh_timeline()
+        detail = "\n".join(report["preview_blockers"]) or "Assets aligned; review accuracy, captions and timing."
+        self.research_status.setText(detail)
+        self.log(detail)
+        QMessageBox.information(self, "Storyboard fulfillment", detail)
+        if not report["preview_blockers"]:
+            self.start_episode_preview_render()
+
+    def fail_fulfillment(self, message):
+        self.setEnabled(True)
+        QMessageBox.critical(self, "Fulfillment failed", message)
+
+    def approve_urgent_report(self):
+        if self.fetch_tasks:
+            QMessageBox.information(self, "Production active", "Finish the current job before modifying the runtime decision.")
+            return
+        if self.project is None:
+            QMessageBox.warning(self, "No project", "Open the specific urgent case first.")
+            return
+        reason, ok = QInputDialog.getText(self, "Approve urgent short report", "Why is this case important enough for a concise report? Blank restores normal runtime.")
+        if not ok:
+            return
+        self.project.case_info["urgent_short_report_approved"] = bool(reason.strip())
+        self.project.case_info["urgent_short_report_reason"] = reason.strip()
+        self.project.save()
+        write_report(self.project)
+        self.log("Updated case-specific runtime exception. Other checks remain.")
+
     def _run_from_quick_bar(self):
         text = self.quick_prompt_input.text().strip()
         if text:
@@ -2263,7 +2609,10 @@ class ProductionStudio(QMainWindow):
         self.tabs.setCurrentIndex(1)
         self.research_and_build_episode()
 
-    def research_and_build_episode(self):
+    def research_and_build_episode(self, auto_build=False):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "Wait for the current case research to finish before starting another.")
+            return
         instruction = self.ai_instruction_input.text().strip() or self.quick_prompt_input.text().strip()
         if instruction and not self.ai_instruction_input.text().strip():
             self.ai_instruction_input.setText(instruction)
@@ -2286,7 +2635,15 @@ class ProductionStudio(QMainWindow):
             self.load_case_fields()
             self.log(f"Created project automatically from AI prompt: {project_root}")
 
+        if auto_build and not self.case_name_input.text().strip():
+            name = self.archive_query_input.text().strip() or instruction
+            self.case_name_input.setText(name[:180])
+            if not self.episode_name_input.text().strip():
+                self.episode_name_input.setText(name[:180])
         self.save_case_details()
+        self.project.case_info["automatic_build_requested"] = bool(auto_build)
+        self.project.case_info["research_prompt"] = instruction
+        self.project.save()
         project_context = {
             "name": self.project.name,
             "case_info": dict(self.project.case_info),
@@ -2299,13 +2656,14 @@ class ProductionStudio(QMainWindow):
                 self,
                 "Replace current draft and edit?",
                 "The one-prompt workflow will replace existing scenes and visual timeline "
-                "items with a new researched draft. Project sources, assets, and audio timeline "
-                "items will be retained. Continue?",
+                "items with a new researched draft. Project sources and assets remain, but old narration "
+                "will be detached to prevent script mismatches. Continue?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
             if answer != QMessageBox.StandardButton.Yes:
                 return
+        self._auto_build_root = str(self.project.root.resolve()) if auto_build else None
         task = _EpisodeResearchTask(
             project_root=str(self.project.root.resolve()),
             query=(
@@ -2318,6 +2676,8 @@ class ProductionStudio(QMainWindow):
             provider=self.ai_provider_selector.currentData(),
         )
         task.signals.completed.connect(self.show_episode_research_draft)
+        task.signals.stage.connect(self.research_status.setText)
+        task.signals.stage.connect(self.log)
         task.signals.failed.connect(
             lambda message, root=str(self.project.root.resolve()):
             self.show_episode_research_error(root, message)
@@ -2332,13 +2692,40 @@ class ProductionStudio(QMainWindow):
             )
         else:
             self.research_status.setText(
-                "Running your prompt: searching public registries, retrieving source text, drafting scenes, "
-                "organizing the edit, and rendering a review preview."
+                "Researching case records and drafting scenes locally. A preview is generated only if the storyboard is fulfilled."
             )
         self.fetch_pool.start(task)
 
+    def recover_research(self):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "A research job is still running.")
+            return
+        if self.project is None:
+            self.open_project()
+        if self.project is None:
+            return
+        root = self.project.root.resolve()
+        folder = root / "research_results"
+        if not folder.is_dir():
+            QMessageBox.information(self, "No saved results", "This project has no recoverable result yet. Run Quick draft with this case open.")
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, "Recover research for this project", str(folder), "JSON (*.json)")
+        if not filename:
+            return
+        if self.project.scenes or self.project.timeline:
+            answer = QMessageBox.question(self, "Apply saved draft?", "This replaces the current scene draft and visual timeline. Original media and saved research remain.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        try:
+            result = load_result(filename, root)
+            self.show_episode_research_draft((str(root), result, filename))
+        except Exception as exc:
+            QMessageBox.warning(self, "Recovery failed", str(exc))
+
     def show_episode_research_draft(self, completed):
-        project_root, result = completed
+        project_root, result, saved = completed
+        self.log("Research result saved: " + saved)
         if self.project is None or str(self.project.root.resolve()) != project_root:
             try:
                 inactive_project = Project.load(project_root)
@@ -2349,19 +2736,18 @@ class ProductionStudio(QMainWindow):
                 )
             else:
                 if inactive_project.case_info.pop("research_compile_only", None):
-                    inactive_project.case_info["research_compilation_status"] = "results_not_applied"
+                    inactive_project.case_info["research_compilation_status"] = "saved_for_recovery"
                     inactive_project.case_info["research_compilation_error"] = (
-                        "The active project changed before the research result could be applied."
+                        "The active project changed; the completed result is saved at " + saved
                     )
                     inactive_project.save()
             self.research_status.setText(
-                "Research finished, but the active project changed; results were not added."
+                "Research saved in its original project. Open that project and click Recover research."
             )
             QMessageBox.information(
                 self,
                 "Project changed",
-                "The research result was not applied because a different project is now open. "
-                "Re-run the workflow with the intended project open.",
+                "Your completed research was preserved in its original project. Open that project and click Recover research.\n\n" + saved,
             )
             return
 
@@ -2373,10 +2759,23 @@ class ProductionStudio(QMainWindow):
             item
             for item in self.project.timeline
             if (self.project.get_asset_by_id(item.get("asset_id")) or {}).get("type") == "audio"
+            and item.get("role") not in {"narration", "voiceover"}
         ]
+        self.project.production_audio_timeline = []
+        self.project.case_info["managed_newsroom"] = True
+        self.project.case_info.pop("urgent_short_report_approved", None)
+        self.project.case_info.pop("urgent_short_report_reason", None)
+        self.project.case_info.pop("jinxd_production_version", None)
         added_sources = 0
         for source in result.report.sources:
             if source.url in source_ids_by_url:
+                existing = next(s for s in self.project.sources if s["url"] == source.url)
+                if source.title and (existing.get("title") == source.url or not existing.get("title")):
+                    existing["title"] = source.title
+                if source.publisher:
+                    existing["publisher"] = source.publisher
+                if source.metadata.get("media_candidates"):
+                    existing["media_candidates"] = source.metadata["media_candidates"]
                 continue
             try:
                 project_source = self.project.add_source(
@@ -2392,6 +2791,7 @@ class ProductionStudio(QMainWindow):
             except ValueError as exc:
                 self.log(f"Skipped invalid research source {source.url}: {exc}")
                 continue
+            project_source["media_candidates"] = source.metadata.get("media_candidates", [])
             source_ids_by_url[source.url] = project_source["id"]
             added_sources += 1
 
@@ -2443,6 +2843,7 @@ class ProductionStudio(QMainWindow):
                     dialogue=dialogue,
                     cue=str(draft.get("cue", "")),
                     asset_id=asset_id,
+                    source_start=float(draft.get("source_start") or 0.0) if asset_id else 0.0,
                     source_ids=source_ids,
                     notes=f"AI draft - verify claims and sources. {notes}".strip(),
                     section_type=str(
@@ -2520,12 +2921,31 @@ class ProductionStudio(QMainWindow):
             status += " Claims and rights remain unverified; no media was downloaded or preview rendered."
         self.research_status.setText(status)
         self.log(status)
-        if added_scenes and not compile_only:
-            self.start_episode_preview_render()
+        if added_scenes:
+            self.workflow_stack.setCurrentIndex(4)
+            report = write_report(self.project)
+            if not compile_only and self._auto_build_root == project_root:
+                self._auto_build_root = None
+                self._pending_auto_build_root = project_root
+                self.research_status.setText("Draft saved. Continuing automatically into footage acquisition and local voice generation.")
+            elif not compile_only and not report["preview_blockers"]:
+                self.start_episode_preview_render()
+            elif not compile_only:
+                detail = "\n".join(report["preview_blockers"])
+                self.research_status.setText("DRAFT INCOMPLETE · " + status + " | Storyboard awaiting assets: " + detail)
+                self.log(detail)
+                QMessageBox.information(self, "Storyboard saved — not a completed video",
+                    detail + "\n\nUse Build episode to automatically search for and acquire media. Fill storyboard remains an optional manual import. Worklist saved in production_fulfillment.json.")
 
     def start_episode_preview_render(self):
         if self.project is None:
             return
+        if self.project.case_info.get("managed_newsroom"):
+            report = write_report(self.project)
+            if report["preview_blockers"]:
+                self.log("Preview withheld: " + "; ".join(report["preview_blockers"]))
+                self.research_status.setText("Storyboard incomplete: " + "; ".join(report["preview_blockers"]))
+                return
         project_root = str(self.project.root.resolve())
         output_path = str(
             Path(project_root) / "output" / "episode_preview_960x540.mp4"
@@ -2690,17 +3110,21 @@ class ProductionStudio(QMainWindow):
                 self,
                 "Assets changed after archive",
                 "The project changed after its last verified archive. Render again to archive "
-                "the latest assets before cleanup.",
+                "the latest assets if needed. Working copies are intentionally retained "
+                "until all required episode deliverables and publication destinations are verified.",
             )
             return
         QMessageBox.information(
             self,
-            "Archive and cleanup complete",
-            "Google Drive verified the episode package. App-managed working copies were "
-            "removed; the project, final render, blueprint, and source records remain.",
+            "Archive verified",
+            "Google Drive verified the archived files. Archive verification is not "
+            "publication confirmation. Automatic cleanup is disabled pending delivery verification.",
         )
 
     def create_project(self):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "Keep this project open until research completes.")
+            return
         name = self.project_name_input.text().strip()
         if not name:
             QMessageBox.warning(self, "Missing project name", "Please fill in a project name.")
@@ -2736,11 +3160,17 @@ class ProductionStudio(QMainWindow):
         self.load_case_fields()
 
     def open_project(self):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "Keep this project open until research completes.")
+            return
         project_dir = QFileDialog.getExistingDirectory(self, "Open project", "projects")
         if not project_dir:
             return
+        self.open_project_path(project_dir)
+
+    def open_project_path(self, project_dir):
         try:
-            self.project = Project.load(project_dir)
+            self.project = Project.load(str(project_dir))
         except (OSError, ValueError, KeyError) as exc:
             QMessageBox.critical(self, "Could not open project", str(exc))
             return
@@ -2754,6 +3184,15 @@ class ProductionStudio(QMainWindow):
         self.refresh_scenes()
         self.load_case_fields()
         self.log(f"Opened project: {project_dir}")
+        if self.project.case_info.get("radar_candidate"):
+            title = self.project.case_info.get("case_name", self.project.name)
+            prompt = self.project.case_info.get("research_prompt") or ("Investigate only " + title +
+                ". Use the retrieved case records, distinguish separate incidents, do not invent facts or pad runtime.")
+            self.archive_query_input.setText(title)
+            self.ai_instruction_input.setText(prompt)
+            self.quick_prompt_input.setText(prompt)
+            self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
+        self.research_status.setText("Opened " + str(self.project.case_info.get("episode_name", self.project.name)) + " · Ready for review or Quick draft.")
 
     def add_asset(self, asset_type: str, file_path: str | None = None):
         if self.project is None:
@@ -3101,9 +3540,9 @@ class ProductionStudio(QMainWindow):
         )
         missing_broll = len(plan["unmatched_scenes"])
         summary = (
-            f"V13.6 will sequence the Karma intro → Justice handoff, "
-            f"{len(plan['scenes'])} reviewed scenes, one episode-rotated synced break-in, "
-            "the Case Tracker/ad-break clips, and the trio outro.\n\n"
+            f"V13.6 will sequence the case-specific Why Watch hook, selected host opening, recognition, "
+            f"{len(plan['scenes'])} reviewed scenes, evidence-driven host commentary, "
+            "the Tracker/Terminal editorial clips, and the selected approved outro.\n\n"
             f"{sum(1 for entry in plan['sequence'] if entry['kind'] == 'scene' and entry.get('broll'))} "
             f"scenes have topic-matched landscape B-roll; {missing_broll} remain without a match "
             "and will use an already-cleared scene asset or a footage-needed placeholder.\n\n"
@@ -3113,7 +3552,7 @@ class ProductionStudio(QMainWindow):
         if plan["missing_breakins"]:
             summary += (
                 f"\n\nOther break-in variants not found: {len(plan['missing_breakins'])}. "
-                "The episode-selected variant was validated."
+                "These optional variants are not required for the evidence-driven sequence."
             )
         answer = QMessageBox.question(
             self,
@@ -3199,8 +3638,8 @@ class ProductionStudio(QMainWindow):
         QMessageBox.information(
             self,
             "V13.6 sequence ready",
-            f"Applied the V13.6 host handoffs, topic-matched B-roll, rotated break-in, "
-            f"Case Tracker/ad-break, glass HUD scene cards, and trio outro.\n\n"
+            f"Applied the V13.6 host handoffs, topic-matched B-roll, blueprint-timed host commentary, "
+            f"Tracker/Terminal editorial, glass HUD scene cards, and trio outro.\n\n"
             f"{len(missing)} scene(s) still have a labeled footage-needed placeholder. "
             "Review them and confirm the evidence timing before rendering.",
         )
@@ -3346,14 +3785,35 @@ class ProductionStudio(QMainWindow):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
+        if self.project.case_info.get("managed_newsroom"):
+            blockers = write_report(self.project)["release_blockers"]
+            if not any(item.get("role") == "opening_notice" for item in self.project.timeline):
+                blockers.append("Approved opening notice/host sequence missing. Apply JiN-Xd production.")
+            if blockers:
+                QMessageBox.warning(self, "Production incomplete", "\n".join(blockers))
+                return
         if not self._captions_ready_for_release():
             return
 
+        if self.project.case_info.get("jinxd_production_version") == "13.6":
+            visual_duration = max((float(item["start"]) + float(item["duration"])
+                                   for item in self.project.timeline
+                                   if item.get("role") in {"video", "gap_mode", "production_interstitial", "opening_notice", "placeholder"}), default=0.0)
+            if visual_duration < runtime_floor(self.project) or any(item.get("role") == "placeholder" for item in self.project.timeline):
+                QMessageBox.warning(self, "Production not ready",
+                    "Full documentaries need 30 minutes of planned picture; reviewed urgent reports may be shorter. No footage-needed placeholders. "
+                    "Research more evidence or use verified, clearly labeled reconstruction; do not pad the runtime.")
+                return
+            if not any(item.get("role") == "opening_notice" for item in self.project.timeline):
+                QMessageBox.warning(self, "Opening notice missing", "Rebuild the production timeline before rendering.")
+                return
         output_path = str(Path(self.project.root) / "output" / "final_video.mp4")
 
         try:
             self.project.save()
             render_project(self.project, output_path)
+            if self.project.case_info.get("managed_newsroom"):
+                write_receipt(self.project, output_path)
             self.log(f"Rendered video: {output_path}; starting verified Drive archive.")
             self.start_drive_archive(output_path)
         except Exception as exc:
@@ -3404,7 +3864,7 @@ class ProductionStudio(QMainWindow):
         message = (
             f"Drive archive verified for {result['episode_name']}: "
             f"{result['verified_files']} file(s). "
-            f"Removed {result['deleted_working_copies']} app-managed working copy/copies."
+            "Local working copies retained pending complete delivery verification."
         )
         self.log(message)
         QMessageBox.information(self, "Episode archived to Drive", message)
@@ -3444,6 +3904,11 @@ class ProductionStudio(QMainWindow):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
+        if self.project.case_info.get("managed_newsroom"):
+            blockers = write_report(self.project)["release_blockers"]
+            if blockers:
+                QMessageBox.warning(self, "Release held", "\n".join(blockers))
+                return
         video_path = Path(self.project.root) / "output" / "final_video.mp4"
         if not video_path.is_file():
             QMessageBox.warning(
@@ -3454,6 +3919,12 @@ class ProductionStudio(QMainWindow):
             return
         if not self._captions_ready_for_release():
             return
+        if self.project.case_info.get("managed_newsroom"):
+            try:
+                verify_receipt(self.project, video_path)
+            except Exception as exc:
+                QMessageBox.warning(self, "Render verification required", str(exc))
+                return
         release_blockers = self.project.public_release_blockers()
         if release_blockers:
             QMessageBox.warning(
@@ -3530,7 +4001,7 @@ class ProductionStudio(QMainWindow):
                 "The API response did not include a video ID."
             )
             self.log(f"YouTube upload completed: {video_path}")
-        QMessageBox.information(self, "Upload complete", message)
+        QMessageBox.information(self, "Upload submitted for processing", message)
 
     def fail_youtube_upload(self, message, task):
         self._release_fetch_task(task)

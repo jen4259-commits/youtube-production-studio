@@ -20,8 +20,9 @@ ASSET_RIGHTS_STATUSES = {
 }
 NARRATION_SPEAKERS = {"karma", "anon", "justice"}
 AUDIO_SPEAKER_ROLES = NARRATION_SPEAKERS | {"evidence", "music"}
+VOICEOVER_ROLES = {"narration", "voiceover"}
 SCENE_SECTION_TYPES = {
-    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute",
+    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook", "recognition", "badge_impact", "channel_context", "closing_resources",
 }
 PUBLIC_RELEASE_STATUSES = {
     "unreviewed", "public_safe", "redaction_required", "private_archive",
@@ -223,9 +224,13 @@ class Project:
         gap_mode: bool = False,
         dialogue: List[Dict[str, str]] | None = None,
         section_type: str = "case_breakdown",
+        source_start: float = 0.0,
     ) -> Dict[str, Any]:
         scene_duration = float(duration)
-        if scene_duration <= 0:
+        source_start = float(source_start)
+        if not math.isfinite(source_start) or source_start < 0:
+            raise ValueError("Scene source start must be finite and nonnegative.")
+        if not math.isfinite(scene_duration) or scene_duration <= 0:
             raise ValueError("Scene duration must be greater than zero.")
         if asset_id and self.get_asset_by_id(asset_id) is None:
             raise ValueError(f"Unknown asset: {asset_id}")
@@ -246,7 +251,7 @@ class Project:
         section_type = str(section_type).strip().lower()
         if section_type not in SCENE_SECTION_TYPES:
             raise ValueError(
-                "Scene type must be host_exchange, case_breakdown, evidence_pause, or victim_tribute."
+                "Unknown scene type; choose a supported editorial segment."
             )
 
         scene = {
@@ -261,6 +266,7 @@ class Project:
             "gap_mode": bool(gap_mode),
             "dialogue": selected_dialogue,
             "section_type": section_type,
+            "source_start": source_start,
         }
         self.scenes.append(scene)
         self.case_info["captions_reviewed"] = False
@@ -335,13 +341,14 @@ class Project:
 
         return deleted
 
-    def add_timeline_item(self, asset_id: str, start: float, duration: float, role: str | None = None):
+    def add_timeline_item(self, asset_id: str, start: float, duration: float, role: str | None = None, source_start: float = 0.0):
         asset = self.get_asset_by_id(asset_id)
         if asset is None:
             raise ValueError(f"Unknown asset: {asset_id}")
         try:
             start = float(start)
             duration = float(duration)
+            source_start = float(source_start)
         except (TypeError, ValueError) as exc:
             raise ValueError("Timeline start and duration must be finite numbers.") from exc
         if not math.isfinite(start) or not math.isfinite(duration):
@@ -350,6 +357,8 @@ class Project:
             raise ValueError("Timeline start must be zero or greater.")
         if duration <= 0:
             raise ValueError("Timeline duration must be greater than zero.")
+        if not math.isfinite(source_start) or source_start < 0:
+            raise ValueError("Source start must be finite and nonnegative.")
 
         if role is None and asset["type"] == "audio":
             role = (
@@ -366,6 +375,7 @@ class Project:
             "asset_id": asset_id,
             "start": start,
             "duration": duration,
+            "source_start": source_start,
             "role": role or "video",
             "speaker_role": asset.get("speaker_role"),
         })
@@ -412,6 +422,7 @@ class Project:
                 "asset_id": asset_id or "",
                 "start": cursor,
                 "duration": duration,
+                "source_start": float(scene.get("source_start", 0.0)) if asset_id else 0.0,
                 "role": (
                     "video" if asset_id
                     else "gap_mode" if scene.get("gap_mode")
@@ -437,12 +448,24 @@ class Project:
     def build_jinxd_timeline(self, plan: Dict[str, Any]) -> List[str]:
         """Build the V13.6 sequence and place pauses around synced host clips."""
         expected_opening = ("00_karma_intro_2 sides.mp4", "justicehandoff.mp4")
-        opening = plan.get("sequence", [])[:2]
-        if (
-            len(opening) != 2
-            or any(item.get("kind") != "segment" for item in opening)
-            or tuple(Path(item["path"]).name for item in opening) != expected_opening
-        ):
+        sequence = plan.get("sequence", [])
+        opening_position = plan.get("opening_position", 0)
+        if opening_position not in (0, 1):
+            raise ValueError("Invalid host opening position.")
+        if opening_position == 1:
+            by_id = {scene["id"]: scene for scene in self.scenes}
+            if len(sequence) < 4 or sequence[0].get("kind") != "scene" or sequence[3].get("kind") != "scene":
+                raise ValueError("Cold open and recognition must surround the host opening.")
+            if by_id.get(sequence[0].get("scene_id"), {}).get("section_type") != "why_watch_hook":
+                raise ValueError("The episode must start with its Why Watch hook.")
+            if by_id.get(sequence[3].get("scene_id"), {}).get("section_type") not in {"recognition", "victim_tribute"}:
+                raise ValueError("Recognition must follow the host opening.")
+        opening = sequence[opening_position:opening_position + 2]
+        valid_segments = len(opening) == 2 and all(item.get("kind") == "segment" for item in opening)
+        explicit_roles = tuple(item.get("opening_role") for item in opening)
+        legacy_names = tuple(Path(item["path"]).name for item in opening)
+        role_match = bool(plan.get("opening_pair_id")) and explicit_roles == ("karma_intro", "justice_handoff")
+        if not valid_segments or not (role_match or (explicit_roles == (None, None) and legacy_names == expected_opening)):
             raise ValueError(
                 "The V13.6 opening must cut directly from Karma's intro to Justice's handoff."
             )
@@ -460,8 +483,14 @@ class Project:
         scene_cursor = 0.0
         insertion_boundaries = []
         scene_starts = {}
+        notice_duration = float(plan.get("opening_notice_seconds", 0))
+        if notice_duration:
+            if not math.isfinite(notice_duration) or not 5 <= notice_duration <= 10:
+                raise ValueError("Opening notice must be between five and ten seconds.")
+            timeline.append({"start": 0.0, "duration": notice_duration, "role": "opening_notice"})
+            insertion_boundaries.append((0.0, notice_duration))
 
-        for entry in plan["sequence"]:
+        for entry_index, entry in enumerate(plan["sequence"]):
             if entry["kind"] == "segment":
                 asset = self._production_asset_for_path(entry["path"])
                 if asset is None:
@@ -475,9 +504,9 @@ class Project:
                     "role": "production_interstitial",
                     **(
                         {"speaker_role": "karma", "handoff_part": "intro"}
-                        if Path(entry["path"]).name == expected_opening[0]
+                        if entry_index == opening_position
                         else {"speaker_role": "justice", "handoff_part": "camera_handoff"}
-                        if Path(entry["path"]).name == expected_opening[1]
+                        if entry_index == opening_position + 1
                         else {}
                     ),
                 })
@@ -496,12 +525,12 @@ class Project:
             scene_starts[scene["id"]] = scene_cursor
 
             broll = entry.get("broll")
-            asset = (
-                self._production_asset_for_path(broll["path"])
-                if broll else None
-            )
-            if asset is None:
-                asset = self.get_asset_by_id(scene.get("asset_id"))
+            asset = self.get_asset_by_id(scene.get("asset_id"))
+            evidence_usable = bool(asset and asset.get("type") in {"video", "image"}
+                and asset.get("rights_status") in {"owned", "licensed", "public_domain", "authorized"}
+                and not asset.get("local_copy_deleted") and Path(asset.get("path", "")).is_file())
+            if not evidence_usable and broll and not scene.get("gap_mode"):
+                asset = self._production_asset_for_path(broll["path"])
             usable_asset = (
                 asset
                 and asset.get("type") in {"video", "image"}
@@ -522,6 +551,7 @@ class Project:
                 "asset_id": asset_id,
                 "start": 0.0,
                 "duration": duration,
+                "source_start": float(scene.get("source_start", 0.0)) if evidence_usable and asset_id else 0.0,
                 "role": (
                     "video" if asset_id
                     else "gap_mode" if scene.get("gap_mode")
@@ -548,7 +578,7 @@ class Project:
             start = float(item["start"])
             duration = float(item["duration"])
             if item.get("role") not in VOICEOVER_ROLES:
-                item["start"] = start
+                item["start"] = start + notice_duration
                 timeline.append(item)
                 continue
 
@@ -567,6 +597,7 @@ class Project:
                         **item,
                         "start": chunk_start + applied_offset,
                         "duration": chunk_duration,
+                        "source_start": float(item.get("source_start", 0.0)) + chunk_start - start,
                     })
                 if cut < end:
                     applied_offset += sum(
@@ -678,6 +709,8 @@ class Project:
 
     def public_release_blockers(self) -> List[str]:
         blockers = []
+        if self.case_info.get("private_review_only") or self.case_info.get("publication_hold"):
+            blockers.append("Private research review is not a release master.")
         seen = set()
         for item in self.timeline:
             asset = self.get_asset_by_id(item.get("asset_id")) if item.get("asset_id") else None

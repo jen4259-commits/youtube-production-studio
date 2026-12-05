@@ -13,6 +13,7 @@ import ipaddress
 import io
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import sqlite3
@@ -21,7 +22,8 @@ import threading
 import time
 from collections.abc import Iterable as IterableABC, Mapping
 from typing import Any, Callable, Iterable
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit, parse_qs
+from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
@@ -332,6 +334,52 @@ class SourceCache:
         return synced
 
 
+def search_recent_news(query: str, rows: int):
+    """Public RSS search as a discovery lead, never proof or reuse permission."""
+    from google_query import SearchQuery
+    rule = SearchQuery(query)
+    with requests.get("https://www.bing.com/news/search",
+                      params={"q": query, "format": "rss", "mkt": "en-US"},
+                      headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/xml"},
+                      timeout=(5, 15), stream=True) as response:
+        if response.status_code == 429:
+            raise RateLimitedError("News RSS rate limited.", _retry_after_seconds(response.headers.get("Retry-After")))
+        response.raise_for_status()
+        body = bytearray()
+        for chunk in response.iter_content(65536):
+            body.extend(chunk)
+            if len(body) > 2 * 1024 * 1024:
+                raise SourceFetchError("News RSS exceeds size limit.")
+    root = ElementTree.fromstring(bytes(body))
+    if root.tag != "rss":
+        raise SourceFetchError("News provider did not return an RSS feed.")
+    records = []
+    for item in root.findall("./channel/item"):
+        url = (item.findtext("link") or "").strip()
+        parsed = urlsplit(url)
+        # Bing RSS sometimes supplies a normal outbound URL as a link parameter.
+        if parsed.hostname in {"bing.com", "www.bing.com"}:
+            url = parse_qs(parsed.query).get("url", [""])[0]
+        parsed = urlsplit(url)
+        if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+            continue
+        published = item.findtext("pubDate") or ""
+        try:
+            age = (datetime.now(timezone.utc) - parsedate_to_datetime(published)).total_seconds()
+            if age < 0 or (not rule.has_date and age > 14 * 86400):
+                continue
+        except (ValueError, TypeError, OverflowError):
+            continue
+        publisher = next((child.text or "" for child in item
+                          if child.tag.rsplit("}", 1)[-1].lower() == "source"), "")
+        records.append({"title": item.findtext("title") or url, "url": url,
+                        "publisher": publisher, "date": published,
+                        "source_type": "Recent news RSS"})
+        if len(records) >= rows:
+            break
+    return records
+
+
 class SourceResearchEngine:
     """Search configured registries and fetch public pages without bypassing access controls."""
 
@@ -360,11 +408,19 @@ class SourceResearchEngine:
 
     @staticmethod
     def default_providers():
+        from public_collections import archive_media, commons, library_of_congress, collection_search, national_archives, courtlistener
         return {
+            "archive_media": archive_media,
+            "wikimedia_commons": commons,
+            "library_of_congress": library_of_congress,
+            "dedicated_collections": collection_search,
+            "national_archives": national_archives,
+            "courtlistener": courtlistener,
             "internet_archive": lambda query, rows: InternetArchiveClient().search(query, rows),
             "documentcloud": lambda query, rows: DocumentCloudClient().search(query, rows),
             "muckrock": lambda query, rows: MuckRockClient().search(query, rows),
             "gdelt": lambda query, rows: GDELTClient().search(query, rows),
+            "recent_news": search_recent_news,
         }
 
     def register_provider(
@@ -622,11 +678,15 @@ class SourceResearchEngine:
             title=url,
             url=url,
         )
-        source.content, source.tables, source.metadata = self._parse_body(
+        previous_metadata = dict(source.metadata)
+        source.content, source.tables, parsed_metadata = self._parse_body(
             body,
             content_type,
             current_url,
         )
+        source.metadata = {**previous_metadata, **parsed_metadata}
+        source.metadata["media_candidates"] = list(dict.fromkeys(
+            previous_metadata.get("media_candidates", []) + parsed_metadata.get("media_candidates", [])))
         source.metadata.update({
             "content_type": content_type,
             "final_url": current_url,
@@ -781,6 +841,42 @@ class SourceResearchEngine:
 
         if content_type in {"text/html", "application/xhtml+xml"} or "<html" in decoded[:1000].lower():
             soup = BeautifulSoup(decoded, "html.parser")
+            media_candidates = []
+            image_leads = []
+            for img in soup.find_all("img"):
+                raw = img.get("src") or img.get("data-src") or ""
+                fig = img.find_parent("figure")
+                caption = fig.find("figcaption") if fig else None
+                label = " ".join(filter(None,[img.get("alt",""), caption.get_text(" ",strip=True) if caption else ""]))
+                try:
+                    candidate = urljoin(url,raw)
+                    parsed = urlsplit(candidate)
+                except ValueError:
+                    continue
+                if raw and label and parsed.scheme in {"http","https"} and parsed.hostname:
+                    image_leads.append({"url":candidate,"label":label[:350]})
+                if len(image_leads)>=30: break
+            for element in soup.find_all(["video", "audio", "source", "a", "img", "iframe", "meta"]):
+                raw = element.get("src") or element.get("href") or ""
+                if element.name == "meta" and str(element.get("property","")).lower() in {"og:video", "og:video:url", "og:video:secure_url"}:
+                    raw = element.get("content","")
+                if not raw:
+                    continue
+                candidate = urljoin(url, raw)
+                try:
+                    parsed = urlsplit(candidate)
+                except ValueError:
+                    continue
+                if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                    continue
+                direct = parsed.path.lower().endswith((".mp4", ".mov", ".webm", ".mkv", ".m4v", ".mp3", ".wav", ".pdf", ".jpg", ".png", ".webp"))
+                embedded = parsed.hostname in {"www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com","archive.org"} and (element.name == "iframe" or any(p in parsed.path for p in ("/watch","/embed/","/video/","/details/")) or parsed.hostname == "youtu.be")
+                if not (direct or embedded):
+                    continue
+                if candidate not in media_candidates:
+                    media_candidates.append(candidate)
+                if len(media_candidates) >= 30:
+                    break
             for element in soup(["script", "style", "nav", "footer", "noscript", "svg"]):
                 element.decompose()
             tables = []
@@ -808,6 +904,8 @@ class SourceResearchEngine:
                 "format": "html",
                 "title": soup.title.get_text(" ", strip=True) if soup.title else "",
                 "table_count": len(tables),
+                "media_candidates": media_candidates,
+                "image_leads": image_leads,
             }
 
         return decoded.strip(), [], {"format": content_type or "text"}
@@ -843,16 +941,43 @@ class SourceResearchEngine:
             providers=providers,
             rows_per_provider=rows_per_provider,
         )
-        fetched = await self.fetch_many(source.url for source in report.sources)
+        # Spread the fetch budget across origins. A provider cannot monopolize it
+        # with dozens of URLs, and forbidden/rate-limited hosts are not retried.
+        groups = {}
+        for source in report.sources:
+            host = (urlsplit(source.url).hostname or "").lower()
+            groups.setdefault(host, []).append(source.url)
+        fetched = []
         failed = []
-        for result in fetched:
-            if isinstance(result, dict):
-                failed.append(result)
+        blocked_hosts = set()
+        budget = 16
+        for _ in range(4):
+            wave = [(host, urls.pop(0)) for host, urls in groups.items()
+                    if urls and host not in blocked_hosts][:budget]
+            if not wave:
+                break
+            budget -= len(wave)
+            results = await self.fetch_many(url for _, url in wave)
+            for (host, _url), result in zip(wave, results):
+                fetched.append(result)
+                if isinstance(result, dict):
+                    failed.append(result)
+                    error = result.get("error", "").lower()
+                    if "403" in error or "429" in error or "ratelimited" in error or "rate-limited" in error:
+                        blocked_hosts.add(host)
+            if budget <= 0:
+                break
         if failed:
             report.provider_errors["fetch"] = json.dumps(failed, ensure_ascii=False)
-        report.sources = [
-            result for result in fetched if isinstance(result, ResearchSource)
-        ]
+        retrieved = [result for result in fetched if isinstance(result, ResearchSource)]
+        present = {source.url for source in retrieved}
+        # Preserve public API media listings even when a landing page is
+        # inaccessible. Do not turn snippets into fetched document text.
+        for lead in report.sources:
+            if lead.url not in present and lead.metadata.get("media_candidates"):
+                lead.metadata["landing_page_unconfirmed"] = True
+                retrieved.append(lead)
+        report.sources = retrieved
         return report
 
     def close(self):
@@ -892,6 +1017,9 @@ async def research_and_draft_episode(
     rows_per_provider: int = 4,
     max_sources_for_ai: int = 10,
     seed_urls: Iterable[str] = (),
+    strict_seed_only: bool = False,
+    staged_local: bool = False,
+    progress=None,
 ) -> EpisodeResearchResult:
     """Search, fetch, and draft scenes from retrieved source text without downloading media."""
     if not instruction.strip():
@@ -909,11 +1037,35 @@ async def research_and_draft_episode(
         )
     )
 
-    report = await engine.research_topic(
-        query.strip() if query and query.strip() else instruction,
-        providers=providers,
-        rows_per_provider=rows_per_provider,
-    )
+    # Direct public links in a quick prompt are research seeds, not search words.
+    # When at least two explicit links supply text, isolate this test from noisy
+    # registry results. This never marks claims or media rights as verified.
+    prompt_urls = list(dict.fromkeys(
+        match.rstrip(".,);]") for match in re.findall(r"https?://[^\s<>]+", instruction)
+    ))[:8]
+    search_query = re.sub(r"https?://[^\s<>]+", "", query or instruction).strip(" ,;\n")
+    search_query = search_query or str(getattr(project, "name", "") or "").strip()
+    report = ResearchReport(query=search_query)
+    if prompt_urls:
+        direct = await engine.fetch_many(prompt_urls)
+        report.sources = [item for item in direct if isinstance(item, ResearchSource) and item.content.strip()]
+        failures = [item for item in direct if isinstance(item, dict)]
+        if failures:
+            report.provider_errors["direct_sources"] = json.dumps(failures, ensure_ascii=False)
+    if not strict_seed_only and len(report.sources) < 2 and search_query:
+        if staged_local and providers is None and not is_creative:
+            from evidence_discovery import search_evidence
+            searched = await search_evidence(engine,search_query,expanded=True,rows=rows_per_provider,progress=progress)
+        else:
+            searched = await engine.research_topic(
+                search_query, providers=providers, rows_per_provider=rows_per_provider,
+            )
+        if not prompt_urls:
+            report = searched
+        else:
+            known = {source.url for source in report.sources}
+            report.sources.extend(source for source in searched.sources if source.url not in known)
+            report.provider_errors.update(searched.provider_errors)
     existing_urls = {source.url for source in report.sources}
     urls_to_fetch = list(dict.fromkeys(
         str(url).strip()
@@ -940,6 +1092,31 @@ async def research_and_draft_episode(
     usable_sources = [
         source for source in report.sources if source.content.strip()
     ][:int(max_sources_for_ai)]
+    # A bounded second pass uses a separate recent-news provider rather than
+    # repeatedly sending requests to archives that already denied access.
+    if not strict_seed_only and not usable_sources and not is_creative and providers is None and "recent_news" in getattr(engine, "providers", {}):
+        terms = [part.strip() for part in search_query.split(",") if part.strip()]
+        alternatives = terms[:3] if len(terms) > 1 else []
+        # A single coherent case should be supplied when drafting. Broad
+        # discovery queries are not safe to turn into a mixed-case script.
+        for term in alternatives:
+            fallback = await engine.research_topic(term, providers=["recent_news"], rows_per_provider=3)
+            report.provider_errors.update({f"fallback:{term}:{name}": error
+                                           for name, error in fallback.provider_errors.items()})
+            candidates = [source for source in fallback.sources if source.content.strip()]
+            if candidates:
+                report.sources.extend(candidates)
+                usable_sources = candidates[:int(max_sources_for_ai)]
+                break
+        if alternatives and usable_sources:
+            # The fetch cache retains these leads; expose candidate titles and URLs
+            # in the recovery message rather than generating a mixed-case script.
+            leads = "\n".join(f"- {source.title}: {source.url}" for source in usable_sources[:5])
+            raise SourceResearchError(
+                "Current news leads found after archive failures. Select a specific case name "
+                "and add its official source links before drafting; broad discovery terms may mix cases.\n"
+                + leads
+            )
     if not usable_sources and not is_creative:
         if report.provider_errors:
             details = "; ".join(
@@ -952,9 +1129,19 @@ async def research_and_draft_episode(
             "No searchable source text was retrieved. Try a more specific case name "
             "or add source links to the project first."
         )
-    scenes = client.draft_episode(
-        project,
-        instruction,
-        research_sources=usable_sources,
-    )
+    if (strict_seed_only or staged_local) and usable_sources and hasattr(client, "_generate_json"):
+        # Radar projects use the bounded local documentary writer, rather than
+        # a single huge outline prompt. Keep the standard client path for other workflows.
+        from staged_documentary import draft_sections
+        scenes, gaps = draft_sections(client, project, instruction, usable_sources, progress)
+        if gaps:
+            report.provider_errors["editorial_gaps"] = "; ".join(gaps)
+    else:
+        if progress:
+            progress("Writing a sourced episode draft.")
+        scenes = client.draft_episode(
+            project,
+            instruction,
+            research_sources=usable_sources,
+        )
     return EpisodeResearchResult(report=report, scenes=scenes)

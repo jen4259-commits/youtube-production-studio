@@ -420,7 +420,7 @@ class ProjectModelTests(unittest.TestCase):
                 "verified",
             )
 
-    def test_drive_archive_verification_precedes_automatic_cleanup(self):
+    def test_drive_archive_verification_retains_media_until_delivery(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project = Project("episode", temp_dir)
             source_asset = Path(temp_dir) / "authorized-evidence.mp4"
@@ -455,12 +455,13 @@ class ProjectModelTests(unittest.TestCase):
             ):
                 result = archive_episode_to_drive(temp_dir, final_video)
 
-            self.assertEqual(result["deleted_working_copies"], 1)
-            self.assertFalse(managed_asset_path.exists())
+            self.assertEqual(result["deleted_working_copies"], 0)
+            self.assertTrue(managed_asset_path.exists())
             loaded = Project.load(temp_dir)
             self.assertEqual(loaded.case_info["drive_archive_status"], "verified")
             self.assertTrue(loaded.case_info["private_cloud_archive_confirmed"])
-            self.assertTrue(loaded.assets[0]["local_copy_deleted"])
+            self.assertFalse(loaded.assets[0]["local_copy_deleted"])
+            self.assertFalse(loaded.case_info["finalized"])
 
     def test_build_scene_timeline_uses_placeholders_for_uncleared_media_and_keeps_audio(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -607,16 +608,19 @@ class ResearchClientTests(unittest.TestCase):
         self.assertEqual(scenes[0]["title"], "Opening")
 
     def test_ollama_missing_model_error_includes_pull_command(self):
-        error = HTTPError(
-            OllamaClient.CHAT_URL,
-            404,
-            "Not Found",
-            {},
-            io.BytesIO(b'{"error":"model not found"}'),
-        )
-        with patch("research.urlopen", side_effect=error):
-            with self.assertRaisesRegex(ResearchServiceError, "ollama pull qwen3:4b"):
-                OllamaClient().draft_episode(None, "Draft an outline")
+        for model in ("qwen3:4b", "qwen3:1.7b"):
+            with self.subTest(model=model), patch.dict("os.environ", {"OLLAMA_MODEL": model}):
+                error = HTTPError(
+                    OllamaClient.CHAT_URL,
+                    404,
+                    "Not Found",
+                    {},
+                    io.BytesIO(b'{"error":"model not found"}'),
+                )
+                with patch("research.urlopen", side_effect=error):
+                    with self.assertRaises(ResearchServiceError) as raised:
+                        OllamaClient().draft_episode(None, "Draft an outline")
+                    self.assertIn(f"ollama pull {model}", str(raised.exception))
 
     def test_openai_placeholder_key_is_rejected_before_network_call(self):
         client = OpenAIClient(api_key="YOUR_API_KEY")

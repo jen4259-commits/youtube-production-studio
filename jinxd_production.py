@@ -167,10 +167,10 @@ def _scene_text(scene: dict, case_info: dict) -> str:
         str(scene.get(key, ""))
         for key in ("title", "narration", "cue", "notes")
     ]
-    values.extend(
-        str(value) for value in case_info.values()
-        if isinstance(value, (str, int, float))
-    )
+    # Match the actual scene, not the whole case or its production instructions.
+    # Otherwise the same case-wide keywords can cause unrelated footage to win.
+    values.extend(str(turn.get("text", "")) for turn in scene.get("dialogue", [])
+                  if isinstance(turn, dict))
     return " ".join(values).lower()
 
 
@@ -210,6 +210,113 @@ def _match_scene_broll(
     return None
 
 
+def select_opening_pair(host_root: Path, episode_number: int, requested_id=None):
+    """Use explicitly approved matching takes; never guess host identity from filenames."""
+    manifest = host_root / "opening_pairs.json"
+    if not manifest.is_file():
+        if requested_id:
+            raise ProductionMediaError("Opening pair requested but opening_pairs.json is missing.")
+        return "legacy", tuple(host_root / name for name in OPENING_CLIPS)
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        pairs = data["pairs"]
+        if not isinstance(pairs, list):
+            raise ValueError("pairs must be a list")
+        approved = []
+        seen = set()
+        for pair in pairs:
+            if not isinstance(pair, dict) or pair.get("approved") is not True:
+                continue
+            pair_id = str(pair["id"]).strip()
+            if not pair_id or pair_id in seen:
+                raise ValueError("Opening pair IDs must be nonempty and unique")
+            seen.add(pair_id)
+            paths = []
+            for role in ("karma_intro", "justice_handoff"):
+                rel = Path(pair[role])
+                candidate = (host_root / rel).resolve()
+                if rel.is_absolute() or not candidate.is_relative_to(host_root.resolve()):
+                    raise ValueError("Opening paths must stay inside the host library")
+                if not candidate.is_file():
+                    raise ValueError(f"Approved opening clip missing: {rel}")
+                paths.append(candidate)
+            if paths[0] == paths[1]:
+                raise ValueError("An opening pair needs two distinct clips")
+            approved.append((pair_id, tuple(paths)))
+        if not approved:
+            raise ValueError("No approved opening pairs")
+        if requested_id:
+            for pair in approved:
+                if pair[0] == requested_id:
+                    return pair
+            raise ValueError(f"Unknown or unapproved opening pair: {requested_id}")
+        return approved[(episode_number - 1) % len(approved)]
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise ProductionMediaError(f"Invalid opening-pair manifest: {exc}") from exc
+
+
+def validate_episode_hook(scenes):
+    """The sourced, episode-specific hook is the first editorial scene."""
+    hooks = [scene for scene in scenes if scene.get("section_type") == "why_watch_hook"]
+    if len(hooks) != 1 or not scenes or scenes[0] is not hooks[0]:
+        raise ProductionMediaError("Add exactly one episode-specific Why Watch hook as the first blueprint scene.")
+    hook = hooks[0]
+    try:
+        duration = float(hook.get("duration", 0))
+    except (TypeError, ValueError) as exc:
+        raise ProductionMediaError("Why Watch hook duration must be numeric.") from exc
+    if not 28 <= duration <= 32:
+        raise ProductionMediaError("Why Watch hook must run about 30 seconds (28–32 seconds). Adjust narration and timing.")
+    if not hook.get("source_ids"):
+        raise ProductionMediaError("Why Watch hook needs linked case evidence.")
+    return hook
+
+
+def validate_recognition(scenes):
+    """Recognition is a dedicated sourced editorial beat before the investigation."""
+    if len(scenes) < 2 or scenes[1].get("section_type") not in {"recognition", "victim_tribute"}:
+        raise ProductionMediaError("Add a recognition segment immediately after the Why Watch hook in the blueprint.")
+    if not scenes[1].get("source_ids"):
+        raise ProductionMediaError("The recognition segment must link to supporting sources.")
+    return scenes[1]
+
+
+def select_outro(host_root: Path, episode_number: int, requested_id=None):
+    manifest = host_root / "outros.json"
+    if not manifest.is_file():
+        if requested_id:
+            raise ProductionMediaError("Outro selection requires outros.json.")
+        return "legacy", host_root / CLOSING_CLIPS[-1]
+    try:
+        records = json.loads(manifest.read_text(encoding="utf-8"))["outros"]
+        if not isinstance(records, list):
+            raise ValueError("outros must be a list")
+        approved = []
+        seen = set()
+        for entry in records:
+            if not isinstance(entry, dict) or entry.get("approved") is not True:
+                continue
+            key = str(entry["id"]).strip()
+            relative = Path(entry["path"])
+            path = (host_root / relative).resolve()
+            if not key or key in seen:
+                raise ValueError("Outro IDs must be nonempty and unique")
+            if relative.is_absolute() or not path.is_relative_to(host_root.resolve()) or not path.is_file():
+                raise ValueError(f"Invalid or missing outro: {relative}")
+            seen.add(key)
+            approved.append((key, path))
+        if not approved:
+            raise ValueError("No approved outros")
+        if requested_id:
+            for record in approved:
+                if record[0] == requested_id:
+                    return record
+            raise ValueError(f"Unknown or unapproved outro: {requested_id}")
+        return approved[(episode_number - 1) % len(approved)]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ProductionMediaError(f"Invalid outro manifest: {exc}") from exc
+
+
 def build_episode_plan(project, library_root: str | Path) -> dict:
     root = Path(library_root).expanduser().resolve()
     host_root = root / HOST_MEDIA_RELATIVE
@@ -219,10 +326,15 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     if not broll_root.is_dir():
         raise ProductionMediaError(f"V13.6 B-roll folder not found: {broll_root}")
 
+    validate_episode_hook(project.scenes)
+    validate_recognition(project.scenes)
     episode_number = _episode_number(project)
-    segment_paths = [host_root / name for name in OPENING_CLIPS + CLOSING_CLIPS]
-    breakin_path = host_root / BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)]
-    segment_paths.append(breakin_path)
+    pair_id, opening_paths = select_opening_pair(
+        host_root, episode_number, project.case_info.get("opening_pair_id")
+    )
+    outro_id, outro_path = select_outro(host_root, episode_number, project.case_info.get("outro_id"))
+    closing_paths = [host_root / name for name in CLOSING_CLIPS[:-1]] + [outro_path]
+    segment_paths = list(opening_paths) + closing_paths
     segments = {}
     for path in segment_paths:
         info = probe_video(path)
@@ -233,8 +345,8 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
             "width": info["width"],
             "height": info["height"],
         }
-    for name in OPENING_CLIPS + CLOSING_CLIPS + (BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)],):
-        clip = segments[str(host_root / name)]
+    for path in segment_paths:
+        clip = segments[str(path)]
         if not clip["has_audio"]:
             raise ProductionMediaError(
                 f"Required synced V13.6 host clip has no audio stream: {clip['path']}"
@@ -243,13 +355,17 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     scenes = []
     unmatched_scenes = []
     for index, scene in enumerate(project.scenes):
-        match = None if scene.get("gap_mode") else _match_scene_broll(
+        asset = project.get_asset_by_id(scene.get("asset_id")) if scene.get("asset_id") else None
+        has_evidence = bool(asset and asset.get("type") in {"video", "image"}
+            and asset.get("rights_status") in {"owned", "licensed", "public_domain", "authorized"}
+            and not asset.get("local_copy_deleted") and Path(asset.get("path", "")).is_file())
+        match = None if scene.get("gap_mode") or has_evidence else _match_scene_broll(
                 _scene_text(scene, project.case_info),
                 broll_root,
                 rotation=episode_number - 1 + index,
             )
         if match is None:
-            if not scene.get("gap_mode"):
+            if not scene.get("gap_mode") and not has_evidence:
                 unmatched_scenes.append(scene.get("title", scene.get("id", "Scene")))
         scenes.append({
             "scene_id": scene["id"],
@@ -258,25 +374,24 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
             "hud": {
                 "title": (
                     "ILLUSTRATIVE B-ROLL" if match
-                    else str(scene.get("title", "Case file")).strip()[:48]
+                    else str(scene.get("title", "Case file")).strip()
                 ),
-                "text": str(scene.get("cue", "")).strip()[:44],
+                "text": str(scene.get("cue", "")).strip(),
             },
         })
 
-    selected_breakin = str(breakin_path)
     sequence = [
-        {"kind": "segment", "path": str(host_root / name)}
-        for name in OPENING_CLIPS
+        {"kind": "scene", **scenes[0]},
+        {"kind": "segment", "path": str(opening_paths[0]), "opening_role": "karma_intro"},
+        {"kind": "segment", "path": str(opening_paths[1]), "opening_role": "justice_handoff"},
+        {"kind": "scene", **scenes[1]},
     ]
-    midpoint = max(0, (len(scenes) - 1) // 2)
-    for index, scene_plan in enumerate(scenes):
-        sequence.append({"kind": "scene", **scene_plan})
-        if scenes and index == midpoint:
-            sequence.append({"kind": "segment", "path": selected_breakin})
+    # Host analysis belongs to the case-specific blueprint, not a clock or a
+    # rotating generic clip. Preserve its exact authored scene order.
+    sequence.extend({"kind": "scene", **scene_plan} for scene_plan in scenes[2:])
     sequence.extend(
-        {"kind": "segment", "path": str(host_root / name)}
-        for name in CLOSING_CLIPS
+        {"kind": "segment", "path": str(path)}
+        for path in closing_paths
     )
 
     all_breakins = [host_root / name for name in BREAKIN_CLIPS]
@@ -284,9 +399,15 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     return {
         "version": "13.6",
         "episode_number": episode_number,
+        "opening_pair_id": pair_id,
+        "opening_position": 1,
+        "opening_notice_seconds": 6.0,
+        "outro_id": outro_id,
+        "scenes": scenes,
         "library_root": str(root),
         "sequence": sequence,
         "segments": segments,
         "unmatched_scenes": unmatched_scenes,
         "missing_breakins": missing_breakins,
+        "chapter_break_count": 0,  # No timer-driven insertions.
     }

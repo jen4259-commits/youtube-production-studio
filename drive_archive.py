@@ -335,7 +335,7 @@ def archive_episode_to_drive(
             "drive_archive_destination_id": destination_folder_id,
             "drive_archive_verified_at": verified_at,
             "private_cloud_archive_confirmed": True,
-            "finalized": True,
+            "finalized": False,
         })
         project.save()
         project_result = _upload_file(
@@ -363,7 +363,9 @@ def archive_episode_to_drive(
             service, manifest_path, manifest_path.name, remote_episode_id
         )
         _verify_upload(service, manifest_result, manifest_path)
-        deleted = project.cleanup_working_assets()
+        # Archive verification alone is not delivery verification. Keep local
+        # working copies until the complete destination-aware delivery gate exists.
+        deleted = []
         project.save()
     except Exception:
         for key, value in previous_archive_state.items():

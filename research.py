@@ -481,7 +481,73 @@ def _episode_messages(project, instruction: str, research_sources=None):
                 "do not invent case facts, quotes, verdicts, or sentencing, and mark unsupported items "
                 "for human verification. Keep speech human and conversational: vary line length, use "
                 "natural contractions and pauses, and have each speaker respond to the specific point "
-                "just made instead of repeating a robotic summary. For documentaries, interleave "
+                "just made instead of repeating a robotic summary. JiN-Xd is a host-led investigative talk show, "
+                "not a compilation of other broadcasters. Build the sourced narrative spine first: what "
+                "the hosts explain, why it matters, what evidence supports or challenges it, and what "
+                "remains unknown. Write complete, natural host dialogue before choosing the supporting "
+                "visual edit. For each editorial beat specify in cue and notes which source excerpt, "
+                "document, unobtrusive HUD or relevant B-roll illustrates the exact spoken point. "
+                "Use host-led transitions before and after evidence playback. Reserve clean original "
+                "audio for meaningful evidence; do not fill silence with redundant narration or use "
+                "third-party presenters as substitutes for JiN-Xd hosts. Distinguish commentary from "
+                "quoted evidence and never imply unrelated B-roll depicts the case. For documentaries, first draft one "
+                "case-specific why_watch_hook of approximately 30 seconds from the retrieved sources. "
+                "Use a concise sourced question, compelling verified evidence and graphic/clip cues; "
+                "do not manufacture quotes, sensationalize victims, or misrepresent outcomes. "
+                "This hook is distinct from reusable host intros and outros, and must be newly written "
+                "for each case. Include the source URLs and any evidence timestamps actually supported. "
+                "Plan at least 30 minutes of substantive finished documentary content, including host "
+                "analysis, authentic evidence, and sourced transcript excerpts. Never stretch clips, "
+                "repeat evidence, or fabricate facts to reach runtime. When footage is unavailable, "
+                "identify verified transcripts suitable for clearly labeled anonymous reconstruction; "
+                "do not imitate real people or portray unsupported actions. Flag insufficient evidence "
+                "for further research rather than padding. Use natural speech and concise transitions. "
+                "Legal commentary is informational, not legal advice. Include its runtime in the episode "
+                "target. Immediately next in the blueprint, draft a "
+                "separate sourced recognition segment (section_type recognition), beginning with a natural "
+                "Karma segue such as 'Before we get into the case, we want to recognize...'. Recognize "
+                "a relevant victim, survivor, family, or documented contribution respectfully, based on "
+                "reliable public sources; if individual details are not supported, acknowledge those "
+                "affected without inventing details and flag the gap for review. End with a natural "
+                "transition into the investigation. The editor inserts the approved host opening between "
+                "the hook and recognition. Karma guides the story; fictional retired-officer character Anon "
+                "analyzes police procedure impartially, including good practice and misconduct. Fictional "
+                "lawyer character Justice explains legal issues without personalized advice. Assign them "
+                "only to actual sourced evidence moments that warrant explanation. Eight minutes is an "
+                "optional pacing review, never a mandatory host appearance or fixed insertion. Anon explains "
+                "police policy, training, procedure and officer accountability; Justice explains legal "
+                "rights, defense arguments and court findings. Either may speak, both may speak, or neither. "
+                "Write their case-specific dialogue adjacent to the relevant evidence, with exact source "
+                "locators when supported. Let raw evidence finish or pause it before commentary; do not "
+                "talk over important testimony. Keep any pointer or HUD concise, unobstructive and factual. "
+                "Use a separate badge_impact segment later when documented, not during victim recognition. "
+                "Plan case-specific original production assets where needed; use existing approved host "
+                "takes and reusable B-roll only when directly relevant. Prefer authentic case footage; "
+                "never present illustrative footage or reenactments as actual evidence. Treat news packages "
+                "as research leads, not ready-made program segments. Prefer clean primary-source clips; "
+                "exclude unrelated anchors, reporter standups, promos, ads, channel intros/outros and "
+                "unrelated commentary. Never strip attribution or ownership marks; find a clean authorized "
+                "primary source or use sourced narration instead. Specify verified clip in/out points and "
+                "flag uninspected media for audiovisual review before release. Keep the HUD cue "
+                "short and factual, with precise source locators and editing directions in notes. "
+                "Finish the editorial scenes with two separate beats: channel_context, then closing_resources. "
+                "In channel_context, let Karma, Justice, or Anon explain why JiN-Xd examines the record, "
+                "distinguishes claims from evidence, tracks corrections and developments, and gives "
+                "competing perspectives a fair hearing. Discuss the JiN-Xd Tracker and Terminal as "
+                "editorial features, not commercials. Explain how viewers can independently follow case records, "
+                "citations, updates and corrections using verified Tracker functions; explain the Terminal "
+                "as the production or research workflow only to the extent supported by actual settings. "
+                "Use the current case identifier and a verified destination when available, never invent "
+                "public access or capabilities. The assembly includes existing tracker/terminal "
+                "clips, so avoid repeating their dialogue. Mention Rumble and the channel as intended "
+                "destinations only; claim publication, availability, features, or give links only when "
+                "confirmed in the supplied records or production settings. Invite viewers to examine "
+                "sources, comment responsibly, and follow the channel. In closing_resources, offer "
+                "case-relevant support, with current verified official resource names and contact details "
+                "only when provided in retrieved sources. Never invent a hotline or URL; do not promise "
+                "confidentiality or emergency response on behalf of others. If no resource is relevant "
+                "or verified, close with a respectful action or acknowledgment without invented details. "
+                "Do not turn these segments into sales pitches or pad the runtime. In the investigation interleave "
                 "`host_exchange` scenes with "
                 "`case_breakdown`, `evidence_pause`, and `victim_tribute` scenes. Include a respectful "
                 "victim-life segment when reliable public sources support it: prioritize the person's "
@@ -491,17 +557,19 @@ def _episode_messages(project, instruction: str, research_sources=None):
                 "location from the crime. If reliable sources do not support a detail, leave it out "
                 "and identify the research gap rather than inventing a tribute. Use short host exchanges to introduce or "
                 "react to the next sourced case segment; do not make one long roundtable or place all "
-                "discussion at the end. Alternate the scene types so case chronology, records, evidence "
+                "discussion at the end. Choose scene types in the order that best explains the evidence, not a rigid "
+                "alternating template, so case chronology, records, evidence "
                 "playback, and outcomes are explained between conversations. Every case-specific "
                 "statement must be supported by supplied sources; never invent facts, quotations, "
                 "verdicts, or sentencing. Use only approved voice roles `karma`, `anon`, and `justice`. "
                 "Return `dialogue` as ordered `{speaker, text}` turns and keep each turn separate for "
                 "role-specific TTS. Never put one speaker's voice over another speaker's visible talking "
                 "face; planned host clips must retain their own synchronized audio. Return JSON with a "
-                "`scenes` array; each scene has `title`, `section_type` (`host_exchange`, "
-                "`case_breakdown`, `evidence_pause`, or `victim_tribute`), `duration`, `dialogue`, optional `narration`, "
+                "`scenes` array; each scene has `title`, `section_type` (`why_watch_hook`, `recognition`, `host_exchange`, "
+                "`case_breakdown`, `evidence_pause`, `victim_tribute`, `badge_impact`, "
+                "`channel_context`, or `closing_resources`), `duration`, `dialogue`, optional `narration`, "
                 "`cue`, `notes`, `source_urls` (copied only from provided sources), and `asset_id` "
-                "(a cleared asset ID or null)."
+                "(a cleared asset ID or null), and optional source_start (seconds, only when the supplied records establish the exact clip start; otherwise omit)."
             ),
         },
         {
@@ -973,47 +1041,82 @@ class OllamaClient:
 
     def __init__(self, model: str | None = None, timeout: int = 180):
         self.model = model or os.environ.get("OLLAMA_MODEL", "qwen3:4b")
+        self.fallback_model = os.environ.get("OLLAMA_FALLBACK_MODEL", "").strip()
+        self.num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", "8192"))
+        if not 2048 <= self.num_ctx <= 32768:
+            raise ValueError("OLLAMA_NUM_CTX must be between 2048 and 32768.")
         self.timeout = timeout
 
     def _generate_json(self, messages):
+        # A local runner failure is not a reason to silently switch to a paid API.
+        try:
+            return self._request_json(messages, self.model, options={"num_ctx": self.num_ctx})
+        except HTTPError as exc:
+            if exc.code not in {500, 502, 503}:
+                raise self._local_http_error(exc) from exc
+            first_error = self._local_http_error(exc)
+        retry_model = self.fallback_model or self.model
+        # Change sampling on a repetition failure; retain the full source context.
+        options = {"num_ctx": self.num_ctx}
+        if "repeat limit" in str(first_error).lower():
+            options.update(temperature=0.3, repeat_penalty=1.15, repeat_last_n=128)
+            print("[Ollama] Repetition recovery: adjusted sampling; source context retained.", flush=True)
+        print(f"[Ollama] {first_error} Retrying once with {retry_model}, context {self.num_ctx}.", flush=True)
+        try:
+            return self._request_json(messages, retry_model, options=options)
+        except HTTPError as exc:
+            last_error = self._local_http_error(exc)
+            raise ResearchServiceError(
+                f"{first_error} Retry failed: {last_error}. "
+                "Check Ollama server logs and available memory; use an installed local model."
+            ) from exc
+
+    def _local_http_error(self, exc):
+        if exc.code == 404:
+            return ResearchServiceError(
+                f"Ollama could not find model '{self.model}'. Install Ollama, then run "
+                f"`ollama pull {self.model}` and retry."
+            )
+        if exc.code == 429:
+            return ResearchServiceError("Ollama is busy loading or generating a response.")
+        detail = ""
+        try:
+            body = json.loads(exc.read(8192).decode("utf-8", errors="replace"))
+            detail = " ".join(str(body.get("error", "")).split())[:600]
+        except (AttributeError, OSError, ValueError, TypeError):
+            pass
+        return ResearchServiceError(
+            f"Ollama local model '{self.model}' request failed with HTTP {exc.code}."
+            + (f" Runner reported: {detail}" if detail else "")
+        )
+
+    def _request_json(self, messages, model, options=None):
+        body = {"model": model, "messages": messages, "format": "json", "stream": False,
+                "keep_alive": 0}
+        if model.lower().startswith("qwen3:"):
+            body["think"] = False
+        if options:
+            body["options"] = options
         request = Request(
             self.CHAT_URL,
-            data=json.dumps({
-                "model": self.model,
-                "messages": messages,
-                "format": "json",
-                "stream": False,
-            }).encode("utf-8"),
-            headers={
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
             method="POST",
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-        except HTTPError as exc:
-            if exc.code == 404:
-                raise ResearchServiceError(
-                    f"Ollama could not find model '{self.model}'. Install Ollama, then run "
-                    f"`ollama pull {self.model}` and retry."
-                ) from exc
-            if exc.code == 429:
-                raise ResearchServiceError(
-                    "Ollama is busy loading or generating a response. Wait briefly and retry."
-                ) from exc
-            raise ResearchServiceError(
-                f"Ollama local model request failed with HTTP {exc.code}."
-            ) from exc
+        except HTTPError:
+            raise
         except URLError as exc:
             raise ResearchServiceError(
-                "Cannot connect to Ollama at http://127.0.0.1:11434. Install and start Ollama, "
-                f"then retry. ({exc.reason})"
+                "Cannot connect to Ollama at http://127.0.0.1:11434. "
+                f"Start Ollama and retry. ({exc.reason})"
             ) from exc
         except (TimeoutError, OSError, json.JSONDecodeError) as exc:
             raise ResearchServiceError(f"Ollama local model request failed: {exc}") from exc
-
+        if payload.get("done_reason") == "length":
+            raise ResearchServiceError("Ollama exhausted its output limit; draft in shorter sections.")
         try:
             content = payload["message"]["content"]
             result = json.loads(content)
@@ -1142,12 +1245,10 @@ class GeminiClient:
 
 
 def create_ai_client(provider: str | None = None):
-    selected = (provider or os.environ.get("AI_PROVIDER", "openai")).strip().lower()
-    if selected in {"local", "builtin", "auto"}:
-        if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-            return GeminiClient()
-        if os.environ.get("OPENAI_API_KEY"):
-            return OpenAIClient()
+    selected = (provider or os.environ.get("AI_PROVIDER", "ollama")).strip().lower()
+    if selected in {"local", "auto"}:
+        return OllamaClient()
+    if selected == "builtin":
         return LocalBuiltinClient()
     if selected in {"openai", "chatgpt"}:
         return OpenAIClient()

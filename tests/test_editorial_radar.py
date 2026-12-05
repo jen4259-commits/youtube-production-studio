@@ -1,0 +1,25 @@
+import unittest
+from types import SimpleNamespace
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from editorial_radar import rank_groups, release_plan
+
+def source(id, host, content="record " * 100):
+    return SimpleNamespace(source_id=id, url=f"https://{host}/{id}", content=content)
+
+class RadarTests(unittest.TestCase):
+    def test_rank_separate_cases_and_reject_invented_sources(self):
+        sources = [source("a","court.example"),source("b","news.example"),source("c","police.example")]
+        groups = [{"title":"invented","source_ids":["fake"]},{"title":"single","source_ids":["c"]},
+                  {"title":"strong","source_ids":["a","b"]},{"title":"duplicate","source_ids":["a"]}]
+        result = rank_groups(groups,sources)
+        self.assertEqual([r["title"] for r in result],["strong","single"])
+        self.assertEqual(result[0]["runtime"],"undetermined")
+    def test_existing_title_excluded(self):
+        self.assertEqual(rank_groups([{"title":"Existing","source_ids":["a"]}],[source("a","court.example")],existing_titles=["existing"]),[])
+    def test_teaser_waits_for_confirmed_episode(self):
+        now = datetime(2026,12,5,18,tzinfo=ZoneInfo("America/Chicago"))
+        plan = release_plan(now,[])
+        self.assertEqual(plan["next_day"],"2026-12-06")
+        self.assertEqual(plan["shorts_today"]["status"],"waiting_for_confirmed_episode")
+        self.assertEqual(release_plan(now,[],"case-1")["shorts_today"]["episode_id"],"case-1")

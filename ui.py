@@ -47,6 +47,7 @@ from PyQt6.QtWidgets import (
 
 from blueprint import export_blueprint
 from production_fulfillment import write_report, runtime_floor, apply_manifest, voice_parts
+from delivery_tools import write_receipt, verify_receipt
 from editorial_radar import scan as scan_radar, queue_candidates, DEFAULT_KEYWORDS, release_plan
 from research import OllamaClient
 from zoneinfo import ZoneInfo
@@ -3531,6 +3532,8 @@ class ProductionStudio(QMainWindow):
         try:
             self.project.save()
             render_project(self.project, output_path)
+            if self.project.case_info.get("managed_newsroom"):
+                write_receipt(self.project, output_path)
             self.log(f"Rendered video: {output_path}; starting verified Drive archive.")
             self.start_drive_archive(output_path)
         except Exception as exc:
@@ -3636,6 +3639,12 @@ class ProductionStudio(QMainWindow):
             return
         if not self._captions_ready_for_release():
             return
+        if self.project.case_info.get("managed_newsroom"):
+            try:
+                verify_receipt(self.project, video_path)
+            except Exception as exc:
+                QMessageBox.warning(self, "Render verification required", str(exc))
+                return
         release_blockers = self.project.public_release_blockers()
         if release_blockers:
             QMessageBox.warning(

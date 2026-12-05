@@ -13,6 +13,7 @@ import ipaddress
 import io
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import sqlite3
@@ -976,11 +977,31 @@ async def research_and_draft_episode(
         )
     )
 
-    report = await engine.research_topic(
-        query.strip() if query and query.strip() else instruction,
-        providers=providers,
-        rows_per_provider=rows_per_provider,
-    )
+    # Direct public links in a quick prompt are research seeds, not search words.
+    # When at least two explicit links supply text, isolate this test from noisy
+    # registry results. This never marks claims or media rights as verified.
+    prompt_urls = list(dict.fromkeys(
+        match.rstrip(".,);]") for match in re.findall(r"https?://[^\s<>]+", instruction)
+    ))[:8]
+    search_query = re.sub(r"https?://[^\s<>]+", "", query or instruction).strip(" ,;\n")
+    search_query = search_query or str(getattr(project, "name", "") or "").strip()
+    report = ResearchReport(query=search_query)
+    if prompt_urls:
+        direct = await engine.fetch_many(prompt_urls)
+        report.sources = [item for item in direct if isinstance(item, ResearchSource) and item.content.strip()]
+        failures = [item for item in direct if isinstance(item, dict)]
+        if failures:
+            report.provider_errors["direct_sources"] = json.dumps(failures, ensure_ascii=False)
+    if len(report.sources) < 2 and search_query:
+        searched = await engine.research_topic(
+            search_query, providers=providers, rows_per_provider=rows_per_provider,
+        )
+        if not prompt_urls:
+            report = searched
+        else:
+            known = {source.url for source in report.sources}
+            report.sources.extend(source for source in searched.sources if source.url not in known)
+            report.provider_errors.update(searched.provider_errors)
     existing_urls = {source.url for source in report.sources}
     urls_to_fetch = list(dict.fromkeys(
         str(url).strip()
@@ -1010,7 +1031,6 @@ async def research_and_draft_episode(
     # A bounded second pass uses a separate recent-news provider rather than
     # repeatedly sending requests to archives that already denied access.
     if not usable_sources and not is_creative and providers is None and "recent_news" in getattr(engine, "providers", {}):
-        search_query = query.strip() if query and query.strip() else instruction.strip()
         terms = [part.strip() for part in search_query.split(",") if part.strip()]
         alternatives = terms[:3] if len(terms) > 1 else []
         # A single coherent case should be supplied when drafting. Broad
@@ -1025,11 +1045,13 @@ async def research_and_draft_episode(
                 usable_sources = candidates[:int(max_sources_for_ai)]
                 break
         if alternatives and usable_sources:
-            # Preserve the discovered sources for inspection; never claim
-            # multiple unrelated news records constitute a verified case.
+            # The fetch cache retains these leads; expose candidate titles and URLs
+            # in the recovery message rather than generating a mixed-case script.
+            leads = "\n".join(f"- {source.title}: {source.url}" for source in usable_sources[:5])
             raise SourceResearchError(
                 "Current news leads found after archive failures. Select a specific case name "
-                "and add its official source links before drafting; broad discovery terms may mix cases."
+                "and add its official source links before drafting; broad discovery terms may mix cases.\n"
+                + leads
             )
     if not usable_sources and not is_creative:
         if report.provider_errors:

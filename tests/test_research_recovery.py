@@ -29,3 +29,23 @@ class ResearchRecoveryTests(unittest.TestCase):
 
     def test_recent_news_is_independent_provider(self):
         self.assertIn("recent_news", SourceResearchEngine.default_providers())
+
+    def test_quick_prompt_direct_sources_avoid_unrelated_registry_results(self):
+        from source_research import research_and_draft_episode
+        sources = [ResearchSource.from_search_result({"url": f"https://example{i}.org/case"})
+                   for i in range(2)]
+        for source in sources:
+            source.content = "Public case record."
+        class FakeEngine:
+            fetch_many = AsyncMock(return_value=sources)
+            research_topic = AsyncMock(side_effect=AssertionError("unexpected registry search"))
+        class Client:
+            def draft_episode(self, project, instruction, research_sources):
+                self.sources = research_sources
+                return [{"title": "Case", "duration": 30}]
+        engine, client = FakeEngine(), Client()
+        prompt = "Case name " + " ".join(source.url for source in sources)
+        result = asyncio.run(research_and_draft_episode(engine, client, object(), prompt))
+        self.assertEqual(result.report.sources, sources)
+        self.assertEqual(client.sources, sources)
+        engine.research_topic.assert_not_awaited()

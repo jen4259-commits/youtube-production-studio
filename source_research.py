@@ -21,7 +21,8 @@ import threading
 import time
 from collections.abc import Iterable as IterableABC, Mapping
 from typing import Any, Callable, Iterable
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit, parse_qs
+from xml.etree import ElementTree
 
 import requests
 from bs4 import BeautifulSoup
@@ -332,6 +333,50 @@ class SourceCache:
         return synced
 
 
+def search_recent_news(query: str, rows: int):
+    """Public RSS search as a discovery lead, never proof or reuse permission."""
+    with requests.get("https://www.bing.com/news/search",
+                      params={"q": query, "format": "rss", "mkt": "en-US"},
+                      headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/xml"},
+                      timeout=(5, 15), stream=True) as response:
+        if response.status_code == 429:
+            raise RateLimitedError("News RSS rate limited.", _retry_after_seconds(response.headers.get("Retry-After")))
+        response.raise_for_status()
+        body = bytearray()
+        for chunk in response.iter_content(65536):
+            body.extend(chunk)
+            if len(body) > 2 * 1024 * 1024:
+                raise SourceFetchError("News RSS exceeds size limit.")
+    root = ElementTree.fromstring(bytes(body))
+    if root.tag != "rss":
+        raise SourceFetchError("News provider did not return an RSS feed.")
+    records = []
+    for item in root.findall("./channel/item"):
+        url = (item.findtext("link") or "").strip()
+        parsed = urlsplit(url)
+        # Bing RSS sometimes supplies a normal outbound URL as a link parameter.
+        if parsed.hostname in {"bing.com", "www.bing.com"}:
+            url = parse_qs(parsed.query).get("url", [""])[0]
+        parsed = urlsplit(url)
+        if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+            continue
+        published = item.findtext("pubDate") or ""
+        try:
+            age = (datetime.now(timezone.utc) - parsedate_to_datetime(published)).total_seconds()
+            if not 0 <= age <= 14 * 86400:
+                continue
+        except (ValueError, TypeError, OverflowError):
+            continue
+        publisher = next((child.text or "" for child in item
+                          if child.tag.rsplit("}", 1)[-1].lower() == "source"), "")
+        records.append({"title": item.findtext("title") or url, "url": url,
+                        "publisher": publisher, "date": published,
+                        "source_type": "Recent news RSS"})
+        if len(records) >= rows:
+            break
+    return records
+
+
 class SourceResearchEngine:
     """Search configured registries and fetch public pages without bypassing access controls."""
 
@@ -365,6 +410,7 @@ class SourceResearchEngine:
             "documentcloud": lambda query, rows: DocumentCloudClient().search(query, rows),
             "muckrock": lambda query, rows: MuckRockClient().search(query, rows),
             "gdelt": lambda query, rows: GDELTClient().search(query, rows),
+            "recent_news": search_recent_news,
         }
 
     def register_provider(
@@ -843,11 +889,32 @@ class SourceResearchEngine:
             providers=providers,
             rows_per_provider=rows_per_provider,
         )
-        fetched = await self.fetch_many(source.url for source in report.sources)
+        # Spread the fetch budget across origins. A provider cannot monopolize it
+        # with dozens of URLs, and forbidden/rate-limited hosts are not retried.
+        groups = {}
+        for source in report.sources:
+            host = (urlsplit(source.url).hostname or "").lower()
+            groups.setdefault(host, []).append(source.url)
+        fetched = []
         failed = []
-        for result in fetched:
-            if isinstance(result, dict):
-                failed.append(result)
+        blocked_hosts = set()
+        budget = 16
+        for _ in range(4):
+            wave = [(host, urls.pop(0)) for host, urls in groups.items()
+                    if urls and host not in blocked_hosts][:budget]
+            if not wave:
+                break
+            budget -= len(wave)
+            results = await self.fetch_many(url for _, url in wave)
+            for (host, _url), result in zip(wave, results):
+                fetched.append(result)
+                if isinstance(result, dict):
+                    failed.append(result)
+                    error = result.get("error", "").lower()
+                    if "403" in error or "429" in error or "ratelimited" in error or "rate-limited" in error:
+                        blocked_hosts.add(host)
+            if budget <= 0:
+                break
         if failed:
             report.provider_errors["fetch"] = json.dumps(failed, ensure_ascii=False)
         report.sources = [
@@ -940,6 +1007,30 @@ async def research_and_draft_episode(
     usable_sources = [
         source for source in report.sources if source.content.strip()
     ][:int(max_sources_for_ai)]
+    # A bounded second pass uses a separate recent-news provider rather than
+    # repeatedly sending requests to archives that already denied access.
+    if not usable_sources and not is_creative and providers is None and "recent_news" in getattr(engine, "providers", {}):
+        search_query = query.strip() if query and query.strip() else instruction.strip()
+        terms = [part.strip() for part in search_query.split(",") if part.strip()]
+        alternatives = terms[:3] if len(terms) > 1 else []
+        # A single coherent case should be supplied when drafting. Broad
+        # discovery queries are not safe to turn into a mixed-case script.
+        for term in alternatives:
+            fallback = await engine.research_topic(term, providers=["recent_news"], rows_per_provider=3)
+            report.provider_errors.update({f"fallback:{term}:{name}": error
+                                           for name, error in fallback.provider_errors.items()})
+            candidates = [source for source in fallback.sources if source.content.strip()]
+            if candidates:
+                report.sources.extend(candidates)
+                usable_sources = candidates[:int(max_sources_for_ai)]
+                break
+        if alternatives and usable_sources:
+            # Preserve the discovered sources for inspection; never claim
+            # multiple unrelated news records constitute a verified case.
+            raise SourceResearchError(
+                "Current news leads found after archive failures. Select a specific case name "
+                "and add its official source links before drafting; broad discovery terms may mix cases."
+            )
     if not usable_sources and not is_creative:
         if report.provider_errors:
             details = "; ".join(

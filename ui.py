@@ -2361,6 +2361,8 @@ class ProductionStudio(QMainWindow):
         self.load_case_fields()
         self.archive_query_input.setText(candidate["title"])
         instruction = "Investigate only this specific case: " + candidate["title"] + ". Use only the supplied case records. Important urgent stories may be concise; never pad or invent facts."
+        if candidate.get("incident_relationship_review_required"):
+            instruction += " The source list is a research dossier, not proof of one incident. First distinguish dates, jurisdictions and events. Include only material demonstrably related to the same incident; omit unrelated incidents and flag uncertain links for review. Do not merge separate charges or claim corroboration based only on a shared name."
         self.ai_instruction_input.setText(instruction)
         self.quick_prompt_input.setText(instruction)
         self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))

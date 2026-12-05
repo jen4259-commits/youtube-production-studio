@@ -63,6 +63,26 @@ def rank_groups(groups, sources, preferred="", existing_titles=()):
                        "requires_fact_and_rights_review": True})
         used.update(ids)
         seen_titles.add(title.casefold())
+    # A preferred-name search is one research dossier, not three episodes about
+    # the same person. Consolidate leads without asserting a shared incident.
+    preferred_rows = [r for r in ranked if r["preferred_match"]]
+    if len(preferred_rows) > 1:
+        urls = list(dict.fromkeys(url for row in preferred_rows for url in row["source_urls"]))
+        hosts = {urlsplit(url).hostname for url in urls}
+        material = sum(min(1200, len(s.content.split())) for s in by_id.values() if s.url in urls)
+        dossier = {
+            "title": preferred.strip() + " — recent case coverage",
+            "score": round(10 * len(hosts) + 2 * len(urls) + min(material, 4000)/400, 2),
+            "preferred_match": True, "source_urls": urls, "source_count": len(urls),
+            "distinct_hosts": len(hosts), "retrieved_word_proxy": material,
+            "urgency_review": "", "status": "research_dossier_unverified",
+            "runtime": "undetermined", "requires_fact_and_rights_review": True,
+            "incident_relationship_review_required": True,
+            "lead_headlines": [row["title"] for row in preferred_rows],
+        }
+        ranked = [r for r in ranked if not r["preferred_match"]]
+        if dossier["title"].casefold() not in {str(t).strip().casefold() for t in existing_titles}:
+            ranked.append(dossier)
     return sorted(ranked, key=lambda x: (not x["preferred_match"], -x["score"], x["title"]))[:3]
 
 async def scan(engine, client, keywords, preferred="", existing_titles=()):
@@ -149,7 +169,9 @@ def queue_candidates(candidates, root):
             project = Project(path.name, str(path))
             project.case_info.update(case_name=title, episode_name=title, radar_key=key,
                 radar_candidate=True, radar_source_urls=urls, managed_newsroom=True,
-                radar_status="research_candidate_unverified")
+                radar_status=c.get("status", "research_candidate_unverified"),
+                incident_relationship_review_required=bool(c.get("incident_relationship_review_required")),
+                radar_lead_headlines=c.get("lead_headlines", []))
             for url in urls:
                 project.add_source(title=url, url=url, notes="Radar lead; verification and rights review required.")
             project.save()

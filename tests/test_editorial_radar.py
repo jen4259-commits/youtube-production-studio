@@ -57,3 +57,21 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(len(result),2)
         self.assertIn("grouping_1",errors)
         self.assertEqual(client._generate_json.call_count,3)
+
+    def test_preferred_articles_use_one_dossier_not_three_episodes(self):
+        records = [
+            source("a","news1.example","Warren Sapp jail release coverage."),
+            source("b","news2.example","Warren Sapp public records arrest coverage."),
+            source("c","news3.example","Warren Sapp reporter exchange coverage."),
+            source("d","news4.example","Separate case details."),
+        ]
+        groups = [{"title":"Warren Sapp jail release","source_ids":["a"]},
+                  {"title":"Warren Sapp records arrest","source_ids":["b"]},
+                  {"title":"Warren Sapp reporter exchange","source_ids":["c"]},
+                  {"title":"Separate incident","source_ids":["d"]}]
+        result = rank_groups(groups,records,preferred="Warren Sapp")
+        self.assertEqual(len(result),2)
+        self.assertEqual(result[0]["source_count"],3)
+        self.assertEqual(result[0]["distinct_hosts"],3)
+        self.assertTrue(result[0]["incident_relationship_review_required"])
+        self.assertEqual(result[1]["title"],"Separate incident")

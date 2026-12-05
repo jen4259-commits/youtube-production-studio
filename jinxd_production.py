@@ -15,6 +15,9 @@ BROLL_RELATIVE = Path(
     "03_Host_Media_Intros_Outros_And_BRoll"
 ) / "03_Raw_Clips_And_BRoll" / "b roll reusable"
 
+SIGNATURE_OPENING = "JINXD_MASTER_INTRO_APPROVED.mp4"
+SIGNATURE_OPENING_ID = "ep18_original_signature"
+
 OPENING_CLIPS = (
     "00_karma_intro_2 sides.mp4",
     "justicehandoff.mp4",
@@ -212,6 +215,13 @@ def _match_scene_broll(
 
 def select_opening_pair(host_root: Path, episode_number: int, requested_id=None):
     """Use explicitly approved matching takes; never guess host identity from filenames."""
+    signature = host_root / SIGNATURE_OPENING
+    if requested_id == SIGNATURE_OPENING_ID or (not requested_id and signature.is_file()):
+        if not signature.is_file():
+            raise ProductionMediaError("Install the approved original EP-18 signature opening first: " + str(signature))
+        if not signature.resolve().is_relative_to(host_root.resolve()):
+            raise ProductionMediaError("Signature opening must remain inside the host library.")
+        return SIGNATURE_OPENING_ID, (signature.resolve(),)
     manifest = host_root / "opening_pairs.json"
     if not manifest.is_file():
         if requested_id:
@@ -382,8 +392,11 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
 
     sequence = [
         {"kind": "scene", **scenes[0]},
-        {"kind": "segment", "path": str(opening_paths[0]), "opening_role": "karma_intro"},
-        {"kind": "segment", "path": str(opening_paths[1]), "opening_role": "justice_handoff"},
+        *([{"kind": "segment", "path": str(opening_paths[0]), "opening_role": "signature_intro"}]
+          if pair_id == SIGNATURE_OPENING_ID else [
+              {"kind": "segment", "path": str(opening_paths[0]), "opening_role": "karma_intro"},
+              {"kind": "segment", "path": str(opening_paths[1]), "opening_role": "justice_handoff"},
+          ]),
         {"kind": "scene", **scenes[1]},
     ]
     # Host analysis belongs to the case-specific blueprint, not a clock or a

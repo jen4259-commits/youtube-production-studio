@@ -452,20 +452,23 @@ class Project:
         opening_position = plan.get("opening_position", 0)
         if opening_position not in (0, 1):
             raise ValueError("Invalid host opening position.")
+        signature = plan.get("opening_pair_id") == "ep18_original_signature"
+        opening_count = 1 if signature else 2
+        recognition_position = opening_position + opening_count
         if opening_position == 1:
             by_id = {scene["id"]: scene for scene in self.scenes}
-            if len(sequence) < 4 or sequence[0].get("kind") != "scene" or sequence[3].get("kind") != "scene":
+            if len(sequence) <= recognition_position or sequence[0].get("kind") != "scene" or sequence[recognition_position].get("kind") != "scene":
                 raise ValueError("Cold open and recognition must surround the host opening.")
             if by_id.get(sequence[0].get("scene_id"), {}).get("section_type") != "why_watch_hook":
                 raise ValueError("The episode must start with its Why Watch hook.")
-            if by_id.get(sequence[3].get("scene_id"), {}).get("section_type") not in {"recognition", "victim_tribute"}:
+            if by_id.get(sequence[recognition_position].get("scene_id"), {}).get("section_type") not in {"recognition", "victim_tribute"}:
                 raise ValueError("Recognition must follow the host opening.")
-        opening = sequence[opening_position:opening_position + 2]
-        valid_segments = len(opening) == 2 and all(item.get("kind") == "segment" for item in opening)
+        opening = sequence[opening_position:opening_position + opening_count]
+        valid_segments = len(opening) == opening_count and all(item.get("kind") == "segment" for item in opening)
         explicit_roles = tuple(item.get("opening_role") for item in opening)
-        legacy_names = tuple(Path(item["path"]).name for item in opening)
-        role_match = bool(plan.get("opening_pair_id")) and explicit_roles == ("karma_intro", "justice_handoff")
-        if not valid_segments or not (role_match or (explicit_roles == (None, None) and legacy_names == expected_opening)):
+        legacy_names = tuple(Path(item.get("path", "")).name for item in opening)
+        role_match = (explicit_roles == ("signature_intro",) and legacy_names == ("JINXD_MASTER_INTRO_APPROVED.mp4",)) if signature else (bool(plan.get("opening_pair_id")) and explicit_roles == ("karma_intro", "justice_handoff"))
+        if not valid_segments or not (role_match or (not signature and explicit_roles == (None, None) and legacy_names == expected_opening)):
             raise ValueError(
                 "The V13.6 opening must cut directly from Karma's intro to Justice's handoff."
             )
@@ -503,10 +506,12 @@ class Project:
                     "duration": duration,
                     "role": "production_interstitial",
                     **(
-                        {"speaker_role": "karma", "handoff_part": "intro"}
-                        if entry_index == opening_position
+                        {"handoff_part": "signature_intro"}
+                        if signature and entry_index == opening_position
+                        else {"speaker_role": "karma", "handoff_part": "intro"}
+                        if not signature and entry_index == opening_position
                         else {"speaker_role": "justice", "handoff_part": "camera_handoff"}
-                        if entry_index == opening_position + 1
+                        if not signature and entry_index == opening_position + 1
                         else {}
                     ),
                 })

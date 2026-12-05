@@ -657,7 +657,11 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     review.case_info["partial_private_review"]=bool(incomplete)
     host=Path(config["library"])/HOST_MEDIA_RELATIVE
     try:
-        _, opening=select_opening_pair(host,_episode_number(project),project.case_info.get("opening_pair_id"))
+        opening_id, opening=select_opening_pair(host,_episode_number(project),project.case_info.get("opening_pair_id") or "ep18_original_signature")
+        if tuple(p.name for p in opening) == ("00_karma_intro_2 sides.mp4", "justicehandoff.mp4"):
+            raise ValueError("Rejected opening combination; install the approved original EP-18 signature.")
+        report["opening_pair_id"]=opening_id
+        review.case_info["opening_pair_id"]=opening_id
         _, outro=select_outro(host,_episode_number(project),project.case_info.get("outro_id"))
         closing=[host/name for name in CLOSING_CLIPS[:-1]]+[outro]
         # Full generic synced host clips, never voiceover another host.

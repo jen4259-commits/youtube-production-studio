@@ -40,3 +40,24 @@ class OpeningPairTests(unittest.TestCase):
             })
             self.assertEqual([(i["speaker_role"], i["start"]) for i in project.timeline],
                              [("karma", 0.0), ("justice", 4.0)])
+
+    def test_signature_is_default_and_uses_single_intact_asset(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            signature = root / "JINXD_MASTER_INTRO_APPROVED.mp4"
+            with self.assertRaises(ProductionMediaError):
+                select_opening_pair(root, 18, "ep18_original_signature")
+            signature.write_bytes(b"test")
+            for ep in (1, 7, 18, 100):
+                self.assertEqual(select_opening_pair(root, ep), ("ep18_original_signature", (signature.resolve(),)))
+            project = Project("episode", d)
+            project.add_asset("video", str(signature), rights_status="owned", copy_to_project=False)
+            project.build_jinxd_timeline({
+                "opening_pair_id": "ep18_original_signature",
+                "sequence": [{"kind": "segment", "path": str(signature), "opening_role": "signature_intro"}],
+                "segments": {str(signature): {"duration": 7.2}},
+            })
+            self.assertEqual(len(project.timeline), 1)
+            self.assertEqual(project.timeline[0]["duration"], 7.2)
+            self.assertEqual(project.timeline[0]["handoff_part"], "signature_intro")
+            self.assertNotIn("speaker_role", project.timeline[0])

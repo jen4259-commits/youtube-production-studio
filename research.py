@@ -1039,13 +1039,15 @@ class OllamaClient:
 
     CHAT_URL = "http://127.0.0.1:11434/api/chat"
 
-    def __init__(self, model: str | None = None, timeout: int = 180):
+    def __init__(self, model: str | None = None, timeout: int = 180, *, response_format=None, num_predict=None):
         self.model = model or os.environ.get("OLLAMA_MODEL", "qwen3:4b")
         self.fallback_model = os.environ.get("OLLAMA_FALLBACK_MODEL", "").strip()
         self.num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", "8192"))
         if not 2048 <= self.num_ctx <= 32768:
             raise ValueError("OLLAMA_NUM_CTX must be between 2048 and 32768.")
         self.timeout = timeout
+        self.response_format = response_format if response_format is not None else "json"
+        self.num_predict = num_predict
 
     def _generate_json(self, messages):
         # A local runner failure is not a reason to silently switch to a paid API.
@@ -1091,12 +1093,14 @@ class OllamaClient:
         )
 
     def _request_json(self, messages, model, options=None):
-        body = {"model": model, "messages": messages, "format": "json", "stream": False,
+        body = {"model": model, "messages": messages, "format": self.response_format, "stream": False,
                 "keep_alive": 0}
         if model.lower().startswith("qwen3:"):
             body["think"] = False
-        if options:
-            body["options"] = options
+        if options or self.num_predict is not None:
+            body["options"] = dict(options or {})
+            if self.num_predict is not None:
+                body["options"]["num_predict"] = self.num_predict
         request = Request(
             self.CHAT_URL,
             data=json.dumps(body).encode("utf-8"),

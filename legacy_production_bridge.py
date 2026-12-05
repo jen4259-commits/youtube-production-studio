@@ -314,29 +314,66 @@ def fast_records(project, engine, media, progress):
                       "evidence_kind":evidence_kind(item)} for item in sources]
 
 def fast_draft(project, sources, progress, client=None):
-    """Three bounded local drafting stages, grounded in retrieved text."""
-    from staged_documentary import STAGES, draft_sections
+    """Bound a fast review to ONE actual transcript, with source binding in code.
+
+    A broad search can find unrelated incidents. Do not combine those records
+    or rely on a small local model to invent or reproduce citation identifiers.
+    The selected recording is only a candidate, not a verified case match.
+    """
     from research import OllamaClient
+    from project_manager import normalize_dialogue_turns
+    from staged_documentary import estimate_seconds, words
     if project.scenes:
         return []
-    if not sources:
-        raise ValueError("No actual source text or transcript available for a Fast Build draft.")
-    # Keep the hook, a substantive case beat and a closing. The deep mode
-    # retains all eight editorial sections. No filler to reach a duration.
-    stages = (STAGES[0], STAGES[2], STAGES[-1])
-    drafts, gaps = draft_sections(client or OllamaClient(), project,
-        "Create a concise footage-first private documentary draft. Treat machine transcripts as unverified speech; "
-        "use only the supplied case-specific records and clearly attribute statements. Do not invent quotations or events. "
-        "Use minimal narration and let actual evidence speak.", sources, progress, stages=stages)
+    anchor = next((s for s in sources if s.source_type == "machine_transcript" and s.content.strip()), None)
+    if anchor is None:
+        raise ValueError("No actual candidate transcript available for a Fast Build draft.")
     known = {item["url"]: item["id"] for item in project.sources}
-    for draft in drafts:
-        ids = [known[url] for url in draft["source_urls"] if url in known]
-        if not ids:
+    if anchor.url not in known:
+        raise ValueError("Selected candidate is missing from the source ledger.")
+    gaps = ["Single-record private draft: " + anchor.title + ". Incident identity and source rights need review."]
+    if len(sources) > 1:
+        gaps.append("Other retrieved sources were preserved but excluded from drafting until their incident relationship is reviewed.")
+    progress("Fast Build · drafting from one candidate recording: " + anchor.title)
+    schema = {"type":"object","properties":{"scenes":{"type":"array","minItems":1,"maxItems":3,
+        "items":{"type":"object","properties":{"title":{"type":"string"},"text":{"type":"string"}},
+                 "required":["title","text"],"additionalProperties":False}}},
+        "required":["scenes"],"additionalProperties":False}
+    if client is None:
+        client = OllamaClient(timeout=180, response_format=schema, num_predict=768)
+    excerpt = anchor.content[:2400]
+    result = client._generate_json([
+        {"role":"system","content":"Write short private documentary narration from ONE supplied candidate recording only. "
+         "Treat its transcript as unverified speech, not established fact. Attribute any claims to the recording. "
+         "Do not invent identities, events, dates, quotes, footage, evidence or citations. Do not use outside knowledge. "
+         "The source link is assigned by the application, not by you. Return JSON with scenes, each containing title and text only. "
+         "Write one to three concise, distinct scenes of 25–65 words each. If facts are unclear, describe the limitations instead."},
+        {"role":"user","content":json.dumps({"candidate_title":anchor.title[:200],"transcript":excerpt},ensure_ascii=False)}
+    ])
+    batch = result.get("scenes")
+    if not isinstance(batch,list):
+        raise ValueError("Local writer returned no scenes list.")
+    seen = set()
+    for draft in batch[:3]:
+        if not isinstance(draft,dict) or set(draft) != {"title","text"}:
+            gaps.append("Skipped malformed narration; source binding was not changed.")
             continue
-        project.add_scene(title=draft["title"], duration=draft["duration"], dialogue=draft["dialogue"],
-            cue=draft.get("cue", ""), notes=draft.get("notes", ""), section_type=draft["section_type"], source_ids=ids)
+        if not isinstance(draft["title"],str) or not isinstance(draft["text"],str):
+            continue
+        text = draft["text"].strip()
+        key = re.sub(r"\W+", " ", text.casefold()).strip()
+        if key in seen or not 12 <= words(text) <= 100:
+            continue
+        seen.add(key)
+        dialogue = normalize_dialogue_turns([{"speaker":"karma","text":text}])
+        project.add_scene(title=draft["title"][:180] or anchor.title[:180], duration=estimate_seconds(dialogue),
+            dialogue=dialogue, cue="Candidate recording; verify context.", source_ids=[known[anchor.url]],
+            notes="Unverified single-record AI draft; review every assertion against the transcript.",
+            section_type="why_watch_hook" if not project.scenes else "case_breakdown")
     if not project.scenes:
-        raise ValueError("No source-linked Fast Build scenes were produced.")
+        raise ValueError("Local writer produced no valid single-record narration.")
+    project.case_info["fast_draft_source_url"] = anchor.url
+    project.case_info["fast_draft_source_title"] = anchor.title
     project.save()
     return gaps
 

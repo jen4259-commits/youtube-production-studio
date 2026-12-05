@@ -37,3 +37,31 @@ class FastBuildTests(unittest.TestCase):
             p.add_scene("Original",10,dialogue=[{"speaker":"karma","text":"Original script."}])
             self.assertEqual(fast_draft(p,[],lambda _:None,client=Mock()),[])
             self.assertEqual(p.scenes[0]["title"],"Original")
+
+    def test_single_transcript_binding_without_model_source_ids(self):
+        from types import SimpleNamespace
+        with TemporaryDirectory() as d:
+            p=Project("case",d)
+            first=p.add_source("Candidate A","https://example.org/a")
+            p.add_source("Candidate B","https://example.org/b")
+            a=SimpleNamespace(source_type="machine_transcript",content="Actual transcript A",url="https://example.org/a",title="Candidate A")
+            b=SimpleNamespace(source_type="machine_transcript",content="Unrelated transcript B",url="https://example.org/b",title="Candidate B")
+            client=Mock()
+            client._generate_json.return_value={"scenes":[{"title":"Candidate account","text":"This recording presents an account that needs careful review before any conclusion about the incident."}]}
+            gaps=fast_draft(p,[a,b],lambda _:None,client=client)
+            self.assertEqual(p.scenes[0]["source_ids"],[first["id"]])
+            self.assertNotIn("Unrelated transcript B",str(client._generate_json.call_args))
+            self.assertEqual(client._generate_json.call_count,1)
+            self.assertTrue(any("excluded" in gap for gap in gaps))
+
+    def test_model_cannot_override_source_binding(self):
+        from types import SimpleNamespace
+        with TemporaryDirectory() as d:
+            p=Project("case",d)
+            p.add_source("Candidate","https://example.org/a")
+            a=SimpleNamespace(source_type="machine_transcript",content="Transcript",url="https://example.org/a",title="Candidate")
+            client=Mock()
+            client._generate_json.return_value={"scenes":[{"title":"Candidate account","text":"This recording presents an account that needs careful review before any conclusion about the incident.","source_ids":["999"]}]}
+            with self.assertRaisesRegex(ValueError,"no valid"):
+                fast_draft(p,[a],lambda _:None,client=client)
+            self.assertFalse(p.scenes)

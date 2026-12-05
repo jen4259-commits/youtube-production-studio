@@ -335,8 +335,6 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     outro_id, outro_path = select_outro(host_root, episode_number, project.case_info.get("outro_id"))
     closing_paths = [host_root / name for name in CLOSING_CLIPS[:-1]] + [outro_path]
     segment_paths = list(opening_paths) + closing_paths
-    breakin_path = host_root / BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)]
-    segment_paths.append(breakin_path)
     segments = {}
     for path in segment_paths:
         info = probe_video(path)
@@ -382,35 +380,15 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
             },
         })
 
-    selected_breakin = str(breakin_path)
     sequence = [
         {"kind": "scene", **scenes[0]},
         {"kind": "segment", "path": str(opening_paths[0]), "opening_role": "karma_intro"},
         {"kind": "segment", "path": str(opening_paths[1]), "opening_role": "justice_handoff"},
         {"kind": "scene", **scenes[1]},
     ]
-    body = scenes[2:]
-    # Only the investigative body is eligible for chapter breaks.
-    # Keep closing channel context and support resources together.
-    duration_by_id = {scene["id"]: float(scene["duration"]) for scene in project.scenes}
-    section_by_id = {scene["id"]: scene.get("section_type") for scene in project.scenes}
-    elapsed = 6.0 + sum(duration_by_id[scene["id"]] for scene in scenes[:2])
-    elapsed += sum(segments[str(path)]["duration"] for path in opening_paths)
-    breakin_starts = []
-    for index, scene_plan in enumerate(body):
-        sequence.append({"kind": "scene", **scene_plan})
-        elapsed += duration_by_id[scene_plan["scene_id"]]
-        if index + 1 >= len(body):
-            continue
-        next_section = section_by_id[body[index + 1]["scene_id"]]
-        this_section = section_by_id[scene_plan["scene_id"]]
-        if (elapsed >= 420 and this_section not in {"channel_context", "closing_resources", "victim_tribute", "badge_impact"}
-                and next_section not in {"channel_context", "closing_resources", "victim_tribute", "badge_impact"}):
-            next_duration = duration_by_id[body[index + 1]["scene_id"]]
-            if elapsed >= 480 or abs(elapsed - 480) <= abs(elapsed + next_duration - 480):
-                sequence.append({"kind": "segment", "path": selected_breakin, "chapter_break": True})
-                breakin_starts.append(elapsed)
-                elapsed = 0.0
+    # Host analysis belongs to the case-specific blueprint, not a clock or a
+    # rotating generic clip. Preserve its exact authored scene order.
+    sequence.extend({"kind": "scene", **scene_plan} for scene_plan in scenes[2:])
     sequence.extend(
         {"kind": "segment", "path": str(path)}
         for path in closing_paths
@@ -431,5 +409,5 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         "segments": segments,
         "unmatched_scenes": unmatched_scenes,
         "missing_breakins": missing_breakins,
-        "chapter_break_count": len(breakin_starts),
+        "chapter_break_count": 0,  # No timer-driven insertions.
     }

@@ -3108,7 +3108,7 @@ class ProductionStudio(QMainWindow):
         missing_broll = len(plan["unmatched_scenes"])
         summary = (
             f"V13.6 will sequence the case-specific Why Watch hook, selected host opening, recognition, "
-            f"{len(plan['scenes'])} reviewed scenes, synced chapter break-ins, "
+            f"{len(plan['scenes'])} reviewed scenes, evidence-driven host commentary, "
             "the Tracker/Terminal editorial clips, and the selected approved outro.\n\n"
             f"{sum(1 for entry in plan['sequence'] if entry['kind'] == 'scene' and entry.get('broll'))} "
             f"scenes have topic-matched landscape B-roll; {missing_broll} remain without a match "
@@ -3119,7 +3119,7 @@ class ProductionStudio(QMainWindow):
         if plan["missing_breakins"]:
             summary += (
                 f"\n\nOther break-in variants not found: {len(plan['missing_breakins'])}. "
-                "The episode-selected variant was validated."
+                "These optional variants are not required for the evidence-driven sequence."
             )
         answer = QMessageBox.question(
             self,
@@ -3205,7 +3205,7 @@ class ProductionStudio(QMainWindow):
         QMessageBox.information(
             self,
             "V13.6 sequence ready",
-            f"Applied the V13.6 host handoffs, topic-matched B-roll, rotated break-in, "
+            f"Applied the V13.6 host handoffs, topic-matched B-roll, blueprint-timed host commentary, "
             f"Tracker/Terminal editorial, glass HUD scene cards, and trio outro.\n\n"
             f"{len(missing)} scene(s) still have a labeled footage-needed placeholder. "
             "Review them and confirm the evidence timing before rendering.",

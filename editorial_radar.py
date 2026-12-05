@@ -8,6 +8,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from research import OllamaClient
+from project_manager import Project
+import hashlib
+import re
 from source_research import SourceResearchEngine
 
 DEFAULT_KEYWORDS = ("bodycam release", "wrongful arrest", "police accountability",
@@ -78,6 +81,33 @@ async def scan(engine, client, keywords, preferred="", existing_titles=()):
     groups = result.get("groups", [])
     return rank_groups(groups if isinstance(groups, list) else [], sources, preferred, existing_titles), errors
 
+def queue_candidates(candidates, root):
+    """Allocate isolated candidate projects, without overwriting existing episode files."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    queued = []
+    for c in candidates[:3]:
+        title = str(c["title"]).strip()
+        urls = list(dict.fromkeys(c["source_urls"]))
+        key = hashlib.sha256(title.casefold().encode("utf-8")).hexdigest()[:10]
+        slug = re.sub(r"[^A-Za-z0-9]+", "_", title).strip("_")[:60] or "case"
+        path = root / f"radar_{slug}_{key}"
+        if (path / "project.json").exists():
+            project = Project.load(str(path))
+            if project.case_info.get("radar_key") != key:
+                raise ValueError(f"Existing project collision: {path}")
+        else:
+            project = Project(path.name, str(path))
+            project.case_info.update(case_name=title, episode_name=title, radar_key=key,
+                radar_candidate=True, radar_source_urls=urls, managed_newsroom=True,
+                radar_status="research_candidate_unverified")
+            for url in urls:
+                project.add_source(title=url, url=url, notes="Radar lead; verification and rights review required.")
+            project.save()
+        queued.append({**c, "project_path":str(path.resolve())})
+    return queued
+
+
 def release_plan(now, candidates, confirmed_next_day=None):
     tomorrow = (now.date() + timedelta(days=1)).isoformat()
     return {"scan_at": now.isoformat(), "candidate_count": len(candidates),
@@ -94,6 +124,7 @@ def main():
     parser.add_argument("--prefer", default="")
     parser.add_argument("--output", default="radar")
     parser.add_argument("--existing-titles", help="JSON list of existing tracker case titles")
+    parser.add_argument("--queue-root", help="Create separate candidate project folders (never overwrite)")
     args = parser.parse_args()
     existing = json.loads(Path(args.existing_titles).read_text()) if args.existing_titles else []
     if not isinstance(existing, list):
@@ -103,6 +134,8 @@ def main():
     now = datetime.now(ZoneInfo("America/Chicago"))
     with SourceResearchEngine(cache_path=out/"radar_cache.sqlite3") as engine:
         candidates, errors = asyncio.run(scan(engine, OllamaClient(), args.keywords, args.prefer, existing))
+    if args.queue_root:
+        candidates = queue_candidates(candidates, args.queue_root)
     plan = release_plan(now, candidates)
     plan["provider_errors"] = errors
     plan["tracker_duplicate_check"] = "provided title list only" if args.existing_titles else "not performed"

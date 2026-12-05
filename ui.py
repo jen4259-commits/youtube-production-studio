@@ -47,6 +47,9 @@ from PyQt6.QtWidgets import (
 
 from blueprint import export_blueprint
 from production_fulfillment import write_report, runtime_floor, apply_manifest, voice_parts
+from editorial_radar import scan as scan_radar, queue_candidates, DEFAULT_KEYWORDS, release_plan
+from research import OllamaClient
+from zoneinfo import ZoneInfo
 from credentials import CredentialStoreError, store_api_key
 from drive_archive import archive_episode_to_drive
 from narration import export_capcut_scripts, record_narration, split_tts_text
@@ -496,6 +499,30 @@ class _SummaryTask(_BackgroundTask):
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
+class _RadarTask(_BackgroundTask):
+    def __init__(self, keywords, preferred):
+        super().__init__()
+        self.keywords = keywords
+        self.preferred = preferred
+
+    def run(self):
+        try:
+            root = Path("radar").resolve()
+            root.mkdir(exist_ok=True)
+            with SourceResearchEngine(cache_path=str(root / "radar_cache.sqlite3")) as engine:
+                candidates, errors = asyncio.run(scan_radar(engine, OllamaClient(), self.keywords, self.preferred))
+            candidates = queue_candidates(candidates, Path("projects").resolve())
+            now = datetime.now(ZoneInfo("America/Chicago"))
+            plan = release_plan(now, candidates)
+            plan["provider_errors"] = errors
+            plan["tracker_duplicate_check"] = "local candidate identity only; live tracker not checked"
+            path = root / f"slate_{now:%Y%m%d_%H%M%S}.json"
+            path.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+            self.signals.completed.emit((candidates, str(path)))
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
 class _EpisodeResearchTask(_BackgroundTask):
     def __init__(
         self,
@@ -524,6 +551,7 @@ class _EpisodeResearchTask(_BackgroundTask):
                     project,
                     self.instruction,
                     query=self.query,
+                    strict_seed_only=bool(self.project_context.get("case_info", {}).get("radar_candidate")),
                     seed_urls=[
                         source.get("url", "")
                         for source in self.project_context.get("sources", [])
@@ -660,6 +688,9 @@ class ProductionStudio(QMainWindow):
         quick_run_btn.setObjectName("optionalButton")
         quick_run_btn.clicked.connect(self._run_from_quick_bar)
         quick_bar.addWidget(quick_run_btn)
+        radar_btn = QPushButton("Keyword radar")
+        radar_btn.clicked.connect(self.start_keyword_radar)
+        quick_bar.addWidget(radar_btn)
         fill_btn = QPushButton("Fill storyboard")
         fill_btn.clicked.connect(self.fill_storyboard)
         quick_bar.addWidget(fill_btn)
@@ -2271,6 +2302,51 @@ class ProductionStudio(QMainWindow):
         self.script_box.setPlainText(self.project.script)
         self.refresh_scenes()
 
+    def start_keyword_radar(self):
+        if any(isinstance(t, (_RadarTask, _EpisodeResearchTask)) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "A discovery or research job is already running.")
+            return
+        raw = self.quick_prompt_input.text().strip()
+        preferred, ok = QInputDialog.getText(self, "Keyword radar", "Optional preferred case name (leave blank for open discovery):")
+        if not ok:
+            return
+        keywords = [p.strip() for p in raw.split(",") if p.strip()] or list(DEFAULT_KEYWORDS)
+        task = _RadarTask(keywords[:6], preferred.strip())
+        task.signals.completed.connect(self.show_keyword_radar)
+        task.signals.failed.connect(self.show_fetch_error)
+        task.signals.completed.connect(lambda _: self._release_fetch_task(task))
+        task.signals.failed.connect(lambda _: self._release_fetch_task(task))
+        self.fetch_tasks.append(task)
+        self.research_status.setText("Searching recent news and ranking distinct case candidates locally.")
+        self.fetch_pool.start(task)
+
+    def show_keyword_radar(self, result):
+        candidates, path = result
+        if not candidates:
+            QMessageBox.warning(self, "No supported candidates", "No usable distinct story groups. Review fetch failures in " + path)
+            return
+        labels = [f"{i+1}. {c['title']} ({c['source_count']} sources, {c['distinct_hosts']} hosts)" for i,c in enumerate(candidates)]
+        choice, ok = QInputDialog.getItem(self, "Ranked story slate", "Separate candidate projects saved. Choose a case to draft now; remaining cases stay queued.", labels, 0, False)
+        if not ok:
+            return
+        candidate = candidates[labels.index(choice)]
+        self.project = Project.load(candidate["project_path"])
+        self.selected_asset_id = None
+        self.project_name_input.setText(self.project.name)
+        self.script_box.setPlainText(self.project.script)
+        self.refresh_assets()
+        self.refresh_timeline()
+        self.refresh_sources()
+        self.refresh_scenes()
+        self.load_case_fields()
+        self.archive_query_input.setText(candidate["title"])
+        instruction = "Investigate only this specific case: " + candidate["title"] + ". Use only the supplied case records. Important urgent stories may be concise; never pad or invent facts."
+        self.ai_instruction_input.setText(instruction)
+        self.quick_prompt_input.setText(instruction)
+        self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
+        self.tabs.setCurrentIndex(1)
+        self.research_and_build_episode()
+
     def fill_storyboard(self):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Open a case project first.")
@@ -2317,6 +2393,9 @@ class ProductionStudio(QMainWindow):
         self.research_and_build_episode()
 
     def research_and_build_episode(self):
+        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "Wait for the current case research to finish before starting another.")
+            return
         instruction = self.ai_instruction_input.text().strip() or self.quick_prompt_input.text().strip()
         if instruction and not self.ai_instruction_input.text().strip():
             self.ai_instruction_input.setText(instruction)
@@ -2352,8 +2431,8 @@ class ProductionStudio(QMainWindow):
                 self,
                 "Replace current draft and edit?",
                 "The one-prompt workflow will replace existing scenes and visual timeline "
-                "items with a new researched draft. Project sources, assets, and audio timeline "
-                "items will be retained. Continue?",
+                "items with a new researched draft. Project sources and assets remain, but old narration "
+                "will be detached to prevent script mismatches. Continue?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )

@@ -186,23 +186,16 @@ def _ducked_audio(source_audio, timeline_start, duration, narration_intervals, d
 
 
 def _brand_mark(duration, width):
-    image_width, image_height = 300, 66
+    """Small translucent wordmark, never a black card."""
+    image_width = max(90, round(width * .13))
+    image_height = max(24, round(image_width * .22))
     image = Image.new("RGBA", (image_width, image_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle(
-        (0, 0, image_width - 1, image_height - 1),
-        radius=12,
-        fill=(0, 0, 0, 150),
-        outline=(255, 255, 255, 210),
-        width=2,
-    )
-    try:
-        font = ImageFont.truetype("Arial.ttf", 28)
-    except OSError:
-        font = ImageFont.load_default()
-    draw.text((18, 17), "JiN:X'd", fill=(255, 255, 255, 255), font=font)
-    clip = ImageClip(np.array(image)).set_duration(duration)
-    return clip.set_position((max(12, width - image_width - 24), 24))
+    font = _hud_font(max(12, round(image_height * .6)), bold=True)
+    draw.text((image_width / 2, image_height / 2), "JiN-Xd", anchor="mm",
+              fill=(255, 255, 255, 192), font=font, stroke_width=1, stroke_fill=(0, 0, 0, 160))
+    return ImageClip(np.array(image)).set_duration(duration).set_position(
+        (max(8, width - image_width - round(width * .015)), round(width * .012)))
 
 
 def _placeholder_frame(scene, width, height):
@@ -589,7 +582,8 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             visual = (
                 source.subclip(offset, offset + clip_duration)
                 .without_audio()
-                .resize(newsize=(width, height))
+                .resize(min(width / source.w, height / source.h))
+                .set_position("center")
                 .set_start(start)
             )
             visual = _with_glass_hud(visual, item.get("hud"))
@@ -649,14 +643,17 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
 
     background = ColorClip(size=(width, height), color=(0, 0, 0), duration=total_duration)
     video_clips.insert(0, background)
-    video_clips.append(_brand_mark(total_duration, width))
+    notice_end = max((float(i["start"]) + float(i["duration"]) for i in project.timeline
+                      if i.get("role") == "opening_notice"), default=0.0)
+    if total_duration > notice_end:
+        video_clips.append(_brand_mark(total_duration - notice_end, width).set_start(notice_end))
 
     final_video = CompositeVideoClip(video_clips, size=(width, height), bg_color=(0, 0, 0))
     if caption_cues:
         final_video = final_video.fl(
             lambda get_frame, time_seconds: _caption_overlay(
                 get_frame(time_seconds), time_seconds, caption_cues
-            )
+            ) if time_seconds >= notice_end else get_frame(time_seconds)
         )
     if audio_clips:
         final_audio = CompositeAudioClip(audio_clips).set_duration(total_duration)

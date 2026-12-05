@@ -979,6 +979,7 @@ async def research_and_draft_episode(
     rows_per_provider: int = 4,
     max_sources_for_ai: int = 10,
     seed_urls: Iterable[str] = (),
+    strict_seed_only: bool = False,
 ) -> EpisodeResearchResult:
     """Search, fetch, and draft scenes from retrieved source text without downloading media."""
     if not instruction.strip():
@@ -1011,7 +1012,7 @@ async def research_and_draft_episode(
         failures = [item for item in direct if isinstance(item, dict)]
         if failures:
             report.provider_errors["direct_sources"] = json.dumps(failures, ensure_ascii=False)
-    if len(report.sources) < 2 and search_query:
+    if not strict_seed_only and len(report.sources) < 2 and search_query:
         searched = await engine.research_topic(
             search_query, providers=providers, rows_per_provider=rows_per_provider,
         )
@@ -1049,7 +1050,7 @@ async def research_and_draft_episode(
     ][:int(max_sources_for_ai)]
     # A bounded second pass uses a separate recent-news provider rather than
     # repeatedly sending requests to archives that already denied access.
-    if not usable_sources and not is_creative and providers is None and "recent_news" in getattr(engine, "providers", {}):
+    if not strict_seed_only and not usable_sources and not is_creative and providers is None and "recent_news" in getattr(engine, "providers", {}):
         terms = [part.strip() for part in search_query.split(",") if part.strip()]
         alternatives = terms[:3] if len(terms) > 1 else []
         # A single coherent case should be supplied when drafting. Broad

@@ -420,7 +420,7 @@ class ProjectModelTests(unittest.TestCase):
                 "verified",
             )
 
-    def test_drive_archive_verification_precedes_automatic_cleanup(self):
+    def test_drive_archive_verification_retains_media_until_delivery(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project = Project("episode", temp_dir)
             source_asset = Path(temp_dir) / "authorized-evidence.mp4"
@@ -455,12 +455,13 @@ class ProjectModelTests(unittest.TestCase):
             ):
                 result = archive_episode_to_drive(temp_dir, final_video)
 
-            self.assertEqual(result["deleted_working_copies"], 1)
-            self.assertFalse(managed_asset_path.exists())
+            self.assertEqual(result["deleted_working_copies"], 0)
+            self.assertTrue(managed_asset_path.exists())
             loaded = Project.load(temp_dir)
             self.assertEqual(loaded.case_info["drive_archive_status"], "verified")
             self.assertTrue(loaded.case_info["private_cloud_archive_confirmed"])
-            self.assertTrue(loaded.assets[0]["local_copy_deleted"])
+            self.assertFalse(loaded.assets[0]["local_copy_deleted"])
+            self.assertFalse(loaded.case_info["finalized"])
 
     def test_build_scene_timeline_uses_placeholders_for_uncleared_media_and_keeps_audio(self):
         with tempfile.TemporaryDirectory() as temp_dir:

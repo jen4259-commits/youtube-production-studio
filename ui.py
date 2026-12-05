@@ -2692,14 +2692,15 @@ class ProductionStudio(QMainWindow):
                 self,
                 "Assets changed after archive",
                 "The project changed after its last verified archive. Render again to archive "
-                "the latest assets before cleanup.",
+                "the latest assets if needed. Working copies are intentionally retained "
+                "until all required episode deliverables and publication destinations are verified.",
             )
             return
         QMessageBox.information(
             self,
-            "Archive and cleanup complete",
-            "Google Drive verified the episode package. App-managed working copies were "
-            "removed; the project, final render, blueprint, and source records remain.",
+            "Archive verified",
+            "Google Drive verified the archived files. Archive verification is not "
+            "publication confirmation. Automatic cleanup is disabled pending delivery verification.",
         )
 
     def create_project(self):
@@ -3406,7 +3407,7 @@ class ProductionStudio(QMainWindow):
         message = (
             f"Drive archive verified for {result['episode_name']}: "
             f"{result['verified_files']} file(s). "
-            f"Removed {result['deleted_working_copies']} app-managed working copy/copies."
+            "Local working copies retained pending complete delivery verification."
         )
         self.log(message)
         QMessageBox.information(self, "Episode archived to Drive", message)
@@ -3532,7 +3533,7 @@ class ProductionStudio(QMainWindow):
                 "The API response did not include a video ID."
             )
             self.log(f"YouTube upload completed: {video_path}")
-        QMessageBox.information(self, "Upload complete", message)
+        QMessageBox.information(self, "Upload submitted for processing", message)
 
     def fail_youtube_upload(self, message, task):
         self._release_fetch_task(task)

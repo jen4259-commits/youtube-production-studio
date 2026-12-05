@@ -195,7 +195,10 @@ def courtlistener(query,rows):
     # Keep searches bounded, and make semantic mode opt-in for opinions only.
     # Do not create alerts, buy PACER documents, or send credentials to downloads.
     result=[]; seen=set(); failures=[]
-    for kind,label in kinds.items():
+    configured=os.getenv("COURTLISTENER_SEARCH_TYPES","o,r,oa")
+    selected=list(dict.fromkeys(k.strip() for k in configured.split(",") if k.strip() in kinds))
+    for kind in selected:
+        label=kinds[kind]
         params={"q":query,"type":kind}
         if kind=="o" and os.getenv("COURTLISTENER_SEMANTIC","").lower() in {"1","true","yes"}:
             params["semantic"]="true"
@@ -203,6 +206,7 @@ def courtlistener(query,rows):
             data=read_json("https://www.courtlistener.com/api/rest/v4/search/",params,headers)
         except Exception as exc:
             failures.append(kind+": "+type(exc).__name__)
+            if getattr(getattr(exc,"response",None),"status_code",None)==429:break
             continue
         for row in data.get("results",[])[:rows]:
             if not isinstance(row,dict):continue

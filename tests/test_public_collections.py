@@ -54,7 +54,7 @@ class PublicCollectionTests(unittest.TestCase):
                 "recap_documents":[{"filepath_local":"recap/example.pdf","is_available":True},
                                    {"filepath_local":"recap/unavailable.pdf","is_available":False}]}
         audio={"absolute_url":"/audio/789/test/","caseName":"Test v. City","local_path":"audio/test.mp3"}
-        with patch.dict(os.environ,{"COURTLISTENER_API_TOKEN":"test","COURTLISTENER_SEMANTIC":"true"}), \
+        with patch.dict(os.environ,{"COURTLISTENER_API_TOKEN":"test","COURTLISTENER_SEMANTIC":"true","COURTLISTENER_SEARCH_TYPES":"o,r,rd,d,oa"}), \
              patch("public_collections.read_json",side_effect=[{"results":[opinion]},{"results":[docket]},
                  {"results":[]},{"results":[]},{"results":[audio]}]) as request:
             result=courtlistener("test",3)

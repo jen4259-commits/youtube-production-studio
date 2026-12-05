@@ -2518,10 +2518,13 @@ class ProductionStudio(QMainWindow):
             self.refresh_assets()
             self.refresh_timeline()
             self.refresh_scenes()
+            self.refresh_sources()
         message = (f"Private production pass: {report['status']}\n"
                    f"Acquired footage: {len(report.get('media', []))} source(s)\n"
                    f"Measured voice parts: {len(report.get('voices', []))}\n"
                    f"Report: {report.get('report_path','')}\n")
+        if report.get("omitted_scene_ids"):
+            message += f"PARTIAL REVIEW ONLY: {len(report['omitted_scene_ids'])} incomplete scene(s) omitted. Original script retained.\n"
         errors = report.get("errors", [])
         if errors:
             message += "\nOutstanding issues:\n" + "\n".join(str(e)[:300] for e in errors[:8])

@@ -52,7 +52,7 @@ class LegacyBridgeTests(unittest.TestCase):
                  patch("legacy_production_bridge.CLOSING_CLIPS",(host.name,)), \
                  patch("legacy_production_bridge.probe_video",return_value={"duration":2.0,"has_audio":True}), \
                  patch("render.render_project") as render, \
-                 patch("delivery_tools.media_info",return_value={"duration":11.0,"streams":[{"codec_type":"video"},{"codec_type":"audio"}]}):
+                 patch("delivery_tools.media_info",return_value={"duration":15.0,"streams":[{"codec_type":"video"},{"codec_type":"audio"}]}):
                 result=build_private(p,{"library":str(root)},data,[],parts,work,lambda _:None)
             self.assertEqual(result["status"],"private_review_short_of_target")
             self.assertEqual(render.call_count,1)

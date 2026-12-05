@@ -74,12 +74,17 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             continue
         report.provider_errors.update({f"{lane}:{name}":error for name,error in result.provider_errors.items()})
         for source in result.sources:
-            if not source.content.strip() or (rule.explicit and not rule.matches(source)):
+            if (not source.content.strip() and not source.metadata.get("media_candidates")) or (rule.explicit and not rule.matches(source)):
                 continue
             key=source.url
             previous=by_url.get(key)
             if previous:
                 previous.metadata["discovery_lanes"]=list(dict.fromkeys(previous.metadata["discovery_lanes"]+[lane]))
+                previous.metadata["media_candidates"]=list(dict.fromkeys(previous.metadata.get("media_candidates",[])+source.metadata.get("media_candidates",[])))
+                for k,v in source.metadata.items():
+                    if k not in previous.metadata:previous.metadata[k]=v
+                if not previous.content.strip() and source.content.strip():
+                    previous.content=source.content
                 continue
             metadata=dict(getattr(source,"metadata",{}) or {})
             metadata["discovery_lanes"]=list(dict.fromkeys(metadata.get("discovery_lanes",[])+[lane]))

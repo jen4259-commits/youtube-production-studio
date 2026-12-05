@@ -709,6 +709,8 @@ class Project:
 
     def public_release_blockers(self) -> List[str]:
         blockers = []
+        if self.case_info.get("private_review_only") or self.case_info.get("publication_hold"):
+            blockers.append("Private research review is not a release master.")
         seen = set()
         for item in self.timeline:
             asset = self.get_asset_by_id(item.get("asset_id")) if item.get("asset_id") else None

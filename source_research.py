@@ -969,9 +969,15 @@ class SourceResearchEngine:
                 break
         if failed:
             report.provider_errors["fetch"] = json.dumps(failed, ensure_ascii=False)
-        report.sources = [
-            result for result in fetched if isinstance(result, ResearchSource)
-        ]
+        retrieved = [result for result in fetched if isinstance(result, ResearchSource)]
+        present = {source.url for source in retrieved}
+        # Preserve public API media listings even when a landing page is
+        # inaccessible. Do not turn snippets into fetched document text.
+        for lead in report.sources:
+            if lead.url not in present and lead.metadata.get("media_candidates"):
+                lead.metadata["landing_page_unconfirmed"] = True
+                retrieved.append(lead)
+        report.sources = retrieved
         return report
 
     def close(self):

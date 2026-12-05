@@ -105,8 +105,9 @@ def subject_name(project):
     return re.sub(r"\s*[—–-]\s*recent case coverage\s*$","",name,flags=re.I).strip()
 
 def relevant_title(subject,title):
-    wanted=tokens(subject)
-    actual=tokens(title)
+    from google_query import concepts
+    wanted=concepts(subject)
+    actual=concepts(title)
     return bool(wanted and len(wanted & actual)>=min(2,len(wanted))
                 and not re.search(r"\b(?:compilation|reaction|reacts|podcast|commentary|guide to|how to)\b",title,re.I))
 
@@ -134,10 +135,13 @@ def discovery(project, agent, source_engine, progress):
             progress("Research provider "+name+": "+str(error)[:150])
         known={x["url"] for x in project.sources}
         for item in report.sources:
-            if item.url in known or not relevant_title(subject,item.title):continue
-            source=project.add_source(title=item.title,url=item.url,publisher=item.publisher,
-                source_type=item.source_type,notes="Automatically discovered case lead; verify incident and rights.")
-            source["media_candidates"]=item.metadata.get("media_candidates",[])
+            if item.url in known:
+                source=next(v for v in project.sources if v["url"]==item.url)
+            else:
+                if not relevant_title(subject,item.title):continue
+                source=project.add_source(title=item.title,url=item.url,publisher=item.publisher,
+                    source_type=item.source_type,notes="Automatically discovered case lead; verify incident and rights.")
+            source["media_candidates"]=list(dict.fromkeys(source.get("media_candidates",[])+item.metadata.get("media_candidates",[])))
             source["discovery_lanes"]=item.metadata.get("discovery_lanes",[])
             source["evidence_kind"]=evidence_kind(item)
             source["public_metadata"]={k:v for k,v in item.metadata.items() if k.startswith("reported_") or k in {"collection_id","collection_url","metadata_api"}}
@@ -478,12 +482,22 @@ def build_private(project, config, media, records, voice_parts, work, progress):
              "evidence_playback":playback,"measured_narration":duration,"covered":covered,
              "missing_seconds":max(0,scene["duration"]-covered)})
     # Private research cuts never substitute unrelated visuals or crime imagery for recognition.
-    if any(s["missing_seconds"]>.05 for s in report["scenes"]):
-        report["errors"].append("Some scenes lack matching visual coverage. Preserve actual downloaded footage and candidate windows; acquire suitable additional evidence or recognition visuals.")
-    if not any(seg["type"]=="video" for row in report["scenes"] for seg in row["segments"]):
-        report["errors"].append("No matched case video; a record-graphic slideshow is not a documentary.")
-    if report["errors"]:
+    # If an evidence scene is missing footage, keep its actual voice and
+    # source-gap entry in the review report, but never fill the gap with
+    # unrelated evidence or a silent black frame. Render covered scenes
+    # only as an explicitly partial private assembly for editorial review.
+    incomplete=[row for row in report["scenes"] if row["missing_seconds"]>.05 or row["measured_narration"]<=0]
+    eligible=[row for row in report["scenes"] if row not in incomplete]
+    if incomplete:
+        report["errors"].append("Missing visual or narration coverage: "+", ".join(row["title"] for row in incomplete))
+    report["omitted_scene_ids"]=[row["scene_id"] for row in incomplete]
+    if not any(seg["type"]=="video" for row in eligible for seg in row["segments"]):
+        report["errors"].append("No fully covered scene with matched case video; cannot render a useful documentary review.")
         return report
+    if not eligible:
+        return report
+    review.case_info["omitted_scene_ids"]=report["omitted_scene_ids"]
+    review.case_info["partial_private_review"]=bool(incomplete)
     host=Path(config["library"])/HOST_MEDIA_RELATIVE
     try:
         _, opening=select_opening_pair(host,_episode_number(project),project.case_info.get("opening_pair_id"))
@@ -506,7 +520,9 @@ def build_private(project, config, media, records, voice_parts, work, progress):
                            rights_notes="Existing approved reusable JiN-Xd host library.")
         review.timeline.append({"asset_id":a["id"],"role":"production_interstitial","start":cursor,"duration":info["duration"],"source_start":0})
         cursor+=info["duration"]
-    for index,(scene,row) in enumerate(zip(review.scenes,report["scenes"])):
+    pairs=[(scene,row) for scene,row in zip(review.scenes,report["scenes"]) if row in eligible]
+    review.scenes=[scene for scene,_ in pairs]
+    for index,(scene,row) in enumerate(pairs):
         if index==1:
             for p in opening:host_segment(p)
         current=cursor
@@ -542,10 +558,12 @@ def build_private(project, config, media, records, voice_parts, work, progress):
                     captions.append({"timeline_start":cursor+cue["start"]-left,
                         "duration":cue["end"]-cue["start"],"text":cue["text"]})
             cursor+=seg["duration"]
+    if len(pairs)==1:
+        for p in opening:host_segment(p)
     for p in closing:host_segment(p)
     review.save()
     build_subtitles(sorted(captions,key=lambda c:c["timeline_start"]),str(review.root))
-    output=work/"PRIVATE_RESEARCH_REVIEW.mp4"
+    output=work/("PARTIAL_PRIVATE_REVIEW.mp4" if incomplete else "PRIVATE_RESEARCH_REVIEW.mp4")
     progress("Rendering real-media private review cut (not a final master).")
     from render import render_project
     render_project(review,str(output),width=960,height=540,fps=24)
@@ -553,7 +571,9 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     measured=media_info(output)
     target=float(project.target_duration or 1800)
     short=measured["duration"]+1<target and not project.case_info.get("urgent_short_report_approved")
-    report.update(status="private_review_short_of_target" if short else "private_review_rendered",
+    if abs(measured["duration"]-review.total_duration())>1.5:
+        raise ValueError("Private render duration differs from measured timeline.")
+    report.update(status="partial_private_review" if incomplete else ("private_review_short_of_target" if short else "private_review_rendered"),
                   output=str(output),measured_media=measured)
     if short:
         report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
@@ -612,9 +632,13 @@ def build(project_root, progress=print):
             voice_manifest={"approved":True,"visuals":[],"voices":[{**p,"rights_status":"owned","approved_voice":True} for p in parts]}
             apply_manifest(project,voice_manifest,project.root)
         result=build_private(project,config,report["media"],records,parts,work,progress)
-        report.update(status=result["status"],scenes=result["scenes"])
+        report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]))
         report["errors"].extend(result["errors"])
-        if result.get("output"):report.update(output=result["output"],measured_media=result["measured_media"])
+        if result.get("output"):
+            report.update(output=result["output"],measured_media=result["measured_media"])
+            project.case_info["latest_private_review"]=result["output"]
+            project.case_info["latest_build_report"]=str(destination)
+            project.save()
     except Exception as exc:
         report["status"]="incomplete";report["errors"].append(str(exc))
     checkpoint()

@@ -647,6 +647,12 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
                       if i.get("role") == "opening_notice"), default=0.0)
     if total_duration > notice_end:
         video_clips.append(_brand_mark(total_duration - notice_end, width).set_start(notice_end))
+        if project.case_info.get("private_review_only"):
+            mark = Image.new("RGBA",(width,max(30,round(height*.055))),(0,0,0,0))
+            draw = ImageDraw.Draw(mark)
+            label = "PARTIAL PRIVATE REVIEW · NOT FOR PUBLICATION" if project.case_info.get("partial_private_review") else "PRIVATE RESEARCH REVIEW · NOT FOR PUBLICATION"
+            draw.text((width//2,mark.height//2),label,anchor="mm",font=_hud_font(max(12,round(height*.022)),bold=True),fill=(255,255,255,220),stroke_width=1,stroke_fill=(0,0,0,180))
+            video_clips.append(ImageClip(np.array(mark)).set_duration(total_duration-notice_end).set_start(notice_end).set_position(("center",round(height*.06))))
 
     final_video = CompositeVideoClip(video_clips, size=(width, height), bg_color=(0, 0, 0))
     if caption_cues:

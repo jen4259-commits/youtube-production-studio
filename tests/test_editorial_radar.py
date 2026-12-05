@@ -75,3 +75,25 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(result[0]["distinct_hosts"],3)
         self.assertTrue(result[0]["incident_relationship_review_required"])
         self.assertEqual(result[1]["title"],"Separate incident")
+
+    def test_buzzword_search_matches_city_aliases_without_merging_incidents(self):
+        a = source("a", "news1.example", "A deadly incident on a New York City subway.")
+        b = source("b", "news2.example", "A separate Brooklyn subway incident.")
+        c = source("c", "news3.example", "An incident on a Chicago subway.")
+        groups = [{"title":"New York City subway fatality","source_ids":["a"]},
+                  {"title":"Brooklyn subway incident","source_ids":["b"]},
+                  {"title":"Chicago subway incident","source_ids":["c"]}]
+        result = rank_groups(groups, [a,b,c], preferred="BREAKING NYC SUBWAY")
+        self.assertEqual(len(result),3)
+        self.assertTrue(result[0]["preferred_match"])
+        self.assertTrue(result[1]["preferred_match"])
+        self.assertFalse(result[2]["preferred_match"])
+        self.assertTrue(all(r["source_count"]==1 for r in result))
+
+    def test_topic_search_does_not_quote_buzzwords(self):
+        from editorial_radar import preferred_queries, matches_preference
+        self.assertEqual(preferred_queries("BREAKING NYC SUBWAY"),["nyc subway","New York City subway incident"])
+        self.assertTrue(matches_preference("Man fatally stabbed in Manhattan subway","NYC subway killing"))
+        self.assertFalse(matches_preference("Nonfatal subway service disruption in Boston","NYC subway killing"))
+        self.assertFalse(matches_preference("Sapp appeared in court","Warren Sapp"))
+        self.assertEqual(preferred_queries("Warren Sapp")[0],'"Warren Sapp"')

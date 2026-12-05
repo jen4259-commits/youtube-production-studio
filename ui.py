@@ -2341,7 +2341,11 @@ class ProductionStudio(QMainWindow):
         if not candidates:
             QMessageBox.warning(self, "No supported candidates", "No usable distinct story groups. Review fetch failures in " + path)
             return
-        labels = [f"{i+1}. {c['title']} ({c['source_count']} sources, {c['distinct_hosts']} hosts)" for i,c in enumerate(candidates)]
+        labels = [f"{i+1}. {'[Preferred] ' if c.get('preferred_match') else ''}{c['title']} ({c['source_count']} sources, {c['distinct_hosts']} hosts)" for i,c in enumerate(candidates)]
+        plan = json.loads(Path(path).read_text(encoding="utf-8"))
+        preferred_error = plan.get("provider_errors", {}).get("preferred_case")
+        if preferred_error:
+            QMessageBox.information(self, "Preferred case not found", preferred_error + "\nChoose an alternative only if you want to cover it.")
         choice, ok = QInputDialog.getItem(self, "Ranked story slate", "Separate candidate projects saved. Choose a case to draft now; remaining cases stay queued.", labels, 0, False)
         if not ok:
             return

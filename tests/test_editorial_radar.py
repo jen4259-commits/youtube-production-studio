@@ -23,3 +23,17 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(plan["next_day"],"2026-12-06")
         self.assertEqual(plan["shorts_today"]["status"],"waiting_for_confirmed_episode")
         self.assertEqual(release_plan(now,[],"case-1")["shorts_today"]["episode_id"],"case-1")
+
+    def test_generic_guide_and_fake_preferred_match_rejected(self):
+        a = source("a","news.example","A privacy guide about removing data.")
+        a.title = "Public Records Data Guide to Removing Personal Information"
+        b = source("b","court.example","Warren Sapp appears in a court record.")
+        b.title = "Warren Sapp court appearance"
+        c = source("c","news.example","Another unrelated case.")
+        c.title = "Unrelated case"
+        groups = [{"title":a.title,"source_ids":["a"]},
+                  {"title":"Warren Sapp alleged arrest","source_ids":["c"]},
+                  {"title":"Warren Sapp court appearance","source_ids":["b"]}]
+        result = rank_groups(groups,[a,b,c],preferred="Warren Sapp")
+        self.assertEqual(len(result),1)
+        self.assertTrue(result[0]["preferred_match"])

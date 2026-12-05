@@ -152,6 +152,7 @@ def discovery(project, agent, source_engine, progress):
             fetched=source_engine.fetch(url)
             candidates += fetched.metadata.get("media_candidates",[])
             metadata.update(fetched.metadata)
+            source["media_candidates"]=list(dict.fromkeys(candidates))
             records.append({"url":url,"title":fetched.title,"publisher":fetched.publisher,
                             "content":fetched.content[:18000],
                             "image_leads":fetched.metadata.get("image_leads",[]),
@@ -168,6 +169,30 @@ def discovery(project, agent, source_engine, progress):
             add(url,source.get("title",subject),url,True,metadata=metadata)
         elif urlsplit(url).hostname in {"www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com"}:
             add(url,source.get("title",subject),url,lane="dedicated_video",metadata=metadata)
+    # Collect actual released documents as additional records rather than
+    # treating a FOIA landing page as the released document itself.
+    document_leads=[]
+    for source in list(project.sources):
+        for candidate in source.get("media_candidates",[]):
+            if urlsplit(candidate).path.lower().endswith(".pdf"):
+                document_leads.append((source,candidate))
+    known={source["url"] for source in project.sources}
+    for parent,url in document_leads[:12]:
+        if url in known:continue
+        try:
+            fetched=source_engine.fetch(url)
+            if fetched.metadata.get("format")!="pdf" or not fetched.content.strip():continue
+            child=project.add_source(title=parent["title"]+" — released PDF",url=url,
+                publisher=parent.get("publisher",""),source_type="released_document",
+                notes="Linked attachment; verify content and relationship to the incident.")
+            child["parent_source_url"]=parent["url"]
+            child["evidence_kind"]="record_attachment"
+            records.append({"url":url,"title":child["title"],"publisher":child["publisher"],
+                "content":fetched.content[:18000],"image_leads":[],"evidence_kind":"record_attachment",
+                "parent_source_url":parent["url"]})
+            known.add(url)
+        except Exception as exc:
+            progress("Document attachment unavailable: "+str(exc)[:150])
     def search_runner(command, **kwargs):
         from studio_runtime import run_watched
         args=list(command)

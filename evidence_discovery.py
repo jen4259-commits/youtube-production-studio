@@ -42,7 +42,10 @@ def lanes_for(query, expanded=True):
     registry=rule.registry_text()
     lanes=[]
     if registry:
-        lanes.append(("public_records",registry,REGISTRIES))
+        from public_collections import optional_provider_status
+        status=optional_provider_status()
+        enabled=tuple(name for name in ("national_archives","courtlistener") if status[name])
+        lanes.append(("public_records",registry,REGISTRIES+enabled))
     if expanded and registry:
         lanes.extend([
             ("official_release",f"({query}) site:gov",("recent_news",)),

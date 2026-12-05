@@ -408,12 +408,14 @@ class SourceResearchEngine:
 
     @staticmethod
     def default_providers():
-        from public_collections import archive_media, commons, library_of_congress, collection_search
+        from public_collections import archive_media, commons, library_of_congress, collection_search, national_archives, courtlistener
         return {
             "archive_media": archive_media,
             "wikimedia_commons": commons,
             "library_of_congress": library_of_congress,
             "dedicated_collections": collection_search,
+            "national_archives": national_archives,
+            "courtlistener": courtlistener,
             "internet_archive": lambda query, rows: InternetArchiveClient().search(query, rows),
             "documentcloud": lambda query, rows: DocumentCloudClient().search(query, rows),
             "muckrock": lambda query, rows: MuckRockClient().search(query, rows),

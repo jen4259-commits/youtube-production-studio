@@ -168,3 +168,48 @@ def collection_search(query,rows):
             failures.append(entry["name"]+": "+str(exc)[:150])
     if not results and failures:raise RuntimeError("; ".join(failures))
     return results[:max(rows,12)]
+
+
+def national_archives(query,rows):
+    key=os.getenv("NARA_API_KEY","").strip()
+    if not key:return []
+    data=read_json("https://catalog.archives.gov/api/v2/records/search",
+        {"q":query,"availableOnline":"true"},{"x-api-key":key,"Accept":"application/json"})
+    result=[]
+    for hit in data.get("body",{}).get("hits",{}).get("hits",[])[:rows]:
+        record=hit.get("_source",{}).get("record",{})
+        ident=str(record.get("naId") or hit.get("_id") or "")
+        if not ident.isdigit() or not record.get("title"):continue
+        result.append({"title":as_text(record["title"]),"publisher":"National Archives",
+            "url":"https://catalog.archives.gov/id/"+ident,"source_type":"National Archives Catalog",
+            "snippet":plain(record.get("scopeAndContentNote"))[:2000],"collection_id":ident,
+            "reported_license":as_text(record.get("useRestriction",{}).get("status"))})
+    return result
+
+def courtlistener(query,rows):
+    token=os.getenv("COURTLISTENER_API_TOKEN","").strip()
+    if not token:return []
+    data=read_json("https://www.courtlistener.com/api/rest/v4/search/",
+        {"q":query,"type":"o"},{"Authorization":"Token "+token,"Accept":"application/json"})
+    result=[]
+    for row in data.get("results",[])[:rows]:
+        path=row.get("absolute_url","")
+        if not path.startswith("/opinion/") or not row.get("caseName"):continue
+        result.append({"title":as_text(row["caseName"]),"publisher":as_text(row.get("court") or "CourtListener"),
+            "url":urljoin("https://www.courtlistener.com",path),"source_type":"CourtListener opinion",
+            "date":as_text(row.get("dateFiled")),"docket_number":as_text(row.get("docketNumber")),
+            "citation":row.get("citation",[])})
+    return result
+
+def optional_provider_status():
+    return {"national_archives":bool(os.getenv("NARA_API_KEY","").strip()),
+            "courtlistener":bool(os.getenv("COURTLISTENER_API_TOKEN","").strip()),
+            "muckrock_authenticated":bool(os.getenv("MUCKROCK_ACCESS_TOKEN","").strip() or
+                (os.getenv("MUCKROCK_USERNAME","").strip() and os.getenv("MUCKROCK_PASSWORD","").strip()))}
+
+if __name__=="__main__":
+    import argparse
+    parser=argparse.ArgumentParser(description="Check configured public collections without printing credentials.")
+    parser.add_argument("--status",action="store_true",help="Show configured providers and collection URLs; no network requests.")
+    args=parser.parse_args()
+    print(json.dumps({"optional_credentials_configured":optional_provider_status(),"collections":collection_entries()},indent=2))

@@ -2426,11 +2426,20 @@ class ProductionStudio(QMainWindow):
             QMessageBox.information(self, "Research active", "A discovery or research job is already running.")
             return
         raw = self.quick_prompt_input.text().strip()
-        preferred, ok = QInputDialog.getText(self, "Keyword radar", "Optional preferred case name (leave blank for open discovery):")
+        preferred, ok = QInputDialog.getText(self, "Keyword radar", "Optional preferred case or topic. Google-style OR, -exclusions, site:, after:, before: and quoted phrases are supported. Leave blank to use your search keywords:")
         if not ok:
             return
         keywords = [p.strip() for p in raw.split(",") if p.strip()] or list(DEFAULT_KEYWORDS)
-        task = _RadarTask(keywords[:6], preferred.strip())
+        # A single search in the top bar is a topic in its own right.
+        chosen = preferred.strip() or (keywords[0] if len(keywords) == 1 else "")
+        try:
+            from google_query import SearchQuery
+            for query in [*keywords, chosen]:
+                SearchQuery(query)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid search", str(exc))
+            return
+        task = _RadarTask(keywords[:6], chosen)
         task.signals.completed.connect(self.show_keyword_radar)
         task.signals.failed.connect(self.show_fetch_error)
         task.signals.completed.connect(lambda _: self._release_fetch_task(task))

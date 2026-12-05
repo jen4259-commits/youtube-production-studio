@@ -12,6 +12,8 @@ from project_manager import Project
 import hashlib
 import re
 from source_research import SourceResearchEngine
+from google_query import SearchQuery, concepts, expand_topic, has_operators
+from types import SimpleNamespace
 
 DEFAULT_KEYWORDS = ("bodycam release", "wrongful arrest", "police accountability",
                     "court ruling", "public records dispute", "new criminal case evidence")
@@ -28,42 +30,24 @@ TOPIC_WORDS = {"breaking", "latest", "today", "news", "subway", "bodycam",
 QUERY_MODIFIERS = {"breaking", "latest", "today", "news", "recent", "updates"}
 
 def is_topic(preferred):
-    return bool(set(normalized(preferred).split()) & TOPIC_WORDS)
+    return has_operators(preferred) or bool(set(normalized(preferred).split()) & TOPIC_WORDS)
 
 def topic_tokens(value):
-    text = normalized(value)
-    text = re.sub(r"\bnew york(?: city)?\b", "nyc", text)
-    text = re.sub(r"\b(?:kill(?:ed|ing|s)?|murder(?:ed|s)?|homicides?|fatal(?:ly)?|deadly|slain|death)\b", "fatality", text)
-    text = re.sub(r"\b(?:stab(?:bed|bing|s)?|knife attack)\b", "stabbing", text)
-    text = re.sub(r"\b(?:shoot(?:ing|s)?|shot|gunfire)\b", "shooting", text)
-    words = set(text.split())
-    if words & {"manhattan", "brooklyn", "queens", "bronx"} or "staten island" in text:
-        words.add("nyc")
-    return words - QUERY_MODIFIERS - {"a", "an", "the", "in", "of", "on", "at", "and", "for", "to"}
+    return concepts(value)
 
 def matches_preference(value, preferred):
-    name = normalized(preferred)
-    if not name:
-        return False
-    if not is_topic(preferred):
-        return f" {name} " in f" {normalized(value)} "
-    wanted = topic_tokens(preferred)
-    return bool(wanted and wanted <= topic_tokens(value))
+    return bool(preferred.strip() and SearchQuery(preferred).matches(SimpleNamespace(title=value)))
 
 def preferred_queries(preferred):
     if not preferred.strip():
         return []
     if not is_topic(preferred):
-        return [f'"{preferred}"', f'"{preferred}" arrest court police']
-    clean = " ".join(w for w in normalized(preferred).split() if w not in QUERY_MODIFIERS)
-    if not clean:
-        return []
-    expanded = re.sub(r"\bnyc\b", "New York City", clean)
-    return list(dict.fromkeys([clean, expanded + " incident"]))
+        # Unquoted first; an exact phrase is a secondary precision query.
+        return [preferred.strip(), preferred.strip()+" arrest court police", f'"{preferred.strip()}"']
+    return expand_topic(preferred)
 
 def mentions(source, preferred):
-    text = " ".join((getattr(source, "title", ""), getattr(source, "snippet", ""), source.content[:12000]))
-    return matches_preference(text, preferred)
+    return bool(preferred.strip() and SearchQuery(preferred).matches(source))
 
 def rank_groups(groups, sources, preferred="", existing_titles=()):
     """Validate model-proposed groups against retrieved records; never trust invented IDs."""
@@ -89,9 +73,14 @@ def rank_groups(groups, sources, preferred="", existing_titles=()):
         words = sum(min(1200, len(s.content.split())) for s in records)
         # Evidence volume is a ranking proxy, not verified runtime or truth.
         score = 10 * len(origins) + 2 * len(records) + min(words, 4000)/400
-        title_match = matches_preference(title, preferred)
-        preferred_match = bool(title_match and all(mentions(s, preferred) for s in records))
+        # Titles may omit location or repeat a person's name only in the body.
+        # Evaluate real retrieved records, not a model's generated title alone.
+        title_match = bool(preferred and not has_operators(preferred) and matches_preference(title, preferred))
+        record_match = bool(preferred and all(mentions(s, preferred) for s in records))
+        preferred_match = record_match if is_topic(preferred) else bool(title_match and record_match)
         if title_match and not preferred_match:
+            continue
+        if preferred and has_operators(preferred) and not record_match:
             continue
         ranked.append({"title": title, "score": round(score, 2), "preferred_match": preferred_match,
                        "source_urls": [s.url for s in records],
@@ -128,16 +117,22 @@ async def scan(engine, client, keywords, preferred="", existing_titles=()):
     records = {}
     errors = {}
     queries = preferred_queries(preferred) + list(keywords)
+    if preferred and has_operators(preferred):
+        # Explicit filters apply to the whole selected search, not just one
+        # of its expanded queries. Do not return an unrelated alternative.
+        queries = preferred_queries(preferred)
     for term in list(dict.fromkeys(queries))[:7]:
+        rule = SearchQuery(term)
         print(f"[Radar] searching {term}", flush=True)
-        report = await engine.research_topic(term, providers=["recent_news"], rows_per_provider=4)
+        report = await engine.research_topic(term, providers=["recent_news"], rows_per_provider=6)
         errors.update({f"{term}: {key}": value for key, value in report.provider_errors.items()})
         for s in report.sources:
-            if s.content.strip() and not GUIDE_TITLE.search(s.title):
+            if (s.content.strip() and not GUIDE_TITLE.search(s.title)
+                and (not rule.explicit or rule.matches(s))):
                 records[s.source_id] = s
         if len(records) >= 18:
             break
-    sources = list(records.values())[:18]
+    sources = sorted(records.values(), key=lambda s: not mentions(s, preferred))[:18]
     if not sources:
         if preferred:
             errors["preferred_case"] = f"No usable records retrieved for {preferred}; not substituting a different story."

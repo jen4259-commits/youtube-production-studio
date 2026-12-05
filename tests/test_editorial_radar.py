@@ -96,4 +96,34 @@ class RadarTests(unittest.TestCase):
         self.assertTrue(matches_preference("Man fatally stabbed in Manhattan subway","NYC subway killing"))
         self.assertFalse(matches_preference("Nonfatal subway service disruption in Boston","NYC subway killing"))
         self.assertFalse(matches_preference("Sapp appeared in court","Warren Sapp"))
-        self.assertEqual(preferred_queries("Warren Sapp")[0],'"Warren Sapp"')
+        self.assertEqual(preferred_queries("Warren Sapp")[0],"Warren Sapp")
+
+    def test_google_style_filters_and_synonyms(self):
+        from google_query import SearchQuery
+        query=SearchQuery('(NYC OR "New York City") subway (killing OR stabbing) -podcast site:example.org after:2026-12-01')
+        good=SimpleNamespace(title="Man fatally stabbed on Manhattan MTA train platform",url="https://news.example.org/story",published_at="2026-12-04",content="")
+        self.assertTrue(query.matches(good))
+        self.assertFalse(query.matches(SimpleNamespace(**{**vars(good),"content":"podcast"})))
+        self.assertFalse(query.matches(SimpleNamespace(**{**vars(good),"url":"https://example.org.fake/story"})))
+        self.assertFalse(query.matches(SimpleNamespace(**{**vars(good),"published_at":""})))
+        self.assertFalse(query.matches(SimpleNamespace(**{**vars(good),"published_at":"2026-11-30"})))
+        self.assertFalse(query.matches(SimpleNamespace(**{**vars(good),"title":"Boston subway fatality"})))
+
+    def test_explicit_phrase_and_negative_site(self):
+        from google_query import SearchQuery
+        q=SearchQuery('"public records" -site:bad.example filetype:pdf before:2026-12-05')
+        good=SimpleNamespace(title="Public records release",url="https://court.example/a.pdf",published_at="2026-12-04",content="")
+        self.assertTrue(q.matches(good))
+        self.assertFalse(q.matches(SimpleNamespace(**{**vars(good),"title":"Records available to the public"})))
+        self.assertFalse(q.matches(SimpleNamespace(**{**vars(good),"url":"https://bad.example/a.pdf"})))
+
+    def test_preferred_topic_can_match_retrieved_body_not_generated_title(self):
+        a=source("a","news.example","Police say the deadly attack happened on a Manhattan subway platform.")
+        a.title="Man dies after attack"
+        result=rank_groups([{"title":a.title,"source_ids":["a"]}],[a],preferred="NYC subway killing")
+        self.assertTrue(result[0]["preferred_match"])
+
+    def test_operator_query_not_rewritten(self):
+        from editorial_radar import preferred_queries
+        q='NYC subway (killing OR stabbing) -reaction after:2026-12-01'
+        self.assertEqual(preferred_queries(q),[q])

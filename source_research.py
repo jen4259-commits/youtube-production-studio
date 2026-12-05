@@ -336,6 +336,8 @@ class SourceCache:
 
 def search_recent_news(query: str, rows: int):
     """Public RSS search as a discovery lead, never proof or reuse permission."""
+    from google_query import SearchQuery
+    rule = SearchQuery(query)
     with requests.get("https://www.bing.com/news/search",
                       params={"q": query, "format": "rss", "mkt": "en-US"},
                       headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/xml"},
@@ -364,7 +366,7 @@ def search_recent_news(query: str, rows: int):
         published = item.findtext("pubDate") or ""
         try:
             age = (datetime.now(timezone.utc) - parsedate_to_datetime(published)).total_seconds()
-            if not 0 <= age <= 14 * 86400:
+            if age < 0 or (not rule.has_date and age > 14 * 86400):
                 continue
         except (ValueError, TypeError, OverflowError):
             continue

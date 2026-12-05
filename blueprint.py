@@ -210,7 +210,12 @@ def export_blueprint(project, output_path: str | None = None) -> str:
 
     story.append(Paragraph("Narration and edit direction", styles["BlueprintSection"]))
     story.append(_paragraph(
-        "Narration delivery: warm, measured documentary voice with natural pauses. Preserve "
+        "Editorial format: host-led investigative talk show. The sourced host dialogue is the narrative "
+        "spine; evidence clips, records, HUDs and relevant illustrative B-roll support the precise point "
+        "being discussed. Preserve meaningful original evidence audio and natural host handoffs. "
+        "Use verified case references to connect the viewer to the JiN-Xd Tracker and explain the "
+        "Terminal without inventing features or public links. Narration delivery: conversational, "
+        "warm and measured, with natural pauses. Preserve "
         "the user's requested /// pause notation where useful. Let cited raw evidence play "
         "without narration when the scene cue calls for it. Apply the JiN:X'd mark consistently. "
         "Use CapCut TTS externally if desired; this app does not generate a CapCut voice.",
@@ -225,7 +230,10 @@ def export_blueprint(project, output_path: str | None = None) -> str:
     prompt = (
         "Build a documentary episode from this blueprint and only the authorized local assets. "
         "Treat every source link as a citation, not as permission to reuse linked media. Do not "
-        "invent facts or present allegations as findings. Preserve evidence playback and narration "
+        "invent facts or present allegations as findings. Assemble around the recorded host dialogue, "
+        "align visual cues to the actual spoken words, and use only relevant authorized excerpts. "
+        "Exclude unrelated third-party presenter segments and advertisements; preserve attribution. "
+        "Preserve evidence playback and narration "
         "pause cues; do not talk over evidence when a cue requests clean audio. Keep JiN:X'd "
         "branding consistent. Flag missing rights, unsupported claims, and timing gaps for human "
         "review. Do not publish, upload, or delete source material without explicit approval."

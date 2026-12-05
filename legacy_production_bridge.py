@@ -470,6 +470,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         scene["duration"]=duration or scene["duration"]
         segments=choose_segments(scene,media,scene["duration"],used)
         covered=sum(s["duration"] for s in segments)
+        report["stage"]="source_acquisition";checkpoint()
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
             segments+=record_visuals(scene,records,project,engine,work/"source_exhibits",max(0,scene["duration"]-covered),used_records)
         covered=sum(s["duration"] for s in segments)
@@ -586,20 +587,27 @@ def build_private(project, config, media, records, voice_parts, work, progress):
 def build(project_root, progress=print):
     project=Project.load(str(project_root))
     if not project.scenes:raise ValueError("Draft the chosen case before building its media.")
-    config=preflight()
-    if not all(config["tools"].values()):raise RuntimeError("Missing FFmpeg, ffprobe or yt-dlp: "+str(config["tools"]))
-    folder=Path(config["scripts"])
-    runtime=load_legacy(folder,"studio_runtime")
-    agent=load_legacy(folder,"jinxd_construction_agent_v13_hardened")
-    voices=load_legacy(folder,"runway_narration")
     work=project.root/"auto_builds"/(datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid4().hex[:6])
     work.mkdir(parents=True)
-    cache=project.root/"auto_source_cache";cache.mkdir(exist_ok=True)
-    report={"status":"running","private_only":True,"errors":[],"media":[],"work":str(work),"preflight":config}
     destination=work/"build_report.json"
+    report={"status":"running","stage":"preflight","private_only":True,"errors":[],"media":[],
+            "work":str(work),"report_path":str(destination),"preflight":None}
     def checkpoint():save_json(destination,report)
     checkpoint()
     try:
+        progress("Checking local production runtime and media tools.")
+        config=preflight()
+        report["preflight"]=config
+        checkpoint()
+        if not all(config["tools"].values()):
+            raise RuntimeError("Missing FFmpeg, ffprobe or yt-dlp: "+str(config["tools"]))
+        folder=Path(config["scripts"])
+        report["stage"]="load_runtime";checkpoint()
+        runtime=load_legacy(folder,"studio_runtime")
+        agent=load_legacy(folder,"jinxd_construction_agent_v13_hardened")
+        voices=load_legacy(folder,"runway_narration")
+        cache=project.root/"auto_source_cache";cache.mkdir(exist_ok=True)
+        report["stage"]="code_validation";checkpoint()
         from production_validation import validate_code
         progress("Automatic validation · running local production tests.")
         report["code_validation"]=validate_code(Path(__file__).resolve().parent,work/"unit_tests.log")
@@ -630,6 +638,7 @@ def build(project_root, progress=print):
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
+        report["stage"]="narration";checkpoint()
         parts=[]
         try:parts=synthesize(project,config,voices,progress)
         except Exception as exc:report["errors"].append("Local approved voice generation: "+str(exc))
@@ -639,6 +648,7 @@ def build(project_root, progress=print):
             from production_fulfillment import apply_manifest
             voice_manifest={"approved":True,"visuals":[],"voices":[{**p,"rights_status":"owned","approved_voice":True} for p in parts]}
             apply_manifest(project,voice_manifest,project.root)
+        report["stage"]="private_render";checkpoint()
         result=build_private(project,config,report["media"],records,parts,work,progress)
         report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"))
         report["errors"].extend(result["errors"])
@@ -649,9 +659,9 @@ def build(project_root, progress=print):
             project.save()
     except Exception as exc:
         report["status"]="incomplete";report["errors"].append(str(exc))
+    if report["status"]!="incomplete":report["stage"]="finished"
     checkpoint()
-    report["report_path"]=str(destination)
-    progress("Private production pass finished: "+report["status"])
+    progress("Private production pass finished: "+report["status"]+" · "+str(destination))
     return report
 
 def main():
@@ -660,7 +670,10 @@ def main():
     p.add_argument("--project")
     args=p.parse_args()
     if args.preflight:print(json.dumps(preflight(),indent=2))
-    elif args.project:print(json.dumps(build(args.project),indent=2,default=str))
+    elif args.project:
+        result=build(args.project)
+        print(json.dumps(result,indent=2,default=str))
+        return 1 if result["status"]=="incomplete" else 0
     else:p.error("Choose --preflight or --project.")
 
-if __name__=="__main__":main()
+if __name__=="__main__":sys.exit(main())

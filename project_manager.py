@@ -21,7 +21,7 @@ ASSET_RIGHTS_STATUSES = {
 NARRATION_SPEAKERS = {"karma", "anon", "justice"}
 AUDIO_SPEAKER_ROLES = NARRATION_SPEAKERS | {"evidence", "music"}
 SCENE_SECTION_TYPES = {
-    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute",
+    "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook",
 }
 PUBLIC_RELEASE_STATUSES = {
     "unreviewed", "public_safe", "redaction_required", "private_archive",
@@ -246,7 +246,7 @@ class Project:
         section_type = str(section_type).strip().lower()
         if section_type not in SCENE_SECTION_TYPES:
             raise ValueError(
-                "Scene type must be host_exchange, case_breakdown, evidence_pause, or victim_tribute."
+                "Scene type must be why_watch_hook, host_exchange, case_breakdown, evidence_pause, or victim_tribute."
             )
 
         scene = {

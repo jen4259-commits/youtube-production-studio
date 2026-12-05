@@ -1084,6 +1084,7 @@ class ProductionStudio(QMainWindow):
             self.scene_speaker_selector.addItem(speaker, speaker.lower())
         self.scene_section_selector = QComboBox()
         self.scene_section_selector.addItem("Host conversation", "host_exchange")
+        self.scene_section_selector.addItem("Why watch — 30-second case hook", "why_watch_hook")
         self.scene_section_selector.addItem("Case breakdown", "case_breakdown")
         self.scene_section_selector.addItem("Evidence / pause", "evidence_pause")
         self.scene_section_selector.addItem("Victim tribute", "victim_tribute")
@@ -3101,9 +3102,9 @@ class ProductionStudio(QMainWindow):
         )
         missing_broll = len(plan["unmatched_scenes"])
         summary = (
-            f"V13.6 will sequence the Karma intro → Justice handoff, "
+            f"V13.6 will sequence the selected host opening, case-specific Why Watch hook, "
             f"{len(plan['scenes'])} reviewed scenes, one episode-rotated synced break-in, "
-            "the Case Tracker/ad-break clips, and the trio outro.\n\n"
+            "the Case Tracker/ad-break clips, and the selected approved outro.\n\n"
             f"{sum(1 for entry in plan['sequence'] if entry['kind'] == 'scene' and entry.get('broll'))} "
             f"scenes have topic-matched landscape B-roll; {missing_broll} remain without a match "
             "and will use an already-cleared scene asset or a footage-needed placeholder.\n\n"

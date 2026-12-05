@@ -255,6 +255,59 @@ def select_opening_pair(host_root: Path, episode_number: int, requested_id=None)
         raise ProductionMediaError(f"Invalid opening-pair manifest: {exc}") from exc
 
 
+def validate_episode_hook(scenes):
+    """The sourced, episode-specific hook is the first editorial scene."""
+    hooks = [scene for scene in scenes if scene.get("section_type") == "why_watch_hook"]
+    if len(hooks) != 1 or not scenes or scenes[0] is not hooks[0]:
+        raise ProductionMediaError("Add exactly one episode-specific Why Watch hook as the first blueprint scene.")
+    hook = hooks[0]
+    try:
+        duration = float(hook.get("duration", 0))
+    except (TypeError, ValueError) as exc:
+        raise ProductionMediaError("Why Watch hook duration must be numeric.") from exc
+    if not 28 <= duration <= 32:
+        raise ProductionMediaError("Why Watch hook must run about 30 seconds (28–32 seconds). Adjust narration and timing.")
+    if not hook.get("source_ids"):
+        raise ProductionMediaError("Why Watch hook needs linked case evidence.")
+    return hook
+
+
+def select_outro(host_root: Path, episode_number: int, requested_id=None):
+    manifest = host_root / "outros.json"
+    if not manifest.is_file():
+        if requested_id:
+            raise ProductionMediaError("Outro selection requires outros.json.")
+        return "legacy", host_root / CLOSING_CLIPS[-1]
+    try:
+        records = json.loads(manifest.read_text(encoding="utf-8"))["outros"]
+        if not isinstance(records, list):
+            raise ValueError("outros must be a list")
+        approved = []
+        seen = set()
+        for entry in records:
+            if not isinstance(entry, dict) or entry.get("approved") is not True:
+                continue
+            key = str(entry["id"]).strip()
+            relative = Path(entry["path"])
+            path = (host_root / relative).resolve()
+            if not key or key in seen:
+                raise ValueError("Outro IDs must be nonempty and unique")
+            if relative.is_absolute() or not path.is_relative_to(host_root.resolve()) or not path.is_file():
+                raise ValueError(f"Invalid or missing outro: {relative}")
+            seen.add(key)
+            approved.append((key, path))
+        if not approved:
+            raise ValueError("No approved outros")
+        if requested_id:
+            for record in approved:
+                if record[0] == requested_id:
+                    return record
+            raise ValueError(f"Unknown or unapproved outro: {requested_id}")
+        return approved[(episode_number - 1) % len(approved)]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ProductionMediaError(f"Invalid outro manifest: {exc}") from exc
+
+
 def build_episode_plan(project, library_root: str | Path) -> dict:
     root = Path(library_root).expanduser().resolve()
     host_root = root / HOST_MEDIA_RELATIVE
@@ -264,11 +317,14 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     if not broll_root.is_dir():
         raise ProductionMediaError(f"V13.6 B-roll folder not found: {broll_root}")
 
+    validate_episode_hook(project.scenes)
     episode_number = _episode_number(project)
     pair_id, opening_paths = select_opening_pair(
         host_root, episode_number, project.case_info.get("opening_pair_id")
     )
-    segment_paths = list(opening_paths) + [host_root / name for name in CLOSING_CLIPS]
+    outro_id, outro_path = select_outro(host_root, episode_number, project.case_info.get("outro_id"))
+    closing_paths = [host_root / name for name in CLOSING_CLIPS[:-1]] + [outro_path]
+    segment_paths = list(opening_paths) + closing_paths
     breakin_path = host_root / BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)]
     segment_paths.append(breakin_path)
     segments = {}
@@ -306,9 +362,9 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
             "hud": {
                 "title": (
                     "ILLUSTRATIVE B-ROLL" if match
-                    else str(scene.get("title", "Case file")).strip()[:48]
+                    else str(scene.get("title", "Case file")).strip()
                 ),
-                "text": str(scene.get("cue", "")).strip()[:44],
+                "text": str(scene.get("cue", "")).strip(),
             },
         })
 
@@ -323,8 +379,8 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         if scenes and index == midpoint:
             sequence.append({"kind": "segment", "path": selected_breakin})
     sequence.extend(
-        {"kind": "segment", "path": str(host_root / name)}
-        for name in CLOSING_CLIPS
+        {"kind": "segment", "path": str(path)}
+        for path in closing_paths
     )
 
     all_breakins = [host_root / name for name in BREAKIN_CLIPS]
@@ -333,6 +389,8 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         "version": "13.6",
         "episode_number": episode_number,
         "opening_pair_id": pair_id,
+        "outro_id": outro_id,
+        "scenes": scenes,
         "library_root": str(root),
         "sequence": sequence,
         "segments": segments,

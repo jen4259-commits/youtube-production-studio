@@ -608,16 +608,19 @@ class ResearchClientTests(unittest.TestCase):
         self.assertEqual(scenes[0]["title"], "Opening")
 
     def test_ollama_missing_model_error_includes_pull_command(self):
-        error = HTTPError(
-            OllamaClient.CHAT_URL,
-            404,
-            "Not Found",
-            {},
-            io.BytesIO(b'{"error":"model not found"}'),
-        )
-        with patch("research.urlopen", side_effect=error):
-            with self.assertRaisesRegex(ResearchServiceError, "ollama pull qwen3:4b"):
-                OllamaClient().draft_episode(None, "Draft an outline")
+        for model in ("qwen3:4b", "qwen3:1.7b"):
+            with self.subTest(model=model), patch.dict("os.environ", {"OLLAMA_MODEL": model}):
+                error = HTTPError(
+                    OllamaClient.CHAT_URL,
+                    404,
+                    "Not Found",
+                    {},
+                    io.BytesIO(b'{"error":"model not found"}'),
+                )
+                with patch("research.urlopen", side_effect=error):
+                    with self.assertRaises(ResearchServiceError) as raised:
+                        OllamaClient().draft_episode(None, "Draft an outline")
+                    self.assertIn(f"ollama pull {model}", str(raised.exception))
 
     def test_openai_placeholder_key_is_rejected_before_network_call(self):
         client = OpenAIClient(api_key="YOUR_API_KEY")

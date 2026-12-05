@@ -1,5 +1,6 @@
 """Regression checks for source timing, ducking and HUD fitting."""
 import unittest
+from unittest.mock import patch
 import numpy as np
 from PIL import Image, ImageDraw
 from render import _source_window, _duck_gain, _hud_fit, _hud_font, _opening_notice_frame, _glass_hud_frame
@@ -51,8 +52,16 @@ class RenderQualityTests(unittest.TestCase):
                                    {"x": .7, "y": .6, "reviewed": True})
         self.assertTrue(np.any(reviewed[300:330, 640:680] != plain[300:330, 640:680]))
         np.testing.assert_array_equal(frame[100:280], reviewed[100:280])
-        # The glass fill must retain at least 88% of the original image.
-        self.assertTrue((plain[25, 30] >= 105).all())
+        # Isolate the glass background from font-dependent glyphs and shadows.
+        # Sample inside the fill, away from its hairline outline.
+        with patch.object(ImageDraw.ImageDraw, "text"):
+            glass_only = _glass_hud_frame(frame, "SOURCE", "Court document")
+        expected = Image.alpha_composite(
+            Image.new("RGBA", (1, 1), (120, 120, 120, 255)),
+            Image.new("RGBA", (1, 1), (10, 18, 28, 30)),
+        ).convert("RGB").getpixel((0, 0))
+        np.testing.assert_array_equal(glass_only[25, 30], expected)
+        self.assertTrue((glass_only[25, 30] >= 105).all())
 
 
 if __name__ == "__main__":

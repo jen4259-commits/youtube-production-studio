@@ -366,73 +366,45 @@ def _hud_fit(draw, value, font, width):
 
 
 def _opening_notice_frame(width, height):
-    """Short, restrained notice; not an official platform rating."""
+    """Black/red/white JiN-Xd house advisory, not an official classification."""
     image = Image.new("RGB", (width, height), (0, 0, 0))
     draw = ImageDraw.Draw(image)
-    lines = [
-        ("MATURE AUDIENCES", True),
-        ("May contain disturbing evidence and strong language.", False),
-        ("Legal commentary is not legal advice.", False),
-        ("Reenactments, where used, are labeled.", False),
-    ]
     scale = height / 1080
-    for index, (line, bold) in enumerate(lines):
-        font = _hud_font(max(12, round((54 if bold else 32) * scale)), bold=bold)
-        line = _hud_fit(draw, line, font, int(width * .9))
-        draw.text((width / 2, height * (.32 + index * .105)), line,
-                  font=font, anchor="mm", fill=(245, 245, 245))
+    lines = [
+        ("WARNING", .22, 76, True, (235, 35, 45)),
+        ("18+  |  MATURE AUDIENCES", .36, 48, True, (255, 255, 255)),
+        ("May contain disturbing evidence and strong language.", .51, 32, False, (255, 255, 255)),
+        ("Legal commentary is not legal advice.", .60, 32, False, (255, 255, 255)),
+        ("Reenactments, where used, are labeled.", .69, 32, False, (255, 255, 255)),
+        ("JiN-Xd editorial advisory • not an official rating", .83, 22, False, (255, 255, 255)),
+    ]
+    for line, y, size, bold, color in lines:
+        font = _hud_font(max(10, round(size * scale)), bold=bold)
+        draw.text((width / 2, height * y), _hud_fit(draw, line, font, int(width * .90)),
+                  font=font, anchor="mm", fill=color)
     return np.asarray(image)
 
 
 def _glass_hud_frame(frame, title: str, text: str):
-    """Draw a translucent, blurred upper-third card over the moving frame."""
+    """Compact edge typography; no panels, background blur, or obscuring boxes."""
     height, width = frame.shape[:2]
     scale = height / 1080.0
-    left = round(56 * scale)
-    top = round(68 * scale)
-    card_width = min(round(720 * scale), width - left * 2)
-    has_text = bool(text.strip())
-    card_height = round((96 if has_text else 62) * scale)
-    right = min(width, left + card_width)
-    bottom = min(height, top + card_height)
-    if right <= left or bottom <= top:
+    left = max(4, round(44 * scale))
+    top = max(4, round(36 * scale))
+    available = min(round(660 * scale), width - 2 * left)
+    if available <= 0:
         return frame
-
-    image = Image.fromarray(frame).convert("RGBA")
-    bounds = (left, top, right, bottom)
-    glass = image.crop(bounds).filter(
-        ImageFilter.GaussianBlur(radius=max(2, round(10 * scale)))
-    )
-    overlay = Image.new("RGBA", glass.size, (14, 22, 32, 0))
-    draw = ImageDraw.Draw(overlay)
-    draw.rounded_rectangle(
-        (0, 0, glass.width - 1, glass.height - 1),
-        radius=max(8, round(14 * scale)),
-        fill=(14, 22, 32, 173),
-        outline=(225, 238, 250, 170),
-        width=max(1, round(1.5 * scale)),
-    )
-    glass.alpha_composite(overlay)
-    image.alpha_composite(glass, (left, top))
+    image = Image.fromarray(frame).convert("RGB")
     draw = ImageDraw.Draw(image)
-    title_font = _hud_font(max(11, round(23 * scale)), bold=True)
-    body_font = _hud_font(max(10, round(17 * scale)))
-    padding = round(22 * scale)
-    available = max(1, right - left - 2 * padding)
-    draw.text(
-        (left + padding, top + round(13 * scale)),
-        _hud_fit(draw, title, title_font, available),
-        fill=(255, 255, 255, 255),
-        font=title_font,
-    )
-    if has_text:
-        draw.text(
-            (left + padding, top + round(53 * scale)),
-            _hud_fit(draw, text, body_font, available),
-            fill=(224, 233, 243, 255),
-            font=body_font,
-        )
-    return np.asarray(image.convert("RGB"))
+    title_font = _hud_font(max(10, round(24 * scale)), bold=True)
+    body_font = _hud_font(max(9, round(18 * scale)))
+    stroke = max(1, round(1.8 * scale))
+    draw.text((left, top), _hud_fit(draw, title, title_font, available),
+              font=title_font, fill=(255, 255, 255), stroke_width=stroke, stroke_fill=(0, 0, 0))
+    if text.strip():
+        draw.text((left, top + round(31 * scale)), _hud_fit(draw, text, body_font, available),
+                  font=body_font, fill=(227, 237, 245), stroke_width=stroke, stroke_fill=(0, 0, 0))
+    return np.asarray(image)
 
 
 def _with_glass_hud(clip, hud):

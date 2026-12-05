@@ -5,7 +5,7 @@ Pure presentation policy; no payments, tracking, advertising requests or network
 from urllib.parse import urlsplit
 
 MESSAGES = (
-    "Apparently, Karma thinks servers run on justice and good intentions. I've checked. They don't.",
+    "Apparently, Karma thinks servers run on \"justice\" and good intentions. I've checked. They don't.",
     "The evidence is free. Unfortunately, the storage bill isn't.",
     "I asked the budget to plead the Fifth. It declined.",
     "Just checking in. No subscription required, no interrogation scheduled.",

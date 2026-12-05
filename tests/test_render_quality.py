@@ -2,7 +2,7 @@
 import unittest
 import numpy as np
 from PIL import Image, ImageDraw
-from render import _source_window, _duck_gain, _hud_fit, _hud_font
+from render import _source_window, _duck_gain, _hud_fit, _hud_font, _opening_notice_frame, _glass_hud_frame
 
 
 class RenderQualityTests(unittest.TestCase):
@@ -27,6 +27,19 @@ class RenderQualityTests(unittest.TestCase):
         font = _hud_font(22)
         fitted = _hud_fit(draw, "W" * 100, font, 150)
         self.assertLessEqual(draw.textlength(fitted, font=font), 150)
+
+    def test_opening_notice_uses_only_black_red_white_palette_and_antialiasing(self):
+        frame = _opening_notice_frame(960, 540)
+        self.assertTrue((frame[0, 0] == 0).all())
+        red = (frame[:,:,0] > 120) & (frame[:,:,0] > frame[:,:,1] * 1.5)
+        self.assertTrue(red.any())
+        self.assertTrue((frame == 255).all(axis=2).any())
+
+    def test_hud_leaves_overwhelming_majority_of_frame_untouched(self):
+        frame = np.full((540, 960, 3), 120, dtype=np.uint8)
+        changed = _glass_hud_frame(frame, "SOURCE", "Court document")
+        self.assertLess(np.any(frame != changed, axis=2).mean(), .025)
+        np.testing.assert_array_equal(frame[100:], changed[100:])
 
 
 if __name__ == "__main__":

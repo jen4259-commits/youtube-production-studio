@@ -41,3 +41,16 @@ class OllamaRecoveryTests(unittest.TestCase):
                 self.assertEqual([r["model"] for r in requests], ["qwen3:4b", "qwen3:1.7b"])
                 self.assertTrue(all(r["options"]["num_ctx"] == 4096 for r in requests))
                 self.assertTrue(all(r["keep_alive"] == 0 and r["think"] is False for r in requests))
+
+    def test_repeat_limit_changes_sampling_without_losing_sources(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"message":{"content":'{"groups":[]}'}}).encode()
+        messages = [{"role":"user","content":"source evidence"}]
+        with patch.dict("os.environ", {"OLLAMA_NUM_CTX":"8192","OLLAMA_FALLBACK_MODEL":""}):
+            with patch("research.urlopen", side_effect=[failure("prediction aborted, token repeat limit reached"),response]) as call:
+                OllamaClient(model="qwen3:1.7b")._generate_json(messages)
+                first, second = [json.loads(c.args[0].data) for c in call.call_args_list]
+                self.assertEqual(first["messages"],second["messages"])
+                self.assertEqual(first["options"]["num_ctx"],second["options"]["num_ctx"])
+                self.assertGreater(second["options"]["repeat_penalty"],1)

@@ -1,4 +1,8 @@
 import unittest
+import asyncio
+from unittest.mock import AsyncMock, Mock
+from research import ResearchServiceError
+from editorial_radar import scan
 from types import SimpleNamespace
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -37,3 +41,19 @@ class RadarTests(unittest.TestCase):
         result = rank_groups(groups,[a,b,c],preferred="Warren Sapp")
         self.assertEqual(len(result),1)
         self.assertTrue(result[0]["preferred_match"])
+
+    def test_scan_recovers_with_smaller_batches(self):
+        records = [source(str(i),f"news{i}.example", "Specific event details.") for i in range(6)]
+        for i, item in enumerate(records):
+            item.title = f"Case {i}"
+            item.published_at = "2026-12-05"
+        engine = SimpleNamespace(research_topic=AsyncMock(return_value=SimpleNamespace(sources=records,provider_errors={})))
+        client = SimpleNamespace(_generate_json=Mock(side_effect=[
+            ResearchServiceError("repeat limit"),
+            {"groups":[{"title":"Case 0","source_ids":["1"]}]},
+            {"groups":[{"title":"Case 3","source_ids":["1"]}]}
+        ]))
+        result, errors = asyncio.run(scan(engine,client,["bodycam"]))
+        self.assertEqual(len(result),2)
+        self.assertIn("grouping_1",errors)
+        self.assertEqual(client._generate_json.call_count,3)

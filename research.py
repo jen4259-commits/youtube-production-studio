@@ -1056,10 +1056,14 @@ class OllamaClient:
                 raise self._local_http_error(exc) from exc
             first_error = self._local_http_error(exc)
         retry_model = self.fallback_model or self.model
-        # Keep the context budget intact: blindly shortening it can discard evidence.
+        # Change sampling on a repetition failure; retain the full source context.
+        options = {"num_ctx": self.num_ctx}
+        if "repeat limit" in str(first_error).lower():
+            options.update(temperature=0.3, repeat_penalty=1.15, repeat_last_n=128)
+            print("[Ollama] Repetition recovery: adjusted sampling; source context retained.", flush=True)
         print(f"[Ollama] {first_error} Retrying once with {retry_model}, context {self.num_ctx}.", flush=True)
         try:
-            return self._request_json(messages, retry_model, options={"num_ctx": self.num_ctx})
+            return self._request_json(messages, retry_model, options=options)
         except HTTPError as exc:
             last_error = self._local_http_error(exc)
             raise ResearchServiceError(

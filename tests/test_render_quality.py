@@ -7,6 +7,17 @@ from render import _source_window, _duck_gain, _hud_fit, _hud_font, _opening_not
 
 
 class RenderQualityTests(unittest.TestCase):
+    def test_moviepy_resize_with_current_pillow(self):
+        from moviepy.editor import ImageClip
+        self.assertEqual(Image.ANTIALIAS, Image.Resampling.LANCZOS)
+        clip = ImageClip(np.full((48, 64, 3), 120, dtype=np.uint8)).set_duration(1)
+        resized = clip.resize(0.5)
+        try:
+            self.assertEqual(resized.get_frame(0).shape, (24, 32, 3))
+        finally:
+            resized.close()
+            clip.close()
+
     def test_source_offset_is_not_timeline_start(self):
         self.assertEqual(_source_window({"start": 90, "source_start": 12}, 30, 5), (12, 5))
         self.assertEqual(_source_window({"start": 90}, 30, 5), (0, 5))

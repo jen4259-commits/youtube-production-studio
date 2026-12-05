@@ -2,6 +2,13 @@ from __future__ import annotations
 from pathlib import Path
 import math
 import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+# MoviePy 1.0.3's Pillow resize backend uses the legacy ANTIALIAS name.
+# Pillow >= 10 removed it; LANCZOS is the same resampling filter.
+if not hasattr(Image, "ANTIALIAS"):
+    Image.ANTIALIAS = Image.Resampling.LANCZOS
+
 from moviepy.editor import (
     AudioFileClip,
     ColorClip,
@@ -10,7 +17,6 @@ from moviepy.editor import (
     ImageClip,
     VideoFileClip,
 )
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from jinxd_production import HOST_MEDIA_RELATIVE, default_library_root
 from subtitles import parse_srt
 

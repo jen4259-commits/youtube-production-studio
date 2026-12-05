@@ -1,0 +1,4 @@
+# Documentary runtime and notices
+The final V13.6 GUI render requires at least 30 minutes of picture timeline and no footage-needed placeholders. This is a structural preflight, not proof of engaging pacing or continuous picture coverage. Use relevant case material; never pad. When real footage is absent, a verified transcript may support labeled anonymous reconstruction. Existing silhouette mode is a static illustration, not an animated reenactment generator. Do not portray invented events or present recreated audio as original evidence.
+
+A six-second black opening notice precedes the case-specific cold open and identifies mature content, legal commentary not being legal advice, and labeled reenactments. This is a house notice, not an official TV-MA classification; per-case warnings, platform ratings, and accessibility still require review. The host opening and recognition follow the hook. The notice duration and narration offsets must be checked in a real render.

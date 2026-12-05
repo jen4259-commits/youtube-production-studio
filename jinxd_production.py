@@ -403,6 +403,7 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         "episode_number": episode_number,
         "opening_pair_id": pair_id,
         "opening_position": 1,
+        "opening_notice_seconds": 6.0,
         "outro_id": outro_id,
         "scenes": scenes,
         "library_root": str(root),

@@ -365,6 +365,25 @@ def _hud_fit(draw, value, font, width):
     return value.rstrip() + "…" if value else ""
 
 
+def _opening_notice_frame(width, height):
+    """Short, restrained notice; not an official platform rating."""
+    image = Image.new("RGB", (width, height), (0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    lines = [
+        ("MATURE AUDIENCES", True),
+        ("May contain disturbing evidence and strong language.", False),
+        ("Legal commentary is not legal advice.", False),
+        ("Reenactments, where used, are labeled.", False),
+    ]
+    scale = height / 1080
+    for index, (line, bold) in enumerate(lines):
+        font = _hud_font(max(12, round((54 if bold else 32) * scale)), bold=bold)
+        line = _hud_fit(draw, line, font, int(width * .9))
+        draw.text((width / 2, height * (.32 + index * .105)), line,
+                  font=font, anchor="mm", fill=(245, 245, 245))
+    return np.asarray(image)
+
+
 def _glass_hud_frame(frame, title: str, text: str):
     """Draw a translucent, blurred upper-third card over the moving frame."""
     height, width = frame.shape[:2]
@@ -528,6 +547,10 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
         asset = project.get_asset_by_id(asset_id) if asset_id else None
         start, duration = _range(item, total_duration)
         if duration <= 0:
+            continue
+        if item.get("role") == "opening_notice":
+            frame = _opening_notice_frame(width, height)
+            video_clips.append(ImageClip(frame).set_duration(duration).set_start(start))
             continue
         if item.get("role") in {"placeholder", "gap_mode"}:
             scene = next(

@@ -3352,6 +3352,18 @@ class ProductionStudio(QMainWindow):
         if not self._captions_ready_for_release():
             return
 
+        if self.project.case_info.get("jinxd_production_version") == "13.6":
+            visual_duration = max((float(item["start"]) + float(item["duration"])
+                                   for item in self.project.timeline
+                                   if item.get("role") in {"video", "gap_mode", "production_interstitial", "opening_notice", "placeholder"}), default=0.0)
+            if visual_duration < 1800 or any(item.get("role") == "placeholder" for item in self.project.timeline):
+                QMessageBox.warning(self, "Production not ready",
+                    "The finished episode needs at least 30 minutes of planned picture and no footage-needed placeholders. "
+                    "Research more evidence or use verified, clearly labeled reconstruction; do not pad the runtime.")
+                return
+            if not any(item.get("role") == "opening_notice" for item in self.project.timeline):
+                QMessageBox.warning(self, "Opening notice missing", "Rebuild the production timeline before rendering.")
+                return
         output_path = str(Path(self.project.root) / "output" / "final_video.mp4")
 
         try:

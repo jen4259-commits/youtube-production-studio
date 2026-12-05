@@ -476,6 +476,12 @@ class Project:
         scene_cursor = 0.0
         insertion_boundaries = []
         scene_starts = {}
+        notice_duration = float(plan.get("opening_notice_seconds", 0))
+        if notice_duration:
+            if not math.isfinite(notice_duration) or not 5 <= notice_duration <= 10:
+                raise ValueError("Opening notice must be between five and ten seconds.")
+            timeline.append({"start": 0.0, "duration": notice_duration, "role": "opening_notice"})
+            insertion_boundaries.append((0.0, notice_duration))
 
         for entry_index, entry in enumerate(plan["sequence"]):
             if entry["kind"] == "segment":
@@ -564,7 +570,7 @@ class Project:
             start = float(item["start"])
             duration = float(item["duration"])
             if item.get("role") not in VOICEOVER_ROLES:
-                item["start"] = start
+                item["start"] = start + notice_duration
                 timeline.append(item)
                 continue
 

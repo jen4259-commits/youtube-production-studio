@@ -27,3 +27,17 @@ class OllamaRecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ResearchServiceError, "runner stopped"):
                 OllamaClient(model="qwen3:4b")._generate_json([])
             self.assertEqual(call.call_count, 2)
+
+    def test_context_bounded_from_first_request_and_local_fallback(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "message": {"content": '{"scenes": []}'}
+        }).encode()
+        with patch.dict("os.environ", {"OLLAMA_NUM_CTX": "4096",
+                                      "OLLAMA_FALLBACK_MODEL": "qwen3:1.7b"}):
+            with patch("research.urlopen", side_effect=[failure("signal: killed"), response]) as call:
+                OllamaClient(model="qwen3:4b")._generate_json([])
+                requests = [json.loads(item.args[0].data) for item in call.call_args_list]
+                self.assertEqual([r["model"] for r in requests], ["qwen3:4b", "qwen3:1.7b"])
+                self.assertTrue(all(r["options"]["num_ctx"] == 4096 for r in requests))
+                self.assertTrue(all(r["keep_alive"] == 0 and r["think"] is False for r in requests))

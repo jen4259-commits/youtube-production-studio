@@ -1041,19 +1041,25 @@ class OllamaClient:
 
     def __init__(self, model: str | None = None, timeout: int = 180):
         self.model = model or os.environ.get("OLLAMA_MODEL", "qwen3:4b")
+        self.fallback_model = os.environ.get("OLLAMA_FALLBACK_MODEL", "").strip()
+        self.num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", "8192"))
+        if not 2048 <= self.num_ctx <= 32768:
+            raise ValueError("OLLAMA_NUM_CTX must be between 2048 and 32768.")
         self.timeout = timeout
 
     def _generate_json(self, messages):
         # A local runner failure is not a reason to silently switch to a paid API.
         try:
-            return self._request_json(messages, self.model)
+            return self._request_json(messages, self.model, options={"num_ctx": self.num_ctx})
         except HTTPError as exc:
             if exc.code not in {500, 502, 503}:
                 raise self._local_http_error(exc) from exc
             first_error = self._local_http_error(exc)
-        print(f"[Ollama] {first_error} Retrying once with an explicit context limit.", flush=True)
+        retry_model = self.fallback_model or self.model
+        # Keep the context budget intact: blindly shortening it can discard evidence.
+        print(f"[Ollama] {first_error} Retrying once with {retry_model}, context {self.num_ctx}.", flush=True)
         try:
-            return self._request_json(messages, self.model, options={"num_ctx": 8192})
+            return self._request_json(messages, retry_model, options={"num_ctx": self.num_ctx})
         except HTTPError as exc:
             last_error = self._local_http_error(exc)
             raise ResearchServiceError(
@@ -1081,7 +1087,10 @@ class OllamaClient:
         )
 
     def _request_json(self, messages, model, options=None):
-        body = {"model": model, "messages": messages, "format": "json", "stream": False}
+        body = {"model": model, "messages": messages, "format": "json", "stream": False,
+                "keep_alive": 0}
+        if model.lower().startswith("qwen3:"):
+            body["think"] = False
         if options:
             body["options"] = options
         request = Request(

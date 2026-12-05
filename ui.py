@@ -3,6 +3,7 @@ import asyncio
 import mimetypes
 import math
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 from dataclasses import asdict
@@ -11,7 +12,7 @@ import re
 from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 
-from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QUrl, Qt, pyqtSignal
+from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QTimer, QUrl, Qt, pyqtSignal
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from moviepy.editor import AudioFileClip
@@ -33,6 +34,8 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QProgressDialog,
+    QProgressBar,
+    QSizePolicy,
     QPushButton,
     QFileDialog,
     QScrollArea,
@@ -671,7 +674,9 @@ class ProductionStudio(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("YouTube Production Studio")
-        self.resize(1300, 900)
+        screen = QApplication.primaryScreen()
+        available = screen.availableGeometry() if screen else None
+        self.resize(min(1280, available.width() - 32), min(760, available.height() - 40)) if available else self.resize(1100, 720)
         self.setStyleSheet(APP_STYLESHEET)
 
         self.project = None
@@ -715,13 +720,35 @@ class ProductionStudio(QMainWindow):
         quick_bar.addWidget(urgent_btn)
         root_layout.addLayout(quick_bar)
 
+        # Always visible, outside both tabs and every scrolling workflow page.
+        activity_row = QHBoxLayout()
+        self.activity_label = QLabel("READY · Open a case or run Keyword Radar")
+        self.activity_label.setObjectName("workflowRail")
+        self.activity_label.setMinimumWidth(0)
+        self.activity_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        activity_row.addWidget(self.activity_label, 1)
+        self.activity_progress = QProgressBar()
+        self.activity_progress.setRange(0, 0)
+        self.activity_progress.setTextVisible(False)
+        self.activity_progress.setFixedSize(80, 8)
+        self.activity_progress.hide()
+        activity_row.addWidget(self.activity_progress)
+        details_btn = QPushButton("Job details")
+        details_btn.clicked.connect(self.show_activity_details)
+        activity_row.addWidget(details_btn)
+        root_layout.addLayout(activity_row)
+
         self.tabs = QTabWidget()
         root_layout.addWidget(self.tabs)
 
-        editor_page = QWidget()
+        editor_page = QScrollArea()
+        editor_page.setWidgetResizable(True)
+        editor_page.setFrameShape(QScrollArea.Shape.NoFrame)
+        editor_content = QWidget()
+        editor_page.setWidget(editor_content)
         self.editor_page = editor_page
         self.tabs.addTab(editor_page, "Timeline editor")
-        self.main_layout = QVBoxLayout(editor_page)
+        self.main_layout = QVBoxLayout(editor_content)
         self.main_layout.setContentsMargins(14, 14, 14, 14)
         self.main_layout.setSpacing(12)
 
@@ -830,13 +857,52 @@ class ProductionStudio(QMainWindow):
 
         self.status = QTextEdit()
         self.status.setReadOnly(True)
+        self.status.setMinimumHeight(65)
+        self.status.setMaximumHeight(130)
         self.main_layout.addWidget(self.status)
         self._build_research_tab()
+        self._active_since = None
+        self.activity_timer = QTimer(self)
+        self.activity_timer.timeout.connect(self.refresh_activity)
+        self.activity_timer.start(500)
+        self.refresh_activity()
         self.tabs.setCurrentIndex(1)
         self.ai_instruction_input.setFocus()
 
     def log(self, msg: str):
         self.status.append(msg)
+
+    def refresh_activity(self):
+        active = [task for task in self.fetch_tasks if getattr(task, "signals", None) is not None]
+        detail = self.research_status.text()
+        if active:
+            if self._active_since is None:
+                self._active_since = time.monotonic()
+            elapsed = int(time.monotonic() - self._active_since)
+            prefix = f"WORKING · {elapsed // 60:02d}:{elapsed % 60:02d} · "
+            self.activity_progress.show()
+        else:
+            self._active_since = None
+            prefix = "STATUS · "
+            self.activity_progress.hide()
+        compact = " ".join(detail.split())
+        self.activity_label.setToolTip(detail)
+        self.activity_label.setText(self.activity_label.fontMetrics().elidedText(
+            prefix + compact, Qt.TextElideMode.ElideRight, max(100, self.activity_label.width() - 38)))
+
+    def show_activity_details(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("JiN-Xd · Job details")
+        dialog.resize(700, 440)
+        layout = QVBoxLayout(dialog)
+        detail = QTextEdit()
+        detail.setReadOnly(True)
+        detail.setPlainText(self.research_status.text() + "\n\n" + self.status.toPlainText())
+        layout.addWidget(detail)
+        close = QPushButton("Close")
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec()
 
     def update_workflow_stepper(self, *_):
         index = self.workflow_stack.currentIndex()
@@ -921,18 +987,16 @@ class ProductionStudio(QMainWindow):
             step_content = QWidget()
             step_layout = QVBoxLayout(step_content)
             step_layout.setContentsMargins(8, 8, 8, 8)
-            step_layout.setSpacing(12)
+            step_layout.setSpacing(10)
+            step_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
             step_scroll.setWidget(step_content)
             step_page_layout.addWidget(step_scroll)
             self.workflow_stack.addWidget(step_page)
             self.workflow_step_layouts.append(step_layout)
-        page_layout.addWidget(self.workflow_stack, 1)
-
+        # The status text is mirrored in the persistent top activity rail.
         self.research_status = QLabel(
-            "Search returns source records and links; it does not download footage."
-        )
-        self.research_status.setWordWrap(True)
-        page_layout.addWidget(self.research_status)
+            "Ready to research. Retrieved links require review.", self)
+        self.research_status.hide()
 
         nav_row = QHBoxLayout()
         self.workflow_back_btn = QPushButton("← Previous step")
@@ -945,6 +1009,7 @@ class ProductionStudio(QMainWindow):
         self.workflow_next_btn.clicked.connect(self.next_workflow_step)
         nav_row.addWidget(self.workflow_next_btn)
         page_layout.addLayout(nav_row)
+        page_layout.addWidget(self.workflow_stack, 1)
         self.workflow_stack.currentChanged.connect(self.update_workflow_stepper)
         self.update_workflow_stepper()
 
@@ -959,7 +1024,11 @@ class ProductionStudio(QMainWindow):
 
         case_group = QGroupBox("01 · Case and episode")
         case_group.setObjectName("stepCaseCard")
+        case_group.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         case_form = QFormLayout(case_group)
+        case_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        case_form.setFormAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        case_form.setVerticalSpacing(9)
         self.case_name_input = QLineEdit()
         self.episode_name_input = QLineEdit()
         self.case_status_input = QLineEdit()
@@ -2502,8 +2571,7 @@ class ProductionStudio(QMainWindow):
             )
         else:
             self.research_status.setText(
-                "Running your prompt: searching public registries, retrieving source text, drafting scenes, "
-                "organizing the edit, and rendering a review preview."
+                "Researching case records and drafting scenes locally. A preview is generated only if the storyboard is fulfilled."
             )
         self.fetch_pool.start(task)
 
@@ -2702,12 +2770,13 @@ class ProductionStudio(QMainWindow):
         self.research_status.setText(status)
         self.log(status)
         if added_scenes:
+            self.workflow_stack.setCurrentIndex(4)
             report = write_report(self.project)
             if not compile_only and not report["preview_blockers"]:
                 self.start_episode_preview_render()
             elif not compile_only:
                 detail = "\n".join(report["preview_blockers"])
-                self.research_status.setText(status + " | Storyboard awaiting assets: " + detail)
+                self.research_status.setText("DRAFT INCOMPLETE · " + status + " | Storyboard awaiting assets: " + detail)
                 self.log(detail)
                 QMessageBox.information(self, "Storyboard saved — not a completed video",
                     detail + "\n\nUse Fill storyboard for a reviewed asset manifest. Worklist saved in production_fulfillment.json.")

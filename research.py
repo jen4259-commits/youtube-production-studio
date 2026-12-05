@@ -1044,44 +1044,66 @@ class OllamaClient:
         self.timeout = timeout
 
     def _generate_json(self, messages):
+        # A local runner failure is not a reason to silently switch to a paid API.
+        try:
+            return self._request_json(messages, self.model)
+        except HTTPError as exc:
+            if exc.code not in {500, 502, 503}:
+                raise self._local_http_error(exc) from exc
+            first_error = self._local_http_error(exc)
+        print(f"[Ollama] {first_error} Retrying once with an explicit context limit.", flush=True)
+        try:
+            return self._request_json(messages, self.model, options={"num_ctx": 8192})
+        except HTTPError as exc:
+            last_error = self._local_http_error(exc)
+            raise ResearchServiceError(
+                f"{first_error} Retry failed: {last_error}. "
+                "Check Ollama server logs and available memory; use an installed local model."
+            ) from exc
+
+    def _local_http_error(self, exc):
+        if exc.code == 404:
+            return ResearchServiceError(
+                f"Ollama could not find model '{self.model}'. Install Ollama, then run "
+                f"`ollama pull {self.model}` and retry."
+            )
+        if exc.code == 429:
+            return ResearchServiceError("Ollama is busy loading or generating a response.")
+        detail = ""
+        try:
+            body = json.loads(exc.read(8192).decode("utf-8", errors="replace"))
+            detail = " ".join(str(body.get("error", "")).split())[:600]
+        except (AttributeError, OSError, ValueError, TypeError):
+            pass
+        return ResearchServiceError(
+            f"Ollama local model '{self.model}' request failed with HTTP {exc.code}."
+            + (f" Runner reported: {detail}" if detail else "")
+        )
+
+    def _request_json(self, messages, model, options=None):
+        body = {"model": model, "messages": messages, "format": "json", "stream": False}
+        if options:
+            body["options"] = options
         request = Request(
             self.CHAT_URL,
-            data=json.dumps({
-                "model": self.model,
-                "messages": messages,
-                "format": "json",
-                "stream": False,
-            }).encode("utf-8"),
-            headers={
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
             method="POST",
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-        except HTTPError as exc:
-            if exc.code == 404:
-                raise ResearchServiceError(
-                    f"Ollama could not find model '{self.model}'. Install Ollama, then run "
-                    f"`ollama pull {self.model}` and retry."
-                ) from exc
-            if exc.code == 429:
-                raise ResearchServiceError(
-                    "Ollama is busy loading or generating a response. Wait briefly and retry."
-                ) from exc
-            raise ResearchServiceError(
-                f"Ollama local model request failed with HTTP {exc.code}."
-            ) from exc
+        except HTTPError:
+            raise
         except URLError as exc:
             raise ResearchServiceError(
-                "Cannot connect to Ollama at http://127.0.0.1:11434. Install and start Ollama, "
-                f"then retry. ({exc.reason})"
+                "Cannot connect to Ollama at http://127.0.0.1:11434. "
+                f"Start Ollama and retry. ({exc.reason})"
             ) from exc
         except (TimeoutError, OSError, json.JSONDecodeError) as exc:
             raise ResearchServiceError(f"Ollama local model request failed: {exc}") from exc
-
+        if payload.get("done_reason") == "length":
+            raise ResearchServiceError("Ollama exhausted its output limit; draft in shorter sections.")
         try:
             content = payload["message"]["content"]
             result = json.loads(content)

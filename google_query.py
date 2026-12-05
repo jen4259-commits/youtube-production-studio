@@ -41,7 +41,7 @@ def record_date(value):
         except (ValueError,TypeError,OverflowError):return None
 
 def has_operators(query):
-    return bool(re.search(r'["()]|\b(?:OR|AND|NOT)\b|(?:^|\s)-\S|\b(?:site|filetype|intitle|inurl|after|before):',str(query),re.I))
+    return bool(re.search(r'["()]|\b(?:OR|AND|NOT)\b|(?:^|\s)-\S|\b(?i:site|filetype|intitle|inurl|after|before):',str(query)))
 
 class SearchQuery:
     """Implicit AND; uppercase OR/AND/NOT, minus exclusions, grouped expressions,
@@ -82,7 +82,15 @@ class SearchQuery:
                 if self.peek() in (None,")","OR","AND"):raise ValueError("AND needs a following term.")
             nodes.append(self._atom())
         if not nodes:raise ValueError("Missing search term.")
-        return nodes[0] if len(nodes)==1 else ("and",*nodes)
+        # Canonicalize contiguous unquoted words together, so New York City
+        # and body camera are concept aliases, not three/two unrelated words.
+        merged=[]
+        for node in nodes:
+            if merged and merged[-1][0]=="word" and node[0]=="word":
+                merged[-1]=("word",merged[-1][1]+" "+node[1])
+            else:
+                merged.append(node)
+        return merged[0] if len(merged)==1 else ("and",*merged)
 
     def _atom(self):
         value=self.take()
@@ -107,6 +115,20 @@ class SearchQuery:
         if value.startswith('"') and value.endswith('"'):
             return ("phrase",normalize(value[1:-1]))
         return ("word",value)
+
+    def registry_text(self):
+        # Registry APIs often do not understand web operators. Retrieve on
+        # positive terms; apply the complete original expression afterwards.
+        def collect(node):
+            kind,*args=node
+            if kind in {"and","or"}:
+                return [v for child in args for v in collect(child)]
+            if kind in {"word","phrase"}:
+                return [args[0]]
+            if kind=="filter" and args[0]=="intitle":
+                return [args[1]]
+            return []
+        return " ".join(dict.fromkeys(collect(self.tree)))
 
     def matches(self, record):
         title=str(getattr(record,"title","") or "")

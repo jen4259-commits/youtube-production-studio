@@ -127,3 +127,10 @@ class RadarTests(unittest.TestCase):
         from editorial_radar import preferred_queries
         q='NYC subway (killing OR stabbing) -reaction after:2026-12-01'
         self.assertEqual(preferred_queries(q),[q])
+
+    def test_unquoted_multiword_concepts_match_aliases(self):
+        from google_query import SearchQuery
+        q=SearchQuery("New York City subway killing")
+        self.assertTrue(q.matches(SimpleNamespace(title="Deadly attack on Manhattan MTA platform")))
+        self.assertTrue(SearchQuery("body camera").matches(SimpleNamespace(title="Bodycam footage released")))
+        self.assertEqual(SearchQuery('NYC subway -podcast site:gov after:2026-12-01').registry_text(),"NYC subway")

@@ -42,8 +42,8 @@ def preferred_queries(preferred):
     if not preferred.strip():
         return []
     if not is_topic(preferred):
-        # Unquoted first; an exact phrase is a secondary precision query.
-        return [preferred.strip(), preferred.strip()+" arrest court police", f'"{preferred.strip()}"']
+        # No automatic quoting; only producer-supplied quotes are literal.
+        return [preferred.strip(), preferred.strip()+" arrest court police"]
     return expand_topic(preferred)
 
 def mentions(source, preferred):
@@ -126,10 +126,21 @@ async def scan(engine, client, keywords, preferred="", existing_titles=()):
         print(f"[Radar] searching {term}", flush=True)
         report = await engine.research_topic(term, providers=["recent_news"], rows_per_provider=6)
         errors.update({f"{term}: {key}": value for key, value in report.provider_errors.items()})
-        for s in report.sources:
-            if (s.content.strip() and not GUIDE_TITLE.search(s.title)
-                and (not rule.explicit or rule.matches(s))):
-                records[s.source_id] = s
+        accepted = [s for s in report.sources if s.content.strip() and not GUIDE_TITLE.search(s.title)
+                    and (not rule.explicit or rule.matches(s))]
+        if not accepted and rule.explicit and rule.registry_text():
+            # Use public document registries when news RSS cannot satisfy a
+            # filtered query, retaining exactly the same local conditions.
+            try:
+                fallback = await engine.research_topic(rule.registry_text(),
+                    providers=["documentcloud","muckrock","internet_archive","gdelt"], rows_per_provider=3)
+                errors.update({f"{term}: registry {key}": value for key,value in fallback.provider_errors.items()})
+                accepted.extend(s for s in fallback.sources if s.content.strip()
+                    and not GUIDE_TITLE.search(s.title) and rule.matches(s))
+            except Exception as exc:
+                errors[f"{term}: registry fallback"] = str(exc)
+        for s in accepted:
+            records[s.source_id] = s
         if len(records) >= 18:
             break
     sources = sorted(records.values(), key=lambda s: not mentions(s, preferred))[:18]

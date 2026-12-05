@@ -589,7 +589,7 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             visual = _with_glass_hud(visual, item.get("hud"))
             video_clips.append(visual)
 
-            if source.audio is not None:
+            if source.audio is not None and not item.get("mute_source", False):
                 if role == "production_interstitial":
                     audio_clips.append(
                         source.audio.subclip(offset, offset + clip_duration).set_start(start)

@@ -51,6 +51,7 @@ from PyQt6.QtWidgets import (
 from blueprint import export_blueprint
 from production_fulfillment import write_report, runtime_floor, apply_manifest, voice_parts
 from research_handoff import preserve_result, load_result
+from legacy_production_bridge import build as build_automatic_episode
 from delivery_tools import write_receipt, verify_receipt
 from editorial_radar import scan as scan_radar, queue_candidates, DEFAULT_KEYWORDS, release_plan
 from research import OllamaClient
@@ -505,6 +506,19 @@ class _SummaryTask(_BackgroundTask):
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
+class _AutoBuildTask(_BackgroundTask):
+    def __init__(self, project_root):
+        super().__init__()
+        self.project_root = project_root
+
+    def run(self):
+        try:
+            report = build_automatic_episode(self.project_root, self.signals.stage.emit)
+            self.signals.completed.emit((self.project_root, report))
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
 class _FulfillmentTask(_BackgroundTask):
     def __init__(self, project_root, manifest_path):
         super().__init__()
@@ -719,6 +733,10 @@ class ProductionStudio(QMainWindow):
         fill_btn = QPushButton("Fill storyboard")
         fill_btn.clicked.connect(self.fill_storyboard)
         quick_bar.addWidget(fill_btn)
+        auto_btn = QPushButton("Build episode")
+        auto_btn.setObjectName("primaryButton")
+        auto_btn.clicked.connect(self.start_automatic_build)
+        quick_bar.addWidget(auto_btn)
         urgent_btn = QPushButton("Urgent report")
         urgent_btn.clicked.connect(self.approve_urgent_report)
         quick_bar.addWidget(urgent_btn)
@@ -2395,7 +2413,7 @@ class ProductionStudio(QMainWindow):
         self.refresh_scenes()
 
     def start_keyword_radar(self):
-        if any(isinstance(t, (_RadarTask, _EpisodeResearchTask)) for t in self.fetch_tasks):
+        if any(isinstance(t, (_RadarTask, _EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
             QMessageBox.information(self, "Research active", "A discovery or research job is already running.")
             return
         raw = self.quick_prompt_input.text().strip()
@@ -2444,6 +2462,53 @@ class ProductionStudio(QMainWindow):
         self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
         self.tabs.setCurrentIndex(1)
         self.research_and_build_episode()
+
+    def start_automatic_build(self):
+        if self.fetch_tasks:
+            QMessageBox.information(self, "Job active", "Finish the current job before building.")
+            return
+        if self.project is None or not self.project.scenes:
+            QMessageBox.information(self, "Select a case", "Choose a case in Keyword Radar or open a drafted episode first. The builder acquires its own footage and generates approved local voices.")
+            return
+        self.project.save()
+        task = _AutoBuildTask(str(self.project.root.resolve()))
+        task.signals.stage.connect(self.research_status.setText)
+        task.signals.stage.connect(self.log)
+        task.signals.completed.connect(self.finish_automatic_build)
+        task.signals.failed.connect(self.fail_automatic_build)
+        task.signals.completed.connect(lambda _: self._release_fetch_task(task))
+        task.signals.failed.connect(lambda _: self._release_fetch_task(task))
+        self.fetch_tasks.append(task)
+        self.tabs.setEnabled(False)
+        self.research_status.setText("Building episode: finding original V13.6 runtime and discovering case footage.")
+        self.fetch_pool.start(task)
+
+    def finish_automatic_build(self, result):
+        self.tabs.setEnabled(True)
+        root, report = result
+        if self.project is not None and str(self.project.root.resolve()) == root:
+            self.project = Project.load(root)
+            self.refresh_assets()
+            self.refresh_timeline()
+            self.refresh_scenes()
+        message = (f"Private production pass: {report['status']}\n"
+                   f"Acquired footage: {len(report.get('media', []))} source(s)\n"
+                   f"Measured voice parts: {len(report.get('voices', []))}\n"
+                   f"Report: {report.get('report_path','')}\n")
+        errors = report.get("errors", [])
+        if errors:
+            message += "\nOutstanding issues:\n" + "\n".join(str(e)[:300] for e in errors[:8])
+        if report.get("output"):
+            message += "\nPrivate review: " + report["output"]
+        self.research_status.setText(message)
+        self.log(message)
+        QMessageBox.information(self, "Production pass finished", message)
+
+    def fail_automatic_build(self, message):
+        self.tabs.setEnabled(True)
+        self.research_status.setText("Build stopped: " + message)
+        self.log(message)
+        QMessageBox.warning(self, "Automatic build stopped", message)
 
     def fill_storyboard(self):
         if self.project is None:
@@ -2507,7 +2572,7 @@ class ProductionStudio(QMainWindow):
         self.research_and_build_episode()
 
     def research_and_build_episode(self):
-        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
             QMessageBox.information(self, "Research active", "Wait for the current case research to finish before starting another.")
             return
         instruction = self.ai_instruction_input.text().strip() or self.quick_prompt_input.text().strip()
@@ -2587,7 +2652,7 @@ class ProductionStudio(QMainWindow):
         self.fetch_pool.start(task)
 
     def recover_research(self):
-        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
             QMessageBox.information(self, "Research active", "A research job is still running.")
             return
         if self.project is None:
@@ -3008,7 +3073,7 @@ class ProductionStudio(QMainWindow):
         )
 
     def create_project(self):
-        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
             QMessageBox.information(self, "Research active", "Keep this project open until research completes.")
             return
         name = self.project_name_input.text().strip()
@@ -3046,7 +3111,7 @@ class ProductionStudio(QMainWindow):
         self.load_case_fields()
 
     def open_project(self):
-        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+        if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
             QMessageBox.information(self, "Research active", "Keep this project open until research completes.")
             return
         project_dir = QFileDialog.getExistingDirectory(self, "Open project", "projects")

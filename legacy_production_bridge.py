@@ -1,0 +1,419 @@
+"""Connect the original V13.5/13.6 acquisition and local voice tools to the current editor.
+
+A research cut is private, separate from the release project, and never a
+verified final master. Original media, scripts and published masters are not
+overwritten. No cloud AI, paid TTS, uploads or cleanup are invoked here.
+"""
+from __future__ import annotations
+import argparse
+from collections import Counter
+import hashlib
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from project_manager import Project
+from jinxd_production import default_library_root, HOST_MEDIA_RELATIVE, probe_video, select_opening_pair, select_outro, CLOSING_CLIPS
+from source_research import SourceResearchEngine
+from production_fulfillment import digest, probe, write_report
+from narration import split_tts_text
+from subtitles import build_project_subtitles, parse_srt
+
+REQUIRED = ("studio_runtime.py", "jinxd_construction_agent_v13_hardened.py", "runway_narration.py", "faster_whisper_runner.py")
+VIDEO_SUFFIXES = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
+MAX_BYTES = 512 * 1024 * 1024
+STOP = set("about after again against also another before between could during every first from have here into just like more most other over same some story than that their them then there these they this those through time today under very want were what when where which while will with would your police video footage court case record records reported report says source investigation documentary".split())
+
+def save_json(path, data):
+    path = Path(path)
+    tmp = path.with_name(path.name + ".pending-" + uuid4().hex[:8])
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    tmp.replace(path)
+
+def file_hash(path):
+    h=hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
+    return h.hexdigest()
+
+def scripts_dir():
+    configured = os.getenv("JINXD_LEGACY_SCRIPTS","").strip()
+    choices = ([Path(configured).expanduser()] if configured else []) + [
+        Path(__file__).resolve().parent/"legacy_runtime",
+        default_library_root()/"04_Scripts_Assemblers_And_Workflows",
+        Path.home()/"Desktop"/"JiN-Xd_Production_Library"/"04_Scripts_Assemblers_And_Workflows",
+    ]
+    for folder in choices:
+        if all((folder/name).is_file() for name in REQUIRED):
+            return folder.resolve()
+    raise FileNotFoundError("Original V13.6 runtime files were not found. Set JINXD_LEGACY_SCRIPTS to 04_Scripts_Assemblers_And_Workflows or install the recovered legacy_runtime bundle.")
+
+def load_legacy(folder, name):
+    # Only explicitly resolved local, user-owned production modules are loaded.
+    path=Path(folder)/(name+".py")
+    previous=sys.modules.get(name)
+    if previous is not None:
+        if Path(previous.__file__).resolve()!=path.resolve():
+            raise RuntimeError("Legacy module name collision: "+name)
+        return previous
+    spec=importlib.util.spec_from_file_location(name,path)
+    module=importlib.util.module_from_spec(spec)
+    sys.modules[name]=module
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        sys.modules.pop(name,None)
+        raise
+    return module
+
+def preflight():
+    folder=scripts_dir()
+    root=default_library_root().resolve()
+    tools={name:shutil.which(name) for name in ("yt-dlp","ffmpeg","ffprobe")}
+    host=root/HOST_MEDIA_RELATIVE
+    runtime=Path.home()/"Library"/"Application Support"/"JiN-Xd Studio"
+    voice_python=runtime/"voice"/"bin"/"python"
+    whisper_python=Path(os.getenv("JINXD_FASTER_WHISPER_PYTHON",str(runtime/"whisper"/"bin"/"python"))).expanduser()
+    return {"scripts":str(folder),"library":str(root),"tools":tools,
+            "voice_python":str(voice_python),"voice_runtime_present":voice_python.is_file(),
+            "whisper_python":str(whisper_python),"whisper_runtime_present":whisper_python.is_file(),
+            "host_media_present":host.is_dir(),
+            "voice_samples":{role:str(host/file) for role,file in {
+              "karma":"Karma_Voice_Sample 2.wav","justice":"justice_sample 2.wav","anon":"anon_clean.wav"}.items()},
+            "legacy_sha256":{name:file_hash(folder/name) for name in REQUIRED},
+            "publication":"disabled","paid_services":"disabled"}
+
+def tokens(text):
+    return {w for w in re.findall(r"[a-z0-9]+",str(text).casefold()) if len(w)>=4 and w not in STOP}
+
+def subject_name(project):
+    name=str(project.case_info.get("case_name") or project.case_info.get("episode_name") or project.name)
+    return re.sub(r"\s*[—–-]\s*recent case coverage\s*$","",name,flags=re.I).strip()
+
+def relevant_title(subject,title):
+    wanted=tokens(subject)
+    actual=tokens(title)
+    return bool(wanted and len(wanted & actual)>=min(2,len(wanted))
+                and not re.search(r"\b(?:compilation|reaction|reacts|podcast|commentary|guide to|how to)\b",title,re.I))
+
+def safe_public_url(engine,url):
+    engine._validate_public_url(url)
+    return url
+
+def discovery(project, agent, source_engine, progress):
+    subject=subject_name(project)
+    leads={}
+    def add(url,title,parent="",direct=False):
+        if not url or url in leads: return
+        try: safe_public_url(source_engine,url)
+        except Exception: return
+        leads[url]={"url":url,"title":title,"parent_source":parent,"direct":direct,
+                    "case_match_reviewed":False,"rights_reviewed":False}
+    for source in project.sources:
+        url=source["url"]
+        candidates=list(source.get("media_candidates",[]))
+        try:
+            fetched=source_engine.fetch(url)
+            candidates += fetched.metadata.get("media_candidates",[])
+        except Exception as exc:
+            progress("Source page unavailable; retaining other leads: "+str(exc)[:150])
+        for candidate in candidates:
+            if urlsplit(candidate).path.lower().endswith(VIDEO_SUFFIXES):
+                add(candidate,source.get("title",subject),url,True)
+            elif urlsplit(candidate).hostname in {"www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com","archive.org"}:
+                add(candidate,source.get("title",subject),url)
+        if urlsplit(url).path.lower().endswith(VIDEO_SUFFIXES):
+            add(url,source.get("title",subject),url,True)
+    for suffix in (" full body camera raw footage"," full court hearing public record"," official video statement"):
+        progress("Discovering actual video sources · "+subject+suffix)
+        try:
+            for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix):
+                if relevant_title(subject,lead.get("title","")):
+                    add(lead.get("url",""),lead["title"])
+        except Exception as exc:
+            progress("Video search failed for this provider: "+str(exc)[:160])
+    return list(leads.values())[:12]
+
+def acquired_clip(lead, root, runtime, source_engine):
+    """Use original staged downloader for public video pages, direct HTTP for files."""
+    folder=Path(root)/hashlib.sha256(lead["url"].encode()).hexdigest()[:18]
+    folder.mkdir(parents=True,exist_ok=True)
+    existing=[p for p in folder.iterdir() if p.is_file() and not p.is_symlink() and p.suffix.lower() in VIDEO_SUFFIXES]
+    for p in existing:
+        try: return p,probe_video(p)
+        except Exception: continue
+    if shutil.disk_usage(folder).free<3_000_000_000+MAX_BYTES:
+        raise RuntimeError("Insufficient temporary disk space; preserve original media.")
+    if lead["direct"]:
+        path=source_engine.download_media(lead["url"],folder,"video",max_bytes=MAX_BYTES)
+        return path,probe_video(path)
+    # Reuse the recovered gather_sources transaction and validation, but bound
+    # downloads and do not execute remote components or bypass access controls.
+    def runner(command,**kwargs):
+        safe=["yt-dlp","--ignore-config","--no-playlist","--no-overwrites","--no-part",
+              "--socket-timeout","20","--retries","2","--fragment-retries","2",
+              "--max-filesize",str(MAX_BYTES),"-f","bv*[height<=720]+ba/b[height<=720]",
+              "--merge-output-format","mp4","-o",str(Path(command[command.index("-o")+1])),
+              "--",lead["url"]]
+        return runtime.run_watched(safe,timeout=120,retries=0)
+    files=runtime.gather_sources([lead["url"]],folder,runner=runner,minimum_total_seconds=0)
+    if len(files)!=1: raise ValueError("Expected one source video, not an arbitrary playlist.")
+    return files[0],probe_video(files[0])
+
+def timestamp_seconds(value):
+    h,m,s=value.replace(",",".").split(":")
+    return int(h)*3600+int(m)*60+float(s)
+
+def transcript_cues(path):
+    content=Path(path).read_text(encoding="utf-8")
+    cues=[]
+    for block in re.split(r"\r?\n\s*\r?\n",content.strip()):
+        m=re.search(r"(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})",block)
+        if m:
+            start,end=map(timestamp_seconds,m.groups())
+            text=" ".join(block[m.end():].strip().splitlines())
+            if end>start and text: cues.append({"start":start,"end":end,"text":text})
+    return cues
+
+def transcribe_clip(path, info, folder, config, runtime):
+    if not info["has_audio"]: return []
+    folder.mkdir(exist_ok=True,parents=True)
+    key=file_hash(path)[:20]
+    out=folder/(key+".srt")
+    receipt=folder/(key+".json")
+    if out.is_file() and receipt.is_file():
+        meta=json.loads(receipt.read_text())
+        if meta.get("complete") and abs(float(meta.get("end",0))-info["duration"])<=max(2,info["duration"]*.01):
+            return transcript_cues(out)
+    if out.exists() or receipt.exists():
+        # Preserve partial files; new attempt uses a different name.
+        tag=uuid4().hex[:6]; out=folder/(key+"_"+tag+".srt"); receipt=out.with_suffix(".json")
+    interpreter=Path(config["whisper_python"])
+    if not interpreter.is_file(): raise FileNotFoundError("Original local Whisper environment is missing.")
+    env=os.environ.copy()
+    env.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1")
+    runtime.run_watched([str(interpreter),str(Path(config["scripts"])/"faster_whisper_runner.py"),
+        str(path),str(out),"--model",os.getenv("JINXD_WHISPER_MODEL","small"),"--coverage",str(receipt)],
+        env=env,timeout=600,retries=0)
+    meta=json.loads(receipt.read_text())
+    if not meta.get("complete") or abs(float(meta.get("end",0))-info["duration"])>max(2,info["duration"]*.01):
+        raise ValueError("Whisper transcription did not cover the source.")
+    return transcript_cues(out)
+
+def choose_segments(scene, media, duration, used):
+    """Rank real transcript windows against the dialogue, never invent a timestamp.
+    A lexical match is a review lead, not proof of incident identity."""
+    # Recognition cannot automatically be covered with crime footage.
+    if scene.get("section_type") in {"recognition","victim_tribute"}:
+        return []
+    query=tokens(scene.get("title","")+" "+" ".join(t["text"] for t in scene.get("dialogue",[])))
+    if not query:return []
+    ranked=[]
+    for record in media:
+        for cue in record.get("cues",[]):
+            start=max(0.0,float(cue["start"])-1.0)
+            end=min(record["duration"],start+30.0)
+            if end-start<4:continue
+            text=" ".join(c["text"] for c in record["cues"] if c["start"]<end and c["end"]>start)
+            terms=query&tokens(text)
+            if len(terms)<2:continue
+            ranked.append((len(terms)/max(1,len(query)),len(terms),record["path"],start,end,record,sorted(terms)))
+    ranked.sort(key=lambda x:(-x[0],-x[1],x[2],x[3]))
+    selected=[]; remaining=float(duration)
+    for score,_,path,start,end,record,terms in ranked:
+        if remaining<=.01:break
+        take=min(remaining,end-start)
+        if any(min(start+take,b)-max(start,a)>.01 for a,b in used.get(path,[])):continue
+        selected.append({"path":path,"url":record["url"],"source_start":start,"duration":take,
+                         "matching_terms":terms,"reviewed":False})
+        used.setdefault(path,[]).append((start,start+take))
+        remaining-=take
+    return selected
+
+def synthesize(project, config, voices, progress):
+    role_files={k:Path(v) for k,v in config["voice_samples"].items()}
+    needed={t["speaker"] for s in project.scenes for t in s.get("dialogue",[])}
+    for role in needed:
+        if role not in role_files or not role_files[role].is_file():
+            raise FileNotFoundError("Approved original voice sample missing: "+role)
+    if not Path(config["voice_python"]).is_file():
+        raise FileNotFoundError("Original local MLX voice runtime missing.")
+    voices.HOST=Path(config["library"])/HOST_MEDIA_RELATIVE
+    voices.VOICE_PYTHON=Path(config["voice_python"])
+    # The exact local clone method never selects Runway or stock voices.
+    folder=project.root/"auto_voice_cache"
+    folder.mkdir(exist_ok=True)
+    jobs=[]; parts=[]
+    for scene in project.scenes:
+        for t,turn in enumerate(scene.get("dialogue",[]),1):
+            role=turn["speaker"]
+            for p,text in enumerate(split_tts_text(turn["text"]),1):
+                clean=re.sub(r"\s*///\s*"," … ",text).strip()
+                clean=re.sub(r"\bJiN-Xd\b","Jinxed",clean,flags=re.I)
+                key=hashlib.sha256((role+digest(text)+file_hash(role_files[role])+voices.QWEN_TTS_MODEL).encode()).hexdigest()[:24]
+                path=folder/(key+".mp3")
+                if not path.exists():jobs.append((clean,role,path))
+                parts.append({"scene_id":scene["id"],"turn":t,"part":p,"speaker":role,"script_sha256":digest(text),"path":str(path)})
+    progress(f"Generating {len(jobs)} exact host voice parts using original local MLX engine.")
+    prior={key:os.environ.get(key) for key in ("HF_HUB_OFFLINE","TRANSFORMERS_OFFLINE","JINXD_TTS_PROVIDER")}
+    os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",JINXD_TTS_PROVIDER="local")
+    try:
+        voices.generate_batch_clones(jobs)
+    finally:
+        for k,v in prior.items():
+            if v is None:os.environ.pop(k,None)
+            else:os.environ[k]=v
+    for part in parts:
+        part["duration"]=probe(part["path"],"audio")
+    return parts
+
+def build_private(project, config, media, voice_parts, work, progress):
+    """Render only a fully covered private review timeline, with no placeholder frames."""
+    review=Project(project.name+"_private_review",str(work/"review"))
+    review.case_info={**project.case_info,"managed_newsroom":True,"publication_hold":True,
+                      "private_review_only":True,"captions_reviewed":False}
+    review.sources=[dict(x) for x in project.sources]
+    review.scenes=[dict(s) for s in project.scenes]
+    review.script=project.script
+    review.target_duration=project.target_duration
+    report={"status":"incomplete","media":media,"scenes":[],"errors":[],"private_only":True}
+    used={}
+    for scene in review.scenes:
+        part=[v for v in voice_parts if v["scene_id"]==scene["id"]]
+        duration=sum(v["duration"] for v in part)
+        if duration<=0:
+            report["errors"].append("No measured voice for "+scene["title"])
+        scene["duration"]=duration or scene["duration"]
+        segments=choose_segments(scene,media,scene["duration"],used)
+        covered=sum(s["duration"] for s in segments)
+        report["scenes"].append({"scene_id":scene["id"],"title":scene["title"],"segments":segments,
+             "measured_narration":duration,"covered":covered,"missing_seconds":max(0,scene["duration"]-covered)})
+    # Private research cuts never substitute unrelated visuals or crime imagery for recognition.
+    if any(s["missing_seconds"]>.05 for s in report["scenes"]):
+        report["errors"].append("Some scenes lack matching visual coverage. Preserve actual downloaded footage and candidate windows; acquire suitable additional evidence or recognition visuals.")
+    if report["errors"]:
+        return report
+    host=Path(config["library"])/HOST_MEDIA_RELATIVE
+    try:
+        _, opening=select_opening_pair(host,1,None)
+        _, outro=select_outro(host,1,None)
+        closing=[host/name for name in CLOSING_CLIPS[:-1]]+[outro]
+        # Full generic synced host clips, never voiceover another host.
+        for p in [*opening,*closing]:
+            if not probe_video(p)["has_audio"]:raise ValueError("Host clip lacks synced audio: "+p.name)
+    except Exception as exc:
+        report["errors"].append("V13.6 host sequence: "+str(exc))
+        return report
+    cursor=6.0
+    review.timeline.append({"role":"opening_notice","start":0.0,"duration":6.0})
+    def host_segment(path):
+        nonlocal cursor
+        info=probe_video(path)
+        a=review.add_asset("video",str(path),duration=info["duration"],rights_status="owned",copy_to_project=False,
+                           rights_notes="Existing approved reusable JiN-Xd host library.")
+        review.timeline.append({"asset_id":a["id"],"role":"production_interstitial","start":cursor,"duration":info["duration"],"source_start":0})
+        cursor+=info["duration"]
+    for index,(scene,row) in enumerate(zip(review.scenes,report["scenes"])):
+        if index==1:
+            for p in opening:host_segment(p)
+        current=cursor
+        for seg in row["segments"]:
+            a=review.add_asset("video",seg["path"],rights_status="unverified",source_url=seg["url"],
+                               release_status="private_archive",copy_to_project=False,
+                               rights_notes="Automatically acquired private research lead; case match and rights not verified.")
+            review.timeline.append({"asset_id":a["id"],"role":"video","scene_id":scene["id"],"start":current,
+              "duration":seg["duration"],"source_start":seg["source_start"],"mute_source":True,
+              "hud":{"title":"PRIVATE RESEARCH CUT","text":urlsplit(seg["url"]).hostname or "Source pending review"}})
+            current+=seg["duration"]
+        pos=cursor
+        for part in (p for p in voice_parts if p["scene_id"]==scene["id"]):
+            a=review.add_asset("audio",part["path"],duration=part["duration"],rights_status="owned",speaker_role=part["speaker"],copy_to_project=False,
+                               rights_notes="Local clone from original approved voice sample and exact script.")
+            review.timeline.append({"asset_id":a["id"],"role":"narration","scene_id":scene["id"],
+                "start":pos,"duration":part["duration"],"source_start":0,"speaker_role":part["speaker"],
+                "turn_number":part["turn"],"part_number":part["part"],"script_sha256":part["script_sha256"]})
+            pos+=part["duration"]
+        cursor+=scene["duration"]
+    for p in closing:host_segment(p)
+    review.save()
+    build_project_subtitles(review,str(review.root))
+    output=work/"PRIVATE_RESEARCH_REVIEW.mp4"
+    progress("Rendering real-media private review cut (not a final master).")
+    from render import render_project
+    render_project(review,str(output),width=960,height=540,fps=24)
+    from delivery_tools import media_info
+    report.update(status="private_review_rendered",output=str(output),measured_media=media_info(output))
+    return report
+
+def build(project_root, progress=print):
+    project=Project.load(str(project_root))
+    if not project.scenes:raise ValueError("Draft the chosen case before building its media.")
+    config=preflight()
+    if not all(config["tools"].values()):raise RuntimeError("Missing FFmpeg, ffprobe or yt-dlp: "+str(config["tools"]))
+    folder=Path(config["scripts"])
+    runtime=load_legacy(folder,"studio_runtime")
+    agent=load_legacy(folder,"jinxd_construction_agent_v13_hardened")
+    voices=load_legacy(folder,"runway_narration")
+    work=project.root/"auto_builds"/(datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid4().hex[:6])
+    work.mkdir(parents=True)
+    cache=project.root/"auto_source_cache";cache.mkdir(exist_ok=True)
+    report={"status":"running","private_only":True,"errors":[],"media":[],"work":str(work),"preflight":config}
+    destination=work/"build_report.json"
+    def checkpoint():save_json(destination,report)
+    checkpoint()
+    try:
+        with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+            leads=discovery(project,agent,engine,progress)
+            report["leads"]=leads;checkpoint()
+            for index,lead in enumerate(leads,1):
+                progress(f"Acquiring public research source {index}/{len(leads)} · "+lead["title"][:100])
+                try:
+                    path,info=acquired_clip(lead,cache,runtime,engine)
+                    row={**lead,"path":str(path),"duration":info["duration"],"sha256":file_hash(path)}
+                    report["media"].append(row);checkpoint()
+                    progress("Transcribing retrieved source · "+path.name)
+                    row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
+                    checkpoint()
+                except Exception as exc:
+                    report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
+        if not report["media"]:
+            report["errors"].append("No usable video could be acquired from the retrieved public leads.")
+        parts=[]
+        try:parts=synthesize(project,config,voices,progress)
+        except Exception as exc:report["errors"].append("Local approved voice generation: "+str(exc))
+        report["voices"]=parts;checkpoint()
+        # Register exact generated voice parts in the editable project using its existing manifest importer.
+        if parts:
+            from production_fulfillment import apply_manifest
+            voice_manifest={"approved":True,"visuals":[],"voices":[{**p,"rights_status":"owned","approved_voice":True} for p in parts]}
+            apply_manifest(project,voice_manifest,project.root)
+        result=build_private(project,config,report["media"],parts,work,progress)
+        report.update(status=result["status"],scenes=result["scenes"])
+        report["errors"].extend(result["errors"])
+        if result.get("output"):report.update(output=result["output"],measured_media=result["measured_media"])
+    except Exception as exc:
+        report["status"]="incomplete";report["errors"].append(str(exc))
+    checkpoint()
+    report["report_path"]=str(destination)
+    progress("Private production pass finished: "+report["status"])
+    return report
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--preflight",action="store_true")
+    p.add_argument("--project")
+    args=p.parse_args()
+    if args.preflight:print(json.dumps(preflight(),indent=2))
+    elif args.project:print(json.dumps(build(args.project),indent=2,default=str))
+    else:p.error("Choose --preflight or --project.")
+
+if __name__=="__main__":main()

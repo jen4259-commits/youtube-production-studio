@@ -829,8 +829,10 @@ class SourceResearchEngine:
         if content_type in {"text/html", "application/xhtml+xml"} or "<html" in decoded[:1000].lower():
             soup = BeautifulSoup(decoded, "html.parser")
             media_candidates = []
-            for element in soup.find_all(["video", "audio", "source", "a", "img"]):
+            for element in soup.find_all(["video", "audio", "source", "a", "img", "iframe", "meta"]):
                 raw = element.get("src") or element.get("href") or ""
+                if element.name == "meta" and str(element.get("property","")).lower() in {"og:video", "og:video:url", "og:video:secure_url"}:
+                    raw = element.get("content","")
                 if not raw:
                     continue
                 candidate = urljoin(url, raw)
@@ -840,7 +842,9 @@ class SourceResearchEngine:
                     continue
                 if parsed.scheme not in {"http", "https"} or not parsed.hostname:
                     continue
-                if not parsed.path.lower().endswith((".mp4", ".mov", ".webm", ".mp3", ".wav", ".pdf", ".jpg", ".png", ".webp")):
+                direct = parsed.path.lower().endswith((".mp4", ".mov", ".webm", ".mkv", ".m4v", ".mp3", ".wav", ".pdf", ".jpg", ".png", ".webp"))
+                embedded = parsed.hostname in {"www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com","archive.org"} and (element.name == "iframe" or any(p in parsed.path for p in ("/watch","/embed/","/video/","/details/")) or parsed.hostname == "youtu.be")
+                if not (direct or embedded):
                     continue
                 if candidate not in media_candidates:
                     media_candidates.append(candidate)

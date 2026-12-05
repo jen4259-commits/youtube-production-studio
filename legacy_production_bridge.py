@@ -26,7 +26,8 @@ from jinxd_production import default_library_root, HOST_MEDIA_RELATIVE, probe_vi
 from source_research import SourceResearchEngine
 from production_fulfillment import digest, probe, write_report
 from narration import split_tts_text
-from subtitles import build_project_subtitles, parse_srt
+from subtitles import build_subtitles
+from jinxd_production import _episode_number
 
 REQUIRED = ("studio_runtime.py", "jinxd_construction_agent_v13_hardened.py", "runway_narration.py", "faster_whisper_runner.py")
 VIDEO_SUFFIXES = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
@@ -112,6 +113,7 @@ def safe_public_url(engine,url):
 def discovery(project, agent, source_engine, progress):
     subject=subject_name(project)
     leads={}
+    records=[]
     def add(url,title,parent="",direct=False):
         if not url or url in leads: return
         try: safe_public_url(source_engine,url)
@@ -124,6 +126,9 @@ def discovery(project, agent, source_engine, progress):
         try:
             fetched=source_engine.fetch(url)
             candidates += fetched.metadata.get("media_candidates",[])
+            records.append({"url":url,"title":fetched.title,"publisher":fetched.publisher,
+                            "content":fetched.content[:18000],
+                            "image_leads":fetched.metadata.get("image_leads",[])})
         except Exception as exc:
             progress("Source page unavailable; retaining other leads: "+str(exc)[:150])
         for candidate in candidates:
@@ -133,15 +138,22 @@ def discovery(project, agent, source_engine, progress):
                 add(candidate,source.get("title",subject),url)
         if urlsplit(url).path.lower().endswith(VIDEO_SUFFIXES):
             add(url,source.get("title",subject),url,True)
+    def search_runner(command, **kwargs):
+        from studio_runtime import run_watched
+        args=list(command)
+        if "--remote-components" in args:
+            i=args.index("--remote-components");del args[i:i+2]
+        args.insert(1,"--ignore-config")
+        return run_watched(args,**kwargs)
     for suffix in (" full body camera raw footage"," full court hearing public record"," official video statement"):
         progress("Discovering actual video sources · "+subject+suffix)
         try:
-            for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix):
+            for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix,runner=search_runner):
                 if relevant_title(subject,lead.get("title","")):
                     add(lead.get("url",""),lead["title"])
         except Exception as exc:
             progress("Video search failed for this provider: "+str(exc)[:160])
-    return list(leads.values())[:12]
+    return list(leads.values())[:12],records
 
 def acquired_clip(lead, root, runtime, source_engine):
     """Use original staged downloader for public video pages, direct HTTP for files."""
@@ -159,7 +171,7 @@ def acquired_clip(lead, root, runtime, source_engine):
     # Reuse the recovered gather_sources transaction and validation, but bound
     # downloads and do not execute remote components or bypass access controls.
     def runner(command,**kwargs):
-        safe=["yt-dlp","--ignore-config","--no-playlist","--no-overwrites","--no-part",
+        safe=["yt-dlp","--ignore-config","--no-playlist","--no-overwrites",
               "--socket-timeout","20","--retries","2","--fragment-retries","2",
               "--max-filesize",str(MAX_BYTES),"-f","bv*[height<=720]+ba/b[height<=720]",
               "--merge-output-format","mp4","-o",str(Path(command[command.index("-o")+1])),
@@ -209,7 +221,7 @@ def transcribe_clip(path, info, folder, config, runtime):
         raise ValueError("Whisper transcription did not cover the source.")
     return transcript_cues(out)
 
-def choose_segments(scene, media, duration, used):
+def choose_segments(scene, media, duration, used, minimum_terms=2):
     """Rank real transcript windows against the dialogue, never invent a timestamp.
     A lexical match is a review lead, not proof of incident identity."""
     # Recognition cannot automatically be covered with crime footage.
@@ -225,7 +237,7 @@ def choose_segments(scene, media, duration, used):
             if end-start<4:continue
             text=" ".join(c["text"] for c in record["cues"] if c["start"]<end and c["end"]>start)
             terms=query&tokens(text)
-            if len(terms)<2:continue
+            if len(terms)<minimum_terms:continue
             ranked.append((len(terms)/max(1,len(query)),len(terms),record["path"],start,end,record,sorted(terms)))
     ranked.sort(key=lambda x:(-x[0],-x[1],x[2],x[3]))
     selected=[]; remaining=float(duration)
@@ -233,11 +245,102 @@ def choose_segments(scene, media, duration, used):
         if remaining<=.01:break
         take=min(remaining,end-start)
         if any(min(start+take,b)-max(start,a)>.01 for a,b in used.get(path,[])):continue
-        selected.append({"path":path,"url":record["url"],"source_start":start,"duration":take,
+        selected.append({"path":path,"url":record["url"],"type":"video","source_start":start,"duration":take,
                          "matching_terms":terms,"reviewed":False})
         used.setdefault(path,[]).append((start,start+take))
         remaining-=take
     return selected
+
+def record_visuals(scene, records, project, engine, folder, needed, used_records):
+    """Limited authentic source exhibits; not a generic slideshow or invented portrait.
+
+    Recognition cannot automatically show crime footage. A clearly described
+    source portrait, or a brief literal excerpt from a linked record, is a
+    defensible private research visual. Never stretch one still to fill a scene.
+    """
+    if needed<=.05:return []
+    from PIL import Image, ImageDraw, ImageFont
+    import textwrap
+    urls={s["url"] for s in project.sources if s["id"] in scene.get("source_ids",[])}
+    query=tokens(scene.get("title","")+" "+" ".join(t["text"] for t in scene.get("dialogue",[])))
+    folder.mkdir(parents=True,exist_ok=True)
+    chosen=[]
+    subject=subject_name(project)
+    recognition=scene.get("section_type") in {"recognition","victim_tribute"}
+    # Prefer source-provided portraits explicitly described as such. A caption
+    # is still only a lead: private review must confirm what the image depicts.
+    if recognition:
+        for record in records:
+            if record["url"] not in urls:continue
+            for image in record.get("image_leads",[]):
+                label=image.get("label","")
+                if not re.search(r"\b(?:portrait|headshot|family photo)\b",label,re.I):continue
+                if not relevant_title(subject,label):continue
+                key="portrait:"+image["url"]
+                if key in used_records:continue
+                target=folder/hashlib.sha256(key.encode()).hexdigest()[:18]
+                target.mkdir(exist_ok=True)
+                try:
+                    paths=[p for p in target.iterdir() if p.is_file()]
+                    path=paths[0] if len(paths)==1 else engine.download_media(image["url"],target,"image",max_bytes=16*1024*1024)
+                    with Image.open(path) as im:
+                        if min(im.size)<300:continue
+                        im.verify()
+                    length=min(needed,12.0)
+                    chosen.append({"type":"image","path":str(path),"url":record["url"],"source_start":0,
+                        "duration":length,"reviewed":False,"label":"SOURCE PORTRAIT · VERIFY IDENTITY"})
+                    needed-=length;used_records.add(key)
+                except Exception:continue
+                if needed<=.05:return chosen
+    # A real, attributed short quotation can be shown as a documentary record.
+    # Only brief exact excerpts, one per source per scene; no faux court papers.
+    ranked=[]
+    for record in records:
+        if record["url"] not in urls:continue
+        sentences=re.split(r"(?<=[.!?])\s+|\n+",record["content"])
+        for sentence in sentences:
+            words=sentence.split()
+            if not 6<=len(words)<=55:continue
+            excerpt=" ".join(words[:22])
+            key=record["url"]+"|"+excerpt
+            if key in used_records:continue
+            overlap=tokens(excerpt)&query
+            if len(overlap)>=2:
+                ranked.append((len(overlap),key,record,excerpt))
+    ranked.sort(key=lambda row:(-row[0],row[1]))
+    used_urls=set()
+    # Limit all excerpt graphics to 36 seconds per scene, except recognition
+    # where documented humanity (not crime footage) is the visual subject.
+    graphic_budget=min(needed,48.0 if recognition else 24.0)
+    def font(size,bold=False):
+        for name in (("Arial Bold.ttf","DejaVuSans-Bold.ttf") if bold else ("Arial.ttf","DejaVuSans.ttf")):
+            try:return ImageFont.truetype(name,size)
+            except OSError:pass
+        return ImageFont.load_default()
+    for _,key,record,excerpt in ranked:
+        if graphic_budget<=.05 or needed<=.05:break
+        if record["url"] in used_urls:continue
+        path=folder/(hashlib.sha256(key.encode()).hexdigest()[:20]+".png")
+        if not path.exists():
+            im=Image.new("RGB",(1920,1080),(236,234,227))
+            dr=ImageDraw.Draw(im)
+            dr.rectangle((0,0,1920,12),fill=(48,160,181))
+            dr.text((115,85),"DOCUMENTED SOURCE EXCERPT",font=font(35,True),fill=(24,79,96))
+            publisher=(record["publisher"] or urlsplit(record["url"]).hostname or "Retrieved source")[:95]
+            dr.text((115,160),publisher,font=font(48,True),fill=(24,36,48))
+            y=265
+            for line in textwrap.wrap(record["title"][:130],width=55)[:3]:
+                dr.text((115,y),line,font=font(40,True),fill=(43,51,60));y+=60
+            y=max(y+100,520)
+            for line in textwrap.wrap(excerpt,width=48):
+                dr.text((115,y),line,font=font(47),fill=(34,42,51));y+=68
+            dr.text((115,955),"Exact short excerpt from retrieved text • Private review, not an original document image",font=font(27),fill=(75,87,97))
+            im.save(path)
+        length=min(needed,graphic_budget,12.0)
+        chosen.append({"type":"image","path":str(path),"url":record["url"],"source_start":0,"duration":length,
+                       "reviewed":False,"label":"SOURCE EXCERPT"})
+        needed-=length;graphic_budget-=length;used_records.add(key);used_urls.add(record["url"])
+    return chosen
 
 def synthesize(project, config, voices, progress):
     role_files={k:Path(v) for k,v in config["voice_samples"].items()}
@@ -252,6 +355,7 @@ def synthesize(project, config, voices, progress):
     # The exact local clone method never selects Runway or stock voices.
     folder=project.root/"auto_voice_cache"
     folder.mkdir(exist_ok=True)
+    sample_hashes={role:file_hash(role_files[role]) for role in needed}
     jobs=[]; parts=[]
     for scene in project.scenes:
         for t,turn in enumerate(scene.get("dialogue",[]),1):
@@ -259,10 +363,10 @@ def synthesize(project, config, voices, progress):
             for p,text in enumerate(split_tts_text(turn["text"]),1):
                 clean=re.sub(r"\s*///\s*"," … ",text).strip()
                 clean=re.sub(r"\bJiN-Xd\b","Jinxed",clean,flags=re.I)
-                key=hashlib.sha256((role+digest(text)+file_hash(role_files[role])+voices.QWEN_TTS_MODEL).encode()).hexdigest()[:24]
+                key=hashlib.sha256((role+digest(text)+sample_hashes[role]+voices.QWEN_TTS_MODEL).encode()).hexdigest()[:24]
                 path=folder/(key+".mp3")
                 if not path.exists():jobs.append((clean,role,path))
-                parts.append({"scene_id":scene["id"],"turn":t,"part":p,"speaker":role,"script_sha256":digest(text),"path":str(path)})
+                parts.append({"scene_id":scene["id"],"turn":t,"part":p,"speaker":role,"script_sha256":digest(text),"path":str(path),"text":text})
     progress(f"Generating {len(jobs)} exact host voice parts using original local MLX engine.")
     prior={key:os.environ.get(key) for key in ("HF_HUB_OFFLINE","TRANSFORMERS_OFFLINE","JINXD_TTS_PROVIDER")}
     os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",JINXD_TTS_PROVIDER="local")
@@ -276,7 +380,7 @@ def synthesize(project, config, voices, progress):
         part["duration"]=probe(part["path"],"audio")
     return parts
 
-def build_private(project, config, media, voice_parts, work, progress):
+def build_private(project, config, media, records, voice_parts, work, progress):
     """Render only a fully covered private review timeline, with no placeholder frames."""
     review=Project(project.name+"_private_review",str(work/"review"))
     review.case_info={**project.case_info,"managed_newsroom":True,"publication_hold":True,
@@ -286,7 +390,7 @@ def build_private(project, config, media, voice_parts, work, progress):
     review.script=project.script
     review.target_duration=project.target_duration
     report={"status":"incomplete","media":media,"scenes":[],"errors":[],"private_only":True}
-    used={}
+    used={}; used_records=set()
     for scene in review.scenes:
         part=[v for v in voice_parts if v["scene_id"]==scene["id"]]
         duration=sum(v["duration"] for v in part)
@@ -295,17 +399,28 @@ def build_private(project, config, media, voice_parts, work, progress):
         scene["duration"]=duration or scene["duration"]
         segments=choose_segments(scene,media,scene["duration"],used)
         covered=sum(s["duration"] for s in segments)
+        with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+            segments+=record_visuals(scene,records,project,engine,work/"source_exhibits",max(0,scene["duration"]-covered),used_records)
+        covered=sum(s["duration"] for s in segments)
+        # Additional clean evidence playback is placed after narration only when
+        # a real transcript supports a distinct, relevant source window.
+        playback=[]
+        if scene.get("section_type") in {"case_breakdown","evidence_pause","host_exchange"}:
+            playback=choose_segments(scene,media,30.0,used,minimum_terms=4)
         report["scenes"].append({"scene_id":scene["id"],"title":scene["title"],"segments":segments,
-             "measured_narration":duration,"covered":covered,"missing_seconds":max(0,scene["duration"]-covered)})
+             "evidence_playback":playback,"measured_narration":duration,"covered":covered,
+             "missing_seconds":max(0,scene["duration"]-covered)})
     # Private research cuts never substitute unrelated visuals or crime imagery for recognition.
     if any(s["missing_seconds"]>.05 for s in report["scenes"]):
         report["errors"].append("Some scenes lack matching visual coverage. Preserve actual downloaded footage and candidate windows; acquire suitable additional evidence or recognition visuals.")
+    if not any(seg["type"]=="video" for row in report["scenes"] for seg in row["segments"]):
+        report["errors"].append("No matched case video; a record-graphic slideshow is not a documentary.")
     if report["errors"]:
         return report
     host=Path(config["library"])/HOST_MEDIA_RELATIVE
     try:
-        _, opening=select_opening_pair(host,1,None)
-        _, outro=select_outro(host,1,None)
+        _, opening=select_opening_pair(host,_episode_number(project),project.case_info.get("opening_pair_id"))
+        _, outro=select_outro(host,_episode_number(project),project.case_info.get("outro_id"))
         closing=[host/name for name in CLOSING_CLIPS[:-1]]+[outro]
         # Full generic synced host clips, never voiceover another host.
         for p in [*opening,*closing]:
@@ -314,6 +429,8 @@ def build_private(project, config, media, voice_parts, work, progress):
         report["errors"].append("V13.6 host sequence: "+str(exc))
         return report
     cursor=6.0
+    captions=[]
+    media_by_path={m["path"]:m for m in media}
     review.timeline.append({"role":"opening_notice","start":0.0,"duration":6.0})
     def host_segment(path):
         nonlocal cursor
@@ -327,12 +444,12 @@ def build_private(project, config, media, voice_parts, work, progress):
             for p in opening:host_segment(p)
         current=cursor
         for seg in row["segments"]:
-            a=review.add_asset("video",seg["path"],rights_status="unverified",source_url=seg["url"],
+            a=review.add_asset(seg["type"],seg["path"],rights_status="unverified",source_url=seg["url"],
                                release_status="private_archive",copy_to_project=False,
                                rights_notes="Automatically acquired private research lead; case match and rights not verified.")
             review.timeline.append({"asset_id":a["id"],"role":"video","scene_id":scene["id"],"start":current,
               "duration":seg["duration"],"source_start":seg["source_start"],"mute_source":True,
-              "hud":{"title":"PRIVATE RESEARCH CUT","text":urlsplit(seg["url"]).hostname or "Source pending review"}})
+              "hud":{"title":seg.get("label","PRIVATE RESEARCH CUT"),"text":urlsplit(seg["url"]).hostname or "Source pending review"}})
             current+=seg["duration"]
         pos=cursor
         for part in (p for p in voice_parts if p["scene_id"]==scene["id"]):
@@ -341,11 +458,26 @@ def build_private(project, config, media, voice_parts, work, progress):
             review.timeline.append({"asset_id":a["id"],"role":"narration","scene_id":scene["id"],
                 "start":pos,"duration":part["duration"],"source_start":0,"speaker_role":part["speaker"],
                 "turn_number":part["turn"],"part_number":part["part"],"script_sha256":part["script_sha256"]})
+            captions.append({"timeline_start":pos,"duration":part["duration"],
+                             "dialogue":[{"speaker":part["speaker"],"text":part["text"]}]})
             pos+=part["duration"]
         cursor+=scene["duration"]
+        for seg in row["evidence_playback"]:
+            a=review.add_asset("video",seg["path"],rights_status="unverified",source_url=seg["url"],
+                               release_status="private_archive",copy_to_project=False,
+                               rights_notes="Private candidate evidence playback; verify source context and reuse.")
+            review.timeline.append({"asset_id":a["id"],"role":"video","start":cursor,"duration":seg["duration"],
+              "source_start":seg["source_start"],"hud":{"title":"SOURCE EXCERPT · PRIVATE REVIEW",
+              "text":urlsplit(seg["url"]).hostname or "Source pending review"}})
+            left=seg["source_start"]; right=left+seg["duration"]
+            for cue in media_by_path[seg["path"]]["cues"]:
+                if cue["start"]>=left and cue["end"]<=right:
+                    captions.append({"timeline_start":cursor+cue["start"]-left,
+                        "duration":cue["end"]-cue["start"],"text":cue["text"]})
+            cursor+=seg["duration"]
     for p in closing:host_segment(p)
     review.save()
-    build_project_subtitles(review,str(review.root))
+    build_subtitles(sorted(captions,key=lambda c:c["timeline_start"]),str(review.root))
     output=work/"PRIVATE_RESEARCH_REVIEW.mp4"
     progress("Rendering real-media private review cut (not a final master).")
     from render import render_project
@@ -372,7 +504,7 @@ def build(project_root, progress=print):
     checkpoint()
     try:
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
-            leads=discovery(project,agent,engine,progress)
+            leads,records=discovery(project,agent,engine,progress)
             report["leads"]=leads;checkpoint()
             for index,lead in enumerate(leads,1):
                 progress(f"Acquiring public research source {index}/{len(leads)} · "+lead["title"][:100])
@@ -387,6 +519,13 @@ def build(project_root, progress=print):
                     report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
         if not report["media"]:
             report["errors"].append("No usable video could be acquired from the retrieved public leads.")
+        known={str(Path(a.get("path","")).resolve()) for a in project.assets}
+        for row in report["media"]:
+            if str(Path(row["path"]).resolve()) not in known:
+                project.add_asset("video",row["path"],duration=row["duration"],source_url=row["url"],
+                    rights_status="unverified",release_status="private_archive",copy_to_project=False,
+                    attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
+        project.save()
         parts=[]
         try:parts=synthesize(project,config,voices,progress)
         except Exception as exc:report["errors"].append("Local approved voice generation: "+str(exc))
@@ -396,7 +535,7 @@ def build(project_root, progress=print):
             from production_fulfillment import apply_manifest
             voice_manifest={"approved":True,"visuals":[],"voices":[{**p,"rights_status":"owned","approved_voice":True} for p in parts]}
             apply_manifest(project,voice_manifest,project.root)
-        result=build_private(project,config,report["media"],parts,work,progress)
+        result=build_private(project,config,report["media"],records,parts,work,progress)
         report.update(status=result["status"],scenes=result["scenes"])
         report["errors"].extend(result["errors"])
         if result.get("output"):report.update(output=result["output"],measured_media=result["measured_media"])

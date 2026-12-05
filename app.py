@@ -83,6 +83,9 @@ class CaseTrackerStudio(ProductionStudio):
         self.main_layout.insertWidget(0, self.tracker_panel)
 
     def start_case_project(self, case: CaseRecord, show_message: bool = True):
+        if self.fetch_tasks:
+            QMessageBox.information(self, "Production active", "Finish the current job before starting another case.")
+            return False
         if self.project is not None:
             self.save_case_details()
 
@@ -163,7 +166,8 @@ class CaseTrackerStudio(ProductionStudio):
             )
 
     def research_and_compile_case(self, case: CaseRecord):
-        self.start_case_project(case, show_message=False)
+        if self.start_case_project(case, show_message=False) is False:
+            return
         if self.project is None:
             return
 

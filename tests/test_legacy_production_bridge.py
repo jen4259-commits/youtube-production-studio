@@ -22,3 +22,9 @@ class LegacyBridgeTests(unittest.TestCase):
 
     def test_recognition_does_not_use_crime_footage(self):
         self.assertEqual(choose_segments({"section_type":"recognition","title":"Person"},[],30,{}),[])
+
+    def test_segments_do_not_claim_more_coverage_than_available(self):
+        scene={"title":"Return receipt documents","dialogue":[{"speaker":"karma","text":"The return receipt was presented as evidence."}]}
+        media=[{"path":"/example/a.mp4","url":"https://example.org/a","duration":12,"cues":[{"start":2,"end":5,"text":"Return receipt documents."}]}]
+        result=choose_segments(scene,media,180,{},minimum_terms=2)
+        self.assertLessEqual(sum(s["duration"] for s in result),12)

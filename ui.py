@@ -700,6 +700,8 @@ class ProductionStudio(QMainWindow):
         self.project = None
         self.selected_asset_id = None
         self.fetch_tasks = []
+        self._auto_build_root = None
+        self._pending_auto_build_root = None
         self.youtube_upload_progress = None
         self.drive_archive_progress = None
         self.fetch_pool = QThreadPool.globalInstance()
@@ -2207,12 +2209,18 @@ class ProductionStudio(QMainWindow):
             task.signals = None
         if task in self.fetch_tasks:
             self.fetch_tasks.remove(task)
+        if not self.fetch_tasks and self._pending_auto_build_root:
+            requested = self._pending_auto_build_root
+            self._pending_auto_build_root = None
+            if self.project and str(self.project.root.resolve()) == requested:
+                QTimer.singleShot(0, self.start_automatic_build)
 
     def show_fetch_error(self, message):
         self.research_status.setText(f"Source fetch failed: {message}")
         QMessageBox.warning(self, "Source fetch failed", message)
 
     def show_episode_research_error(self, project_root, message):
+        self._auto_build_root = None
         project = self.project
         is_active_project = (
             project is not None
@@ -2461,14 +2469,23 @@ class ProductionStudio(QMainWindow):
         self.quick_prompt_input.setText(instruction)
         self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
         self.tabs.setCurrentIndex(1)
-        self.research_and_build_episode()
+        self.research_and_build_episode(auto_build=True)
 
     def start_automatic_build(self):
         if self.fetch_tasks:
             QMessageBox.information(self, "Job active", "Finish the current job before building.")
             return
         if self.project is None or not self.project.scenes:
-            QMessageBox.information(self, "Select a case", "Choose a case in Keyword Radar or open a drafted episode first. The builder acquires its own footage and generates approved local voices.")
+            prompt = self.quick_prompt_input.text().strip() or self.ai_instruction_input.text().strip()
+            if not prompt:
+                prompt, ok = QInputDialog.getText(self, "Choose your episode", "Enter the exact case or story you want to investigate:")
+                if not ok or not prompt.strip():
+                    return
+            self.quick_prompt_input.setText(prompt)
+            self.ai_instruction_input.setText(prompt)
+            self.archive_query_input.setText(prompt)
+            self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
+            self.research_and_build_episode(auto_build=True)
             return
         self.project.save()
         task = _AutoBuildTask(str(self.project.root.resolve()))
@@ -2500,6 +2517,9 @@ class ProductionStudio(QMainWindow):
             message += "\nOutstanding issues:\n" + "\n".join(str(e)[:300] for e in errors[:8])
         if report.get("output"):
             message += "\nPrivate review: " + report["output"]
+            self.media_player.setSource(QUrl.fromLocalFile(report["output"]))
+            self.tabs.setCurrentWidget(self.editor_page)
+            self.media_player.play()
         self.research_status.setText(message)
         self.log(message)
         QMessageBox.information(self, "Production pass finished", message)
@@ -2571,7 +2591,7 @@ class ProductionStudio(QMainWindow):
         self.tabs.setCurrentIndex(1)
         self.research_and_build_episode()
 
-    def research_and_build_episode(self):
+    def research_and_build_episode(self, auto_build=False):
         if any(isinstance(t, (_EpisodeResearchTask, _AutoBuildTask)) for t in self.fetch_tasks):
             QMessageBox.information(self, "Research active", "Wait for the current case research to finish before starting another.")
             return
@@ -2619,6 +2639,7 @@ class ProductionStudio(QMainWindow):
             )
             if answer != QMessageBox.StandardButton.Yes:
                 return
+        self._auto_build_root = str(self.project.root.resolve()) if auto_build else None
         task = _EpisodeResearchTask(
             project_root=str(self.project.root.resolve()),
             query=(
@@ -2879,14 +2900,18 @@ class ProductionStudio(QMainWindow):
         if added_scenes:
             self.workflow_stack.setCurrentIndex(4)
             report = write_report(self.project)
-            if not compile_only and not report["preview_blockers"]:
+            if not compile_only and self._auto_build_root == project_root:
+                self._auto_build_root = None
+                self._pending_auto_build_root = project_root
+                self.research_status.setText("Draft saved. Continuing automatically into footage acquisition and local voice generation.")
+            elif not compile_only and not report["preview_blockers"]:
                 self.start_episode_preview_render()
             elif not compile_only:
                 detail = "\n".join(report["preview_blockers"])
                 self.research_status.setText("DRAFT INCOMPLETE · " + status + " | Storyboard awaiting assets: " + detail)
                 self.log(detail)
                 QMessageBox.information(self, "Storyboard saved — not a completed video",
-                    detail + "\n\nUse Fill storyboard for a reviewed asset manifest. Worklist saved in production_fulfillment.json.")
+                    detail + "\n\nUse Build episode to automatically search for and acquire media. Fill storyboard remains an optional manual import. Worklist saved in production_fulfillment.json.")
 
     def start_episode_preview_render(self):
         if self.project is None:

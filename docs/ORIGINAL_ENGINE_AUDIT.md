@@ -39,12 +39,15 @@ voice references are required. The source cache and timestamped build report are
 
 The transcript-based candidate cut planner works on actual measured source offsets and avoids
 repeated intervals. Matching words are not proof of case identity. The render is a private
-research review only; no public upload is triggered. At this version recognition/tribute visual
-selection still needs suitable non-crime evidence, so it is deliberately held rather than
-automatically showing crime footage. Source match, rights, exact audio, caption and redaction
+research review only; no public upload is triggered. Recognition/tribute visuals use source-described portrait leads or brief literal sourced excerpts, never automatically showing crime footage. A shortage still holds the render. Distinct transcript-supported evidence playback retains its original audio. Source match, rights, exact audio, caption and redaction
 reviews remain release requirements. Automatic raw-audio editorial selection, multi-cut public
 master assembly, full live feeds, public terminal and payment integration remain incomplete.
 
 Preflight: python legacy_production_bridge.py --preflight
 Run selected existing project: python legacy_production_bridge.py --project /path/to/project
 No episode chosen or rendered by the audit itself.
+
+The automatic continuation from a selected Radar case now runs the builder after drafting.
+Downloaded candidates are registered as private, unverified assets in the original project.
+Actual measured local narration supplies the private review timeline; original audio excerpts and
+caption cues are derived from retrieved transcripts. This is not an editorial clearance or final release.

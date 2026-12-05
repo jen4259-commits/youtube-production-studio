@@ -829,6 +829,17 @@ class SourceResearchEngine:
         if content_type in {"text/html", "application/xhtml+xml"} or "<html" in decoded[:1000].lower():
             soup = BeautifulSoup(decoded, "html.parser")
             media_candidates = []
+            image_leads = []
+            for img in soup.find_all("img"):
+                raw = img.get("src") or img.get("data-src") or ""
+                fig = img.find_parent("figure")
+                caption = fig.find("figcaption") if fig else None
+                label = " ".join(filter(None,[img.get("alt",""), caption.get_text(" ",strip=True) if caption else ""]))
+                candidate = urljoin(url,raw)
+                parsed = urlsplit(candidate)
+                if raw and label and parsed.scheme in {"http","https"} and parsed.hostname:
+                    image_leads.append({"url":candidate,"label":label[:350]})
+                if len(image_leads)>=30: break
             for element in soup.find_all(["video", "audio", "source", "a", "img", "iframe", "meta"]):
                 raw = element.get("src") or element.get("href") or ""
                 if element.name == "meta" and str(element.get("property","")).lower() in {"og:video", "og:video:url", "og:video:secure_url"}:
@@ -878,6 +889,7 @@ class SourceResearchEngine:
                 "title": soup.title.get_text(" ", strip=True) if soup.title else "",
                 "table_count": len(tables),
                 "media_candidates": media_candidates,
+                "image_leads": image_leads,
             }
 
         return decoded.strip(), [], {"format": content_type or "text"}

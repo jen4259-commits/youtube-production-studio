@@ -1,0 +1,33 @@
+"""Regression checks for source timing, ducking and HUD fitting."""
+import unittest
+import numpy as np
+from PIL import Image, ImageDraw
+from render import _source_window, _duck_gain, _hud_fit, _hud_font
+
+
+class RenderQualityTests(unittest.TestCase):
+    def test_source_offset_is_not_timeline_start(self):
+        self.assertEqual(_source_window({"start": 90, "source_start": 12}, 30, 5), (12, 5))
+        self.assertEqual(_source_window({"start": 90}, 30, 5), (0, 5))
+
+    def test_invalid_source_ranges_fail(self):
+        for start in (-1, float("nan"), 30, 29):
+            with self.subTest(start=start), self.assertRaises(ValueError):
+                _source_window({"source_start": start}, 30, 5)
+
+    def test_duck_envelope_and_release(self):
+        values = _duck_gain(np.array([0.0, 0.94, 1.0, 1.5, 2.0, 2.125, 2.25, 3.0]), [(1.0, 2.0)])
+        np.testing.assert_allclose(values, [1, .575, .15, .15, .15, .575, 1, 1], atol=1e-6)
+
+    def test_close_narration_intervals_do_not_jump_to_full_volume(self):
+        self.assertLess(float(_duck_gain(2.05, [(1, 2), (2.1, 3)])), 1.0)
+
+    def test_hud_text_is_measured(self):
+        draw = ImageDraw.Draw(Image.new("RGB", (400, 100)))
+        font = _hud_font(22)
+        fitted = _hud_fit(draw, "W" * 100, font, 150)
+        self.assertLessEqual(draw.textlength(fitted, font=font), 150)
+
+
+if __name__ == "__main__":
+    unittest.main()

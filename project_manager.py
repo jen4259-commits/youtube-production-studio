@@ -335,13 +335,14 @@ class Project:
 
         return deleted
 
-    def add_timeline_item(self, asset_id: str, start: float, duration: float, role: str | None = None):
+    def add_timeline_item(self, asset_id: str, start: float, duration: float, role: str | None = None, source_start: float = 0.0):
         asset = self.get_asset_by_id(asset_id)
         if asset is None:
             raise ValueError(f"Unknown asset: {asset_id}")
         try:
             start = float(start)
             duration = float(duration)
+            source_start = float(source_start)
         except (TypeError, ValueError) as exc:
             raise ValueError("Timeline start and duration must be finite numbers.") from exc
         if not math.isfinite(start) or not math.isfinite(duration):
@@ -350,6 +351,8 @@ class Project:
             raise ValueError("Timeline start must be zero or greater.")
         if duration <= 0:
             raise ValueError("Timeline duration must be greater than zero.")
+        if not math.isfinite(source_start) or source_start < 0:
+            raise ValueError("Source start must be finite and nonnegative.")
 
         if role is None and asset["type"] == "audio":
             role = (
@@ -366,6 +369,7 @@ class Project:
             "asset_id": asset_id,
             "start": start,
             "duration": duration,
+            "source_start": source_start,
             "role": role or "video",
             "speaker_role": asset.get("speaker_role"),
         })
@@ -567,6 +571,7 @@ class Project:
                         **item,
                         "start": chunk_start + applied_offset,
                         "duration": chunk_duration,
+                        "source_start": float(item.get("source_start", 0.0)) + chunk_start - start,
                     })
                 if cut < end:
                     applied_offset += sum(

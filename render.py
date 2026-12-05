@@ -16,6 +16,8 @@ from subtitles import parse_srt
 
 VOICEOVER_ROLES = {"narration", "voiceover"}
 DUCK_LEVEL = 0.15
+DUCK_ATTACK_SECONDS = 0.12
+DUCK_RELEASE_SECONDS = 0.25
 APPROVED_NARRATION_SPEAKERS = {"karma", "anon", "justice"}
 
 
@@ -45,6 +47,10 @@ def _validate_voice_sync(project):
                 )
 
     narration = _narration_intervals(project)
+    ordered = sorted(narration)
+    for previous, following in zip(ordered, ordered[1:]):
+        if following[0] < previous[1] - 0.001:
+            raise ValueError("Voice-sync check failed: host narration tracks overlap.")
     host_video = []
     total_duration = project.total_duration()
     for item in project.timeline:
@@ -76,7 +82,7 @@ def _validate_voice_sync(project):
                 raise FileNotFoundError(f"Media file not found: {path}")
             source = VideoFileClip(str(path))
             source_duration = _read_clip_duration(source, path, "Host video")
-            duration = min(duration, source_duration)
+            _, duration = _source_window(item, source_duration, duration)
             if duration > 0:
                 host_video.append((start, start + duration))
 
@@ -111,6 +117,22 @@ def _range(item, total_duration):
     return start, min(duration, max(0.0, total_duration - start))
 
 
+def _source_window(item, source_duration, requested_duration):
+    """Resolve source time independently from the timeline position."""
+    offset = float(item.get("source_start", 0.0))
+    length = float(source_duration)
+    requested = float(requested_duration)
+    if not all(math.isfinite(v) for v in (offset, length, requested)):
+        raise ValueError("Source clip timing must be finite.")
+    if offset < 0 or length < 0 or requested < 0:
+        raise ValueError("Source clip timing cannot be negative.")
+    if offset >= length and requested > 0:
+        raise ValueError("Source clip start is outside the available media.")
+    if offset > 0 and requested > length - offset + 0.001:
+        raise ValueError("Requested source clip extends beyond the available media.")
+    return offset, min(requested, max(0.0, length - offset))
+
+
 def _narration_intervals(project):
     total_duration = project.total_duration()
     intervals = []
@@ -126,46 +148,41 @@ def _narration_intervals(project):
                 raise FileNotFoundError(f"Narration audio not found: {path}")
             source_audio = AudioFileClip(str(path))
             source_duration = _read_clip_duration(source_audio, path, "Narration audio")
-            duration = min(duration, source_duration)
+            _, duration = _source_window(item, source_duration, duration)
             if duration > 0:
                 intervals.append((start, start + duration))
     return intervals
 
 
+def _duck_gain(t, intervals, duck_level=DUCK_LEVEL):
+    """Smooth attack/release envelope, taking the strongest active duck."""
+    times = np.asarray(t, dtype=float)
+    gain = np.ones_like(times, dtype=float)
+    for start, end in intervals:
+        attack = np.clip((times - (start - DUCK_ATTACK_SECONDS)) / DUCK_ATTACK_SECONDS, 0, 1)
+        release = np.clip((end + DUCK_RELEASE_SECONDS - times) / DUCK_RELEASE_SECONDS, 0, 1)
+        amount = np.minimum(attack, release)
+        gain = np.minimum(gain, 1.0 - (1.0 - duck_level) * amount)
+    return gain
+
+
 def _ducked_audio(source_audio, timeline_start, duration, narration_intervals, duck_level, audio_clips):
-    end = timeline_start + duration
-    points = {timeline_start, end}
+    duration = min(duration, source_audio.duration)
+    if duration <= 0:
+        return
+    clip = source_audio.subclip(0, duration)
+    relevant = [(a, b) for a, b in narration_intervals
+                if a - DUCK_ATTACK_SECONDS < timeline_start + duration
+                and b + DUCK_RELEASE_SECONDS > timeline_start]
 
-    for ns, ne in narration_intervals:
-        if ns < end and ne > timeline_start:
-            points.add(max(timeline_start, ns))
-            points.add(min(end, ne))
+    def mix(get_frame, t):
+        samples = np.asarray(get_frame(t))
+        gain = _duck_gain(np.asarray(t) + timeline_start, relevant, duck_level)
+        if np.ndim(gain) and samples.ndim > np.ndim(gain):
+            gain = np.expand_dims(gain, -1)
+        return samples * gain
 
-    points = sorted(points)
-
-    for seg_start, seg_end in zip(points, points[1:]):
-        seg_len = seg_end - seg_start
-        if seg_len <= 0:
-            continue
-
-        middle = (seg_start + seg_end) / 2
-        narration_active = any(ns <= middle < ne for ns, ne in narration_intervals)
-
-        volume = duck_level if narration_active else 1.0
-
-        src_start = max(0.0, seg_start - timeline_start)
-        src_end = min(source_audio.duration, seg_end - timeline_start)
-
-        if src_end <= src_start:
-            continue
-
-        clip = (
-            source_audio
-            .subclip(src_start, src_end)
-            .volumex(volume)
-            .set_start(seg_start)
-        )
-        audio_clips.append(clip)
+    audio_clips.append(clip.fl(mix, keep_duration=True).set_start(timeline_start))
 
 
 def _brand_mark(duration, width):
@@ -328,6 +345,26 @@ def _silhouette_frame(project, scene, width, height):
     return np.asarray(image_rgba.convert("RGB"))
 
 
+def _hud_font(size, bold=False):
+    names = ("Arial Bold.ttf", "DejaVuSans-Bold.ttf") if bold else ("Arial.ttf", "DejaVuSans.ttf")
+    for name in names:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def _hud_fit(draw, value, font, width):
+    """Fit by measured pixel width, not an arbitrary character count."""
+    value = " ".join(str(value).split())
+    if draw.textlength(value, font=font) <= width:
+        return value
+    while value and draw.textlength(value + "…", font=font) > width:
+        value = value[:-1]
+    return value.rstrip() + "…" if value else ""
+
+
 def _glass_hud_frame(frame, title: str, text: str):
     """Draw a translucent, blurred upper-third card over the moving frame."""
     height, width = frame.shape[:2]
@@ -359,24 +396,20 @@ def _glass_hud_frame(frame, title: str, text: str):
     glass.alpha_composite(overlay)
     image.alpha_composite(glass, (left, top))
     draw = ImageDraw.Draw(image)
-    try:
-        title_font = ImageFont.truetype("Arial Bold.ttf", max(11, round(23 * scale)))
-        body_font = ImageFont.truetype("Arial.ttf", max(10, round(17 * scale)))
-    except OSError:
-        title_font = ImageFont.load_default()
-        body_font = ImageFont.load_default()
-
+    title_font = _hud_font(max(11, round(23 * scale)), bold=True)
+    body_font = _hud_font(max(10, round(17 * scale)))
     padding = round(22 * scale)
+    available = max(1, right - left - 2 * padding)
     draw.text(
         (left + padding, top + round(13 * scale)),
-        title.strip()[:48],
+        _hud_fit(draw, title, title_font, available),
         fill=(255, 255, 255, 255),
         font=title_font,
     )
     if has_text:
         draw.text(
             (left + padding, top + round(53 * scale)),
-            text.strip()[:44],
+            _hud_fit(draw, text, body_font, available),
             fill=(224, 233, 243, 255),
             font=body_font,
         )
@@ -387,7 +420,7 @@ def _with_glass_hud(clip, hud):
     if not isinstance(hud, dict) or not hud.get("title"):
         return clip
     title = str(hud["title"])
-    text = str(hud.get("text", ""))[:44]
+    text = str(hud.get("text", ""))
     return clip.fl_image(lambda frame: _glass_hud_frame(frame, title, text))
 
 
@@ -528,9 +561,9 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             source = VideoFileClip(str(asset_path))
             opened.append(source)
 
-            clip_duration = min(source.duration, duration)
+            offset, clip_duration = _source_window(item, source.duration, duration)
             visual = (
-                source.subclip(0, clip_duration)
+                source.subclip(offset, offset + clip_duration)
                 .without_audio()
                 .resize(newsize=(width, height))
                 .set_start(start)
@@ -541,11 +574,11 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             if source.audio is not None:
                 if role == "production_interstitial":
                     audio_clips.append(
-                        source.audio.subclip(0, clip_duration).set_start(start)
+                        source.audio.subclip(offset, offset + clip_duration).set_start(start)
                     )
                 else:
                     _ducked_audio(
-                        source_audio=source.audio,
+                        source_audio=source.audio.subclip(offset, offset + clip_duration),
                         timeline_start=start,
                         duration=clip_duration,
                         narration_intervals=narration_intervals,
@@ -572,14 +605,14 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
             source = AudioFileClip(str(asset_path))
             opened.append(source)
 
-            clip_duration = min(source.duration, duration)
+            offset, clip_duration = _source_window(item, source.duration, duration)
 
             if role in VOICEOVER_ROLES:
-                clip = source.subclip(0, clip_duration).set_start(start)
+                clip = source.subclip(offset, offset + clip_duration).set_start(start)
                 audio_clips.append(clip)
             else:
                 _ducked_audio(
-                    source_audio=source,
+                    source_audio=source.subclip(offset, offset + clip_duration),
                     timeline_start=start,
                     duration=clip_duration,
                     narration_intervals=narration_intervals,

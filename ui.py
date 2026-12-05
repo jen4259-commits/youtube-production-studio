@@ -50,6 +50,7 @@ from PyQt6.QtWidgets import (
 
 from blueprint import export_blueprint
 from production_fulfillment import write_report, runtime_floor, apply_manifest, voice_parts
+from research_handoff import preserve_result, load_result
 from delivery_tools import write_receipt, verify_receipt
 from editorial_radar import scan as scan_radar, queue_candidates, DEFAULT_KEYWORDS, release_plan
 from research import OllamaClient
@@ -576,7 +577,8 @@ class _EpisodeResearchTask(_BackgroundTask):
                         for source in self.project_context.get("sources", [])
                     ],
                 ))
-            self.signals.completed.emit((self.project_root, result))
+            saved = preserve_result(self.project_root, result)
+            self.signals.completed.emit((self.project_root, result, str(saved)))
         except Exception as exc:
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -736,6 +738,9 @@ class ProductionStudio(QMainWindow):
         details_btn = QPushButton("Job details")
         details_btn.clicked.connect(self.show_activity_details)
         activity_row.addWidget(details_btn)
+        resume_btn = QPushButton("Recover research")
+        resume_btn.clicked.connect(self.recover_research)
+        activity_row.addWidget(resume_btn)
         root_layout.addLayout(activity_row)
 
         self.tabs = QTabWidget()
@@ -2575,8 +2580,36 @@ class ProductionStudio(QMainWindow):
             )
         self.fetch_pool.start(task)
 
+    def recover_research(self):
+        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "A research job is still running.")
+            return
+        if self.project is None:
+            self.open_project()
+        if self.project is None:
+            return
+        root = self.project.root.resolve()
+        folder = root / "research_results"
+        if not folder.is_dir():
+            QMessageBox.information(self, "No saved results", "This project has no recoverable result yet. Run Quick draft with this case open.")
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, "Recover research for this project", str(folder), "JSON (*.json)")
+        if not filename:
+            return
+        if self.project.scenes or self.project.timeline:
+            answer = QMessageBox.question(self, "Apply saved draft?", "This replaces the current scene draft and visual timeline. Original media and saved research remain.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        try:
+            result = load_result(filename, root)
+            self.show_episode_research_draft((str(root), result, filename))
+        except Exception as exc:
+            QMessageBox.warning(self, "Recovery failed", str(exc))
+
     def show_episode_research_draft(self, completed):
-        project_root, result = completed
+        project_root, result, saved = completed
+        self.log("Research result saved: " + saved)
         if self.project is None or str(self.project.root.resolve()) != project_root:
             try:
                 inactive_project = Project.load(project_root)
@@ -2587,19 +2620,18 @@ class ProductionStudio(QMainWindow):
                 )
             else:
                 if inactive_project.case_info.pop("research_compile_only", None):
-                    inactive_project.case_info["research_compilation_status"] = "results_not_applied"
+                    inactive_project.case_info["research_compilation_status"] = "saved_for_recovery"
                     inactive_project.case_info["research_compilation_error"] = (
-                        "The active project changed before the research result could be applied."
+                        "The active project changed; the completed result is saved at " + saved
                     )
                     inactive_project.save()
             self.research_status.setText(
-                "Research finished, but the active project changed; results were not added."
+                "Research saved in its original project. Open that project and click Recover research."
             )
             QMessageBox.information(
                 self,
                 "Project changed",
-                "The research result was not applied because a different project is now open. "
-                "Re-run the workflow with the intended project open.",
+                "Your completed research was preserved in its original project. Open that project and click Recover research.\n\n" + saved,
             )
             return
 
@@ -2966,6 +2998,9 @@ class ProductionStudio(QMainWindow):
         )
 
     def create_project(self):
+        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "Keep this project open until research completes.")
+            return
         name = self.project_name_input.text().strip()
         if not name:
             QMessageBox.warning(self, "Missing project name", "Please fill in a project name.")
@@ -3001,6 +3036,9 @@ class ProductionStudio(QMainWindow):
         self.load_case_fields()
 
     def open_project(self):
+        if any(isinstance(t, _EpisodeResearchTask) for t in self.fetch_tasks):
+            QMessageBox.information(self, "Research active", "Keep this project open until research completes.")
+            return
         project_dir = QFileDialog.getExistingDirectory(self, "Open project", "projects")
         if not project_dir:
             return

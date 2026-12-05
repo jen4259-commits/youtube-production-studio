@@ -1,9 +1,25 @@
+import json
+import os
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from case_research import CHECKLIST_ITEMS, build_episode_script, tracker_claims
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QApplication, QHeaderView
+
+from case_research import (
+    CHECKLIST_ITEMS,
+    build_case_research_instruction,
+    build_case_research_query,
+    build_episode_script,
+    tracker_claims,
+    tracker_lead_urls,
+)
 from case_tracker import CaseRecord, parse_cases
+from case_tracker_ui import CLAIM_COLUMN_MAX_WIDTH, CaseTrackerPanel
 from episode_blueprint import (
     build_episode_blueprint,
     build_master_tracker_blueprint,
@@ -200,9 +216,42 @@ class CaseResearchWorkflowTests(unittest.TestCase):
         self.assertIn("A claim to verify", script)
         self.assertIn("primary sources", script)
 
+    def test_research_brief_searches_case_identity_and_keeps_tracker_leads_unverified(self):
+        query = build_case_research_query(self.case)
+        instruction = build_case_research_instruction(self.case)
+
+        self.assertIn("CASE-01", query)
+        self.assertIn("Example matter", query)
+        self.assertIn("Example County", query)
+        self.assertIn("court records appeal sentencing", query)
+        self.assertIn("approximately 30-minute", instruction)
+        self.assertIn("Treat every tracker field and lead as unverified", instruction)
+        self.assertIn("appeal status", instruction)
+        self.assertIn("reuse rights", instruction)
+        self.assertNotIn("A claim to verify", instruction)
+
+    def test_tracker_lead_urls_are_deduplicated_and_labeled_without_fetching(self):
+        case = CaseRecord(
+            case_id="CASE-02",
+            name="Linked case",
+            footage_leads="Video: https://media.example/video",
+            records_leads=(
+                "Doc: https://records.example/doc, duplicate https://records.example/doc."
+            ),
+        )
+
+        self.assertEqual(
+            tracker_lead_urls(case),
+            [
+                ("https://media.example/video", "Footage / court-cam lead"),
+                ("https://records.example/doc", "Paper-trail / FOIA lead"),
+            ],
+        )
+
     def test_fact_check_checklist_is_defined(self):
         self.assertGreaterEqual(len(CHECKLIST_ITEMS), 5)
         self.assertIn("rights", [item_id for item_id, _ in CHECKLIST_ITEMS])
+
 
     def test_blueprint_contains_rights_aware_production_sections(self):
         blueprint = build_episode_blueprint(self.case)
@@ -261,6 +310,126 @@ class CaseResearchWorkflowTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 write_master_tracker_blueprint({"Episode_ID": "EP-01", "Case_Name_And_Title": "Example"}, path)
             self.assertEqual(path.read_text(encoding="utf-8"), "Existing draft")
+
+
+class CaseTrackerPanelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.temp_dir = TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.case = CaseRecord(
+            case_id="CASE-UI-01",
+            name="Example matter",
+            plot_twist="An unverified claim to review",
+        )
+
+    def make_panel(self, case=None):
+        case = case or self.case
+        panel = CaseTrackerPanel()
+        panel.cases = [case]
+        panel.case_picker.addItem(f"{case.case_id} — {case.name}")
+        panel.set_project(self.temp_dir.name, case)
+        self.addCleanup(panel.close)
+        return panel
+
+    @staticmethod
+    def claim_row(panel, claim_id="plot_twist"):
+        return next(
+            row
+            for row in range(panel.claim_table.rowCount())
+            if panel.claim_table.item(row, 0).data(Qt.ItemDataRole.UserRole) == claim_id
+        )
+
+    def verify_plot_twist(self, panel):
+        row = self.claim_row(panel)
+        panel.claim_table.item(row, 2).setText("https://court.example/record")
+        panel.claim_table.setCurrentCell(row, 0)
+        panel.verify_selected_claim()
+        return row
+
+    def test_replacing_citation_resets_and_persists_verification(self):
+        panel = self.make_panel()
+        row = self.verify_plot_twist(panel)
+        self.assertEqual(panel.claim_table.item(row, 1).text(), "VERIFIED")
+
+        panel.claim_table.item(row, 2).setText("https://court.example/updated-record")
+
+        self.assertEqual(panel.claim_table.item(row, 1).text(), "UNVERIFIED")
+        saved = json.loads(
+            (Path(self.temp_dir.name) / "research_status.json").read_text(encoding="utf-8")
+        )
+        self.assertFalse(saved["claims"]["plot_twist"]["verified"])
+        self.assertEqual(
+            saved["claims"]["plot_twist"]["source"],
+            "https://court.example/updated-record",
+        )
+
+    def test_changed_claim_text_resets_and_persists_verification(self):
+        panel = self.make_panel()
+        row = self.verify_plot_twist(panel)
+        self.assertEqual(panel.claim_table.item(row, 1).text(), "VERIFIED")
+
+        updated_case = replace(self.case, plot_twist="The wording has changed")
+        panel.cases[0] = updated_case
+        panel.set_project(self.temp_dir.name, updated_case)
+
+        row = self.claim_row(panel)
+        self.assertEqual(panel.claim_table.item(row, 1).text(), "UNVERIFIED")
+        saved = json.loads(
+            (Path(self.temp_dir.name) / "research_status.json").read_text(encoding="utf-8")
+        )
+        self.assertFalse(saved["claims"]["plot_twist"]["verified"])
+        self.assertEqual(
+            saved["claims"]["plot_twist"]["claim_text"],
+            "The wording has changed",
+        )
+
+    def test_legacy_verified_claim_without_text_snapshot_is_reset(self):
+        state_path = Path(self.temp_dir.name) / "research_status.json"
+        state_path.write_text(
+            json.dumps({
+                "case_id": self.case.case_id,
+                "checklist": {},
+                "claims": {
+                    "plot_twist": {
+                        "verified": True,
+                        "source": "https://court.example/record",
+                    },
+                },
+            }),
+            encoding="utf-8",
+        )
+
+        panel = self.make_panel()
+        row = self.claim_row(panel)
+
+        self.assertEqual(panel.claim_table.item(row, 1).text(), "UNVERIFIED")
+        saved = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertFalse(saved["claims"]["plot_twist"]["verified"])
+
+    def test_claim_column_is_bounded_and_wraps_at_narrow_panel_width(self):
+        long_case = replace(self.case, plot_twist=("Long claim wording " * 40).strip())
+        panel = self.make_panel(long_case)
+        panel.resize(840, 700)
+        panel.show()
+        self.app.processEvents()
+
+        table = panel.claim_table
+        header = table.horizontalHeader()
+        row = self.claim_row(panel)
+        self.assertEqual(header.sectionResizeMode(0), QHeaderView.ResizeMode.Interactive)
+        self.assertLessEqual(header.maximumSectionSize(), CLAIM_COLUMN_MAX_WIDTH)
+        self.assertLessEqual(table.columnWidth(0), CLAIM_COLUMN_MAX_WIDTH)
+        self.assertTrue(table.wordWrap())
+        self.assertGreaterEqual(table.columnWidth(2), 200)
+        citation_column_end = (
+            table.columnViewportPosition(2) + table.columnWidth(2)
+        )
+        self.assertLessEqual(citation_column_end, table.viewport().width())
+        self.assertGreater(table.rowHeight(row), table.verticalHeader().defaultSectionSize())
 
 
 if __name__ == "__main__":

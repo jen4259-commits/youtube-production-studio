@@ -26,8 +26,12 @@ from case_research import CHECKLIST_ITEMS, tracker_claims
 from case_tracker import CaseRecord, fetch_cases
 
 
+CLAIM_COLUMN_MAX_WIDTH = 340
+
+
 class CaseTrackerPanel(QWidget):
     start_requested = pyqtSignal(object)
+    research_requested = pyqtSignal(object)
     script_template_requested = pyqtSignal(object)
     timeline_card_requested = pyqtSignal(object)
     blueprint_requested = pyqtSignal(object)
@@ -73,6 +77,15 @@ class CaseTrackerPanel(QWidget):
         action_row.addWidget(self.blueprint_button)
         layout.addLayout(action_row)
 
+        self.research_button = QPushButton("Research & compile draft blueprint")
+        self.research_button.setEnabled(False)
+        self.research_button.setToolTip(
+            "Search public sources, create an unverified scene outline and export a blueprint. "
+            "Does not download footage, render, or publish."
+        )
+        self.research_button.clicked.connect(self.research_selected_case)
+        layout.addWidget(self.research_button)
+
         layout.addWidget(QLabel("Fact-check checklist (saved to the active case project)"))
         self.checklist = QTreeWidget()
         self.checklist.setHeaderHidden(True)
@@ -98,9 +111,13 @@ class CaseTrackerPanel(QWidget):
 
         self.claim_table = QTableWidget(0, 3)
         self.claim_table.setHorizontalHeaderLabels(["Tracker field / claim", "Status", "Evidence source / citation (editable)"])
-        self.claim_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        self.claim_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.claim_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        claim_header = self.claim_table.horizontalHeader()
+        claim_header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        claim_header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        claim_header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        claim_header.setMaximumSectionSize(CLAIM_COLUMN_MAX_WIDTH)
+        self.claim_table.setColumnWidth(0, 300)
+        self.claim_table.setWordWrap(True)
         self.claim_table.setMaximumHeight(185)
         self.claim_table.itemChanged.connect(self._on_claim_item_changed)
         self.claim_table.itemSelectionChanged.connect(self._update_verification_controls)
@@ -120,6 +137,7 @@ class CaseTrackerPanel(QWidget):
                 self.case_picker.addItem(f"{case.case_id} — {case.name}")
             available = bool(self.cases)
             self.start_button.setEnabled(available)
+            self.research_button.setEnabled(available)
             self.script_button.setEnabled(available)
             self.timeline_button.setEnabled(available)
             self.show_selected_case(self.case_picker.currentIndex())
@@ -127,6 +145,7 @@ class CaseTrackerPanel(QWidget):
             self.cases = []
             self.case_picker.clear()
             self.start_button.setEnabled(False)
+            self.research_button.setEnabled(False)
             self.script_button.setEnabled(False)
             self.timeline_button.setEnabled(False)
             self.blueprint_button.setEnabled(False)
@@ -144,15 +163,15 @@ class CaseTrackerPanel(QWidget):
     def set_project(self, root: str | Path | None, case: CaseRecord | None):
         self.project_root = Path(root) if root is not None else None
         self.project_case_id = case.case_id if self.project_root is not None and case is not None else None
-        self.blueprint_button.setEnabled(self.project_case_id == getattr(self.selected_case(), "case_id", None))
         selected = self.selected_case()
+        self.blueprint_button.setEnabled(selected is not None and self.project_root is not None and self.project_case_id == selected.case_id)
         if selected is not None:
             self._render_research_controls(selected)
 
     def show_selected_case(self, index: int):
         if not 0 <= index < len(self.cases):
-            self.claim_table.setRowCount(0)
             self.blueprint_button.setEnabled(False)
+            self.claim_table.setRowCount(0)
             self._update_verification_controls()
             return
         case = self.cases[index]
@@ -188,6 +207,7 @@ class CaseTrackerPanel(QWidget):
         checklist_state = state.get("checklist", {})
         claims_state = state.get("claims", {})
         enabled = self.project_root is not None and self.project_case_id == case.case_id
+        stale_review_found = False
 
         self._loading_research = True
         try:
@@ -201,9 +221,19 @@ class CaseTrackerPanel(QWidget):
             self.claim_table.setRowCount(len(claims))
             for row, claim in enumerate(claims):
                 saved = claims_state.get(claim["claim_id"], {})
-                verified = bool(saved.get("verified", False)) and bool(saved.get("source", "").strip())
+                stale_review = (
+                    bool(saved.get("verified", False))
+                    and saved.get("claim_text") != claim["text"]
+                )
+                stale_review_found = stale_review_found or stale_review
+                verified = (
+                    bool(saved.get("verified", False))
+                    and bool(saved.get("source", "").strip())
+                    and not stale_review
+                )
                 label = QTableWidgetItem(f"{claim['field']}: {claim['text']}")
                 label.setData(Qt.ItemDataRole.UserRole, claim["claim_id"])
+                label.setData(Qt.ItemDataRole.UserRole + 1, claim["text"])
                 label.setFlags(label.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 status = QTableWidgetItem("VERIFIED" if verified else "UNVERIFIED")
                 status.setFlags(status.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -214,8 +244,14 @@ class CaseTrackerPanel(QWidget):
                 self.claim_table.setItem(row, 1, status)
                 self.claim_table.setItem(row, 2, source)
             self.claim_table.setEnabled(enabled)
+            self.claim_table.resizeRowsToContents()
         finally:
             self._loading_research = False
+        if stale_review_found and enabled:
+            try:
+                self._save_state(case)
+            except OSError as exc:
+                QMessageBox.warning(self, "Could not save claim review reset", str(exc))
         self._update_verification_controls()
 
     def _current_claim_key(self) -> str | None:
@@ -251,6 +287,7 @@ class CaseTrackerPanel(QWidget):
                 claims[label.data(Qt.ItemDataRole.UserRole)] = {
                     "verified": status.text() == "VERIFIED",
                     "source": source.text().strip() if source else "",
+                    "claim_text": label.data(Qt.ItemDataRole.UserRole + 1) or "",
                 }
         payload = {
             "case_id": case.case_id,
@@ -273,6 +310,10 @@ class CaseTrackerPanel(QWidget):
     def _on_claim_item_changed(self, item):
         if self._loading_research or item.column() != 2:
             return
+        status = self.claim_table.item(item.row(), 1)
+        if status is not None:
+            status.setText("UNVERIFIED")
+            status.setForeground(Qt.GlobalColor.darkRed)
         case = self.selected_case()
         if case is not None:
             try:
@@ -308,6 +349,11 @@ class CaseTrackerPanel(QWidget):
         case = self.selected_case()
         if case is not None:
             self.start_requested.emit(case)
+
+    def research_selected_case(self):
+        case = self.selected_case()
+        if case is not None:
+            self.research_requested.emit(case)
 
     def create_script_template(self):
         case = self.selected_case()

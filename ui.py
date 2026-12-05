@@ -736,7 +736,13 @@ class ProductionStudio(QMainWindow):
         fill_btn = QPushButton("Fill storyboard")
         fill_btn.clicked.connect(self.fill_storyboard)
         quick_bar.addWidget(fill_btn)
-        auto_btn = QPushButton("Build episode")
+        fast_btn = QPushButton("Fast build")
+        fast_btn.setObjectName("primaryButton")
+        fast_btn.setToolTip("Footage first: up to three sources, concise local draft, private review.")
+        fast_btn.clicked.connect(self.start_fast_build)
+        quick_bar.addWidget(fast_btn)
+        auto_btn = QPushButton("Deep investigation")
+        auto_btn.setToolTip("Full research and documentary build using the current project.")
         auto_btn.setObjectName("primaryButton")
         auto_btn.clicked.connect(self.start_automatic_build)
         quick_bar.addWidget(auto_btn)
@@ -2481,10 +2487,45 @@ class ProductionStudio(QMainWindow):
         self.tabs.setCurrentIndex(1)
         self.research_and_build_episode(auto_build=True)
 
+    def start_fast_build(self):
+        if self.fetch_tasks:
+            QMessageBox.information(self, "Job active", "Finish the current job before building.")
+            return
+        suggested = self.quick_prompt_input.text().strip()
+        if not suggested and self.project is not None:
+            suggested = self.project.case_info.get("case_name", "")
+        case, ok = QInputDialog.getText(self, "Fast Build", "Exact case name (one incident, not a broad topic):", text=suggested)
+        case = case.strip()
+        if not ok or not case:
+            return
+        # Reuse only the exact active case. A new case gets its own folder;
+        # existing scripts, edits and source files are never replaced.
+        active = self.project.case_info.get("case_name", "") if self.project else ""
+        if self.project is None or active.casefold().strip() != case.casefold():
+            name = "fast_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            self.project = Project(name, str(Path("projects").resolve() / name), target_duration=600)
+            self.project.case_info.update(case_name=case, episode_name=case)
+            self.project_name_input.setText(name)
+            self.script_box.clear()
+            self.refresh_assets()
+            self.refresh_timeline()
+            self.refresh_sources()
+            self.refresh_scenes()
+            self.load_case_fields()
+        self.project.case_info.update(production_mode="fast", automatic_build_requested=True,
+            publication_hold=True, managed_newsroom=True)
+        self.project.save()
+        self.quick_prompt_input.setText(case)
+        self.ai_instruction_input.setText(case)
+        self.archive_query_input.setText(case)
+        self._launch_automatic_build()
+
     def start_automatic_build(self):
         if self.fetch_tasks:
             QMessageBox.information(self, "Job active", "Finish the current job before building.")
             return
+        if self.project is not None:
+            self.project.case_info["production_mode"] = "deep"
         if self.project is None or not self.project.scenes:
             prompt = self.quick_prompt_input.text().strip() or self.ai_instruction_input.text().strip()
             if not prompt:
@@ -2498,6 +2539,9 @@ class ProductionStudio(QMainWindow):
             self.research_and_build_episode(auto_build=True)
             return
         self.project.save()
+        self._launch_automatic_build()
+
+    def _launch_automatic_build(self):
         task = _AutoBuildTask(str(self.project.root.resolve()))
         task.signals.stage.connect(self.research_status.setText)
         task.signals.stage.connect(self.log)
@@ -2507,7 +2551,8 @@ class ProductionStudio(QMainWindow):
         task.signals.failed.connect(lambda _: self._release_fetch_task(task))
         self.fetch_tasks.append(task)
         self.tabs.setEnabled(False)
-        self.research_status.setText("Building episode: finding original V13.6 runtime and discovering case footage.")
+        mode = self.project.case_info.get("production_mode", "deep")
+        self.research_status.setText("Fast Build: footage-first private review." if mode == "fast" else "Deep investigation: finding original V13.6 runtime and discovering case footage.")
         self.fetch_pool.start(task)
 
     def finish_automatic_build(self, result):

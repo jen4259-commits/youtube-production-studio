@@ -226,6 +226,121 @@ def discovery(project, agent, source_engine, progress):
             if len(selected)>=12: break
     return selected,records
 
+
+# The fast path is deliberately bounded. All results remain private research
+# leads; a title match or machine transcript is never an editorial clearance.
+FAST_SOURCE_LIMIT = 3
+FAST_SUFFIXES = (" body camera full footage", " court hearing official recording")
+
+def fast_discovery(project, agent, source_engine, progress):
+    subject = subject_name(project)
+    if not subject or subject == project.name and subject.startswith("episode_"):
+        raise ValueError("Enter an exact case name before Fast Build.")
+    leads = {}
+    def add(url, title, direct=False):
+        if not url or url in leads or len(leads) >= FAST_SOURCE_LIMIT:
+            return
+        try:
+            safe_public_url(source_engine, url)
+        except Exception:
+            return
+        leads[url] = {"url": url, "title": title, "direct": direct,
+                      "discovery_lane": "fast_case_video", "case_match_reviewed": False,
+                      "rights_reviewed": False}
+    # Explicitly supplied project video links take priority; never search
+    # unrelated episode folders or silently substitute another case.
+    for source in project.sources:
+        for url in [source.get("url", ""), *source.get("media_candidates", [])]:
+            host = urlsplit(url).hostname
+            direct = urlsplit(url).path.lower().endswith(VIDEO_SUFFIXES)
+            if direct or host in {"youtube.com", "www.youtube.com", "youtu.be", "vimeo.com", "player.vimeo.com"}:
+                add(url, source.get("title") or subject, direct)
+    def runner(command, **kwargs):
+        from studio_runtime import run_watched
+        args = list(command)
+        if "--remote-components" in args:
+            i = args.index("--remote-components")
+            del args[i:i+2]
+        args.insert(1, "--ignore-config")
+        kwargs["timeout"] = 60
+        kwargs["retries"] = 0
+        return run_watched(args, **kwargs)
+    for suffix in FAST_SUFFIXES:
+        if len(leads) >= FAST_SOURCE_LIMIT:
+            break
+        progress("Fast Build · finding footage first: " + subject + suffix)
+        try:
+            for lead in agent.v133_find_source_leads({"title": subject}, query_suffix=suffix, runner=runner):
+                if relevant_title(subject, lead.get("title", "")):
+                    add(lead.get("url", ""), lead["title"])
+        except Exception as exc:
+            progress("Video search unavailable: " + str(exc)[:180])
+    return list(leads.values()), []
+
+def fast_records(project, engine, media, progress):
+    """Small, case-matched research pass AFTER acquiring footage."""
+    from source_research import ResearchSource
+    sources = []
+    seen = set()
+    for row in media:
+        cues = row.get("cues", [])
+        if not cues:
+            continue
+        # Supply actual machine-transcribed speech with measured offsets.
+        excerpt = "\n".join(f"[{c['start']:.1f}s–{c['end']:.1f}s] {c['text']}" for c in cues)
+        if not excerpt.strip() or row["url"] in seen:
+            continue
+        seen.add(row["url"])
+        sources.append(ResearchSource.from_search_result({"url": row["url"], "title": row["title"],
+                         "source_type": "machine_transcript"}))
+        sources[-1].content = "Unverified automated transcript of candidate footage. Do not infer facts or identity from this alone.\n" + excerpt
+    progress("Fast Build · checking a small set of case-specific public records.")
+    try:
+        found = asyncio.run(engine.research_topic(subject_name(project), providers=["documentcloud", "recent_news"], rows_per_provider=2))
+        for item in found.sources:
+            if item.url not in seen and item.content.strip() and relevant_title(subject_name(project), item.title):
+                sources.append(item)
+                seen.add(item.url)
+    except Exception as exc:
+        progress("Supplementary record search unavailable: " + str(exc)[:180])
+    known = {item["url"]: item for item in project.sources}
+    for item in sources:
+        if item.url not in known:
+            known[item.url] = project.add_source(title=item.title, url=item.url, publisher=item.publisher,
+                source_type=item.source_type, notes="Fast Build candidate source; identity, facts and reuse require review.")
+    project.save()
+    return sources, [{"url":item.url,"title":item.title,"publisher":item.publisher,
+                      "content":item.content[:18000],"image_leads":item.metadata.get("image_leads",[]),
+                      "evidence_kind":evidence_kind(item)} for item in sources]
+
+def fast_draft(project, sources, progress, client=None):
+    """Three bounded local drafting stages, grounded in retrieved text."""
+    from staged_documentary import STAGES, draft_sections
+    from research import OllamaClient
+    if project.scenes:
+        return []
+    if not sources:
+        raise ValueError("No actual source text or transcript available for a Fast Build draft.")
+    # Keep the hook, a substantive case beat and a closing. The deep mode
+    # retains all eight editorial sections. No filler to reach a duration.
+    stages = (STAGES[0], STAGES[2], STAGES[-1])
+    drafts, gaps = draft_sections(client or OllamaClient(), project,
+        "Create a concise footage-first private documentary draft. Treat machine transcripts as unverified speech; "
+        "use only the supplied case-specific records and clearly attribute statements. Do not invent quotations or events. "
+        "Use minimal narration and let actual evidence speak.", sources, progress, stages=stages)
+    known = {item["url"]: item["id"] for item in project.sources}
+    for draft in drafts:
+        ids = [known[url] for url in draft["source_urls"] if url in known]
+        if not ids:
+            continue
+        project.add_scene(title=draft["title"], duration=draft["duration"], dialogue=draft["dialogue"],
+            cue=draft.get("cue", ""), notes=draft.get("notes", ""), section_type=draft["section_type"], source_ids=ids)
+    if not project.scenes:
+        raise ValueError("No source-linked Fast Build scenes were produced.")
+    project.save()
+    return gaps
+
+
 def acquired_clip(lead, root, runtime, source_engine):
     """Use original staged downloader for public video pages, direct HTTP for files."""
     folder=Path(root)/hashlib.sha256(lead["url"].encode()).hexdigest()[:18]
@@ -468,7 +583,12 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         if duration<=0:
             report["errors"].append("No measured voice for "+scene["title"])
         scene["duration"]=duration or scene["duration"]
-        segments=choose_segments(scene,media,scene["duration"],used)
+        scene_media=media
+        if project.case_info.get("production_mode")=="fast":
+            source_ids=set(scene.get("source_ids", []))
+            urls={source["url"] for source in review.sources if source["id"] in source_ids}
+            scene_media=[row for row in media if row["url"] in urls]
+        segments=choose_segments(scene,scene_media,scene["duration"],used)
         covered=sum(s["duration"] for s in segments)
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
             segments+=record_visuals(scene,records,project,engine,work/"source_exhibits",max(0,scene["duration"]-covered),used_records)
@@ -477,7 +597,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         # a real transcript supports a distinct, relevant source window.
         playback=[]
         if scene.get("section_type") in {"case_breakdown","evidence_pause","host_exchange"}:
-            playback=choose_segments(scene,media,30.0,used,minimum_terms=4)
+            playback=choose_segments(scene,scene_media,30.0,used,minimum_terms=4)
         report["scenes"].append({"scene_id":scene["id"],"title":scene["title"],"segments":segments,
              "evidence_playback":playback,"measured_narration":duration,"covered":covered,
              "missing_seconds":max(0,scene["duration"]-covered)})
@@ -585,12 +705,13 @@ def build_private(project, config, media, records, voice_parts, work, progress):
 
 def build(project_root, progress=print):
     project=Project.load(str(project_root))
-    if not project.scenes:raise ValueError("Draft the chosen case before building its media.")
+    fast_mode = project.case_info.get("production_mode") == "fast"
+    if not project.scenes and not fast_mode:raise ValueError("Draft the chosen case before building its media.")
     work=project.root/"auto_builds"/(datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid4().hex[:6])
     work.mkdir(parents=True)
     destination=work/"build_report.json"
     report={"status":"running","stage":"preflight","private_only":True,"errors":[],"media":[],
-            "work":str(work),"report_path":str(destination),"preflight":None}
+            "work":str(work),"report_path":str(destination),"preflight":None,"production_mode":"fast" if fast_mode else "deep"}
     def checkpoint():save_json(destination,report)
     checkpoint()
     try:
@@ -612,7 +733,7 @@ def build(project_root, progress=print):
         report["code_validation"]=validate_code(Path(__file__).resolve().parent,work/"unit_tests.log")
         report["stage"]="source_acquisition";checkpoint()
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
-            leads,records=discovery(project,agent,engine,progress)
+            leads,records=(fast_discovery if fast_mode else discovery)(project,agent,engine,progress)
             report["leads"]=leads
             report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
             project.save()
@@ -637,6 +758,15 @@ def build(project_root, progress=print):
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
+        if fast_mode:
+            report["stage"]="footage_grounded_draft";checkpoint()
+            if not any(row.get("cues") for row in report["media"]):
+                raise ValueError("No transcribed candidate footage is available; Fast Build cannot draft a grounded review.")
+            with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+                sources,records=fast_records(project,engine,report["media"],progress)
+            report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
+            report["errors"].extend(fast_draft(project,sources,progress))
+            checkpoint()
         report["stage"]="narration";checkpoint()
         parts=[]
         try:parts=synthesize(project,config,voices,progress)

@@ -569,6 +569,10 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     render_project(review,str(output),width=960,height=540,fps=24)
     from delivery_tools import media_info
     measured=media_info(output)
+    from production_validation import validate_render
+    progress("Automatic quality validation · decoding the entire rendered video and audio.")
+    report["render_validation"]=validate_render(output,review.total_duration())
+    report["errors"].extend(report["render_validation"]["warnings"])
     target=float(project.target_duration or 1800)
     short=measured["duration"]+1<target and not project.case_info.get("urgent_short_report_approved")
     if abs(measured["duration"]-review.total_duration())>1.5:
@@ -596,6 +600,10 @@ def build(project_root, progress=print):
     def checkpoint():save_json(destination,report)
     checkpoint()
     try:
+        from production_validation import validate_code
+        progress("Automatic validation · running local production tests.")
+        report["code_validation"]=validate_code(Path(__file__).resolve().parent,work/"unit_tests.log")
+        checkpoint()
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
             leads,records=discovery(project,agent,engine,progress)
             report["leads"]=leads
@@ -632,7 +640,7 @@ def build(project_root, progress=print):
             voice_manifest={"approved":True,"visuals":[],"voices":[{**p,"rights_status":"owned","approved_voice":True} for p in parts]}
             apply_manifest(project,voice_manifest,project.root)
         result=build_private(project,config,report["media"],records,parts,work,progress)
-        report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]))
+        report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"))
         report["errors"].extend(result["errors"])
         if result.get("output"):
             report.update(output=result["output"],measured_media=result["measured_media"])

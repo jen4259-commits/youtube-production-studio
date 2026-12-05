@@ -2528,6 +2528,8 @@ class ProductionStudio(QMainWindow):
         errors = report.get("errors", [])
         if errors:
             message += "\nOutstanding issues:\n" + "\n".join(str(e)[:300] for e in errors[:8])
+        if report.get("render_validation"):
+            message += "\nAutomatic media validation: " + report["render_validation"]["status"]
         if report.get("output"):
             message += "\nPrivate review: " + report["output"]
             self.media_player.setSource(QUrl.fromLocalFile(report["output"]))

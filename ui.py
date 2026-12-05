@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 
 from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QUrl, Qt, pyqtSignal
-from PyQt6.QtMultimedia import QMediaPlayer
+from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from moviepy.editor import AudioFileClip
 from PyQt6.QtWidgets import (
@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
 )
 
 from blueprint import export_blueprint
+from production_fulfillment import write_report, runtime_floor, apply_manifest, voice_parts
 from credentials import CredentialStoreError, store_api_key
 from drive_archive import archive_episode_to_drive
 from narration import export_capcut_scripts, record_narration, split_tts_text
@@ -637,6 +638,8 @@ class ProductionStudio(QMainWindow):
         self.fetch_pool = QThreadPool.globalInstance()
 
         self.media_player = QMediaPlayer()
+        self.preview_audio_output = QAudioOutput(self)
+        self.media_player.setAudioOutput(self.preview_audio_output)
         self.video_widget = QVideoWidget()
 
         self.central = QWidget()
@@ -657,6 +660,12 @@ class ProductionStudio(QMainWindow):
         quick_run_btn.setObjectName("optionalButton")
         quick_run_btn.clicked.connect(self._run_from_quick_bar)
         quick_bar.addWidget(quick_run_btn)
+        fill_btn = QPushButton("Fill storyboard")
+        fill_btn.clicked.connect(self.fill_storyboard)
+        quick_bar.addWidget(fill_btn)
+        urgent_btn = QPushButton("Urgent report")
+        urgent_btn.clicked.connect(self.approve_urgent_report)
+        quick_bar.addWidget(urgent_btn)
         root_layout.addLayout(quick_bar)
 
         self.tabs = QTabWidget()
@@ -1031,7 +1040,8 @@ class ProductionStudio(QMainWindow):
         ai_layout = QVBoxLayout(ai_group)
         ai_provider_row = QHBoxLayout()
         self.ai_provider_selector = QComboBox()
-        self.ai_provider_selector.addItem("Auto / Built-in templates (No Key)", "auto")
+        self.ai_provider_selector.addItem("Auto / Local Ollama (No Key)", "auto")
+        self.ai_provider_selector.addItem("Built-in templates (No Key)", "builtin")
         self.ai_provider_selector.addItem("OpenAI / ChatGPT API", "openai")
         self.ai_provider_selector.addItem("Google Gemini API", "gemini")
         self.ai_provider_selector.addItem("Ollama local model (No API Key)", "ollama")
@@ -1215,8 +1225,7 @@ class ProductionStudio(QMainWindow):
             )
         elif provider == "auto":
             self.ai_provider_help.setText(
-                "Auto uses OpenAI or Gemini when configured; without those keys it falls back to "
-                "built-in templates, which are not a generative AI model."
+                "Auto uses local Ollama only. It will never silently charge a cloud AI provider."
             )
         else:
             self.ai_provider_help.setText(
@@ -2003,6 +2012,7 @@ class ProductionStudio(QMainWindow):
                         "speaker_role": speaker,
                         "turn_number": turn_index,
                         "part_number": part_index,
+                        "script_sha256": voice_parts(self.project).get((scene["id"], turn_index, part_index, speaker)),
                     })
                     clip_cursor += duration
 
@@ -2261,6 +2271,44 @@ class ProductionStudio(QMainWindow):
         self.script_box.setPlainText(self.project.script)
         self.refresh_scenes()
 
+    def fill_storyboard(self):
+        if self.project is None:
+            QMessageBox.warning(self, "No project", "Open a case project first.")
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, "Open reviewed asset manifest (optional)", str(self.project.root), "JSON (*.json)")
+        try:
+            if filename:
+                path = Path(filename)
+                candidate = Project.load(str(self.project.root))
+                report = apply_manifest(candidate, json.loads(path.read_text(encoding="utf-8")), path.parent)
+                self.project = candidate
+                self.refresh_assets()
+                self.refresh_scenes()
+                self.refresh_timeline()
+            else:
+                report = write_report(self.project)
+            detail = "\n".join(report["preview_blockers"]) or "Assets aligned; review accuracy, captions and timing."
+            self.research_status.setText(detail)
+            self.log(detail)
+            QMessageBox.information(self, "Storyboard fulfillment", detail + "\n\nWorklist: " + str(self.project.root / "production_fulfillment.json"))
+            if filename and not report["preview_blockers"]:
+                self.start_episode_preview_render()
+        except Exception as exc:
+            QMessageBox.critical(self, "Fulfillment failed", str(exc))
+
+    def approve_urgent_report(self):
+        if self.project is None:
+            QMessageBox.warning(self, "No project", "Open the specific urgent case first.")
+            return
+        reason, ok = QInputDialog.getText(self, "Approve urgent short report", "Why is this case important enough for a concise report? Blank restores normal runtime.")
+        if not ok:
+            return
+        self.project.case_info["urgent_short_report_approved"] = bool(reason.strip())
+        self.project.case_info["urgent_short_report_reason"] = reason.strip()
+        self.project.save()
+        write_report(self.project)
+        self.log("Updated case-specific runtime exception. Other checks remain.")
+
     def _run_from_quick_bar(self):
         text = self.quick_prompt_input.text().strip()
         if text:
@@ -2378,10 +2426,19 @@ class ProductionStudio(QMainWindow):
             item
             for item in self.project.timeline
             if (self.project.get_asset_by_id(item.get("asset_id")) or {}).get("type") == "audio"
+            and item.get("role") not in {"narration", "voiceover"}
         ]
+        self.project.production_audio_timeline = []
+        self.project.case_info["managed_newsroom"] = True
+        self.project.case_info.pop("urgent_short_report_approved", None)
+        self.project.case_info.pop("urgent_short_report_reason", None)
+        self.project.case_info.pop("jinxd_production_version", None)
         added_sources = 0
         for source in result.report.sources:
             if source.url in source_ids_by_url:
+                existing = next(s for s in self.project.sources if s["url"] == source.url)
+                if source.metadata.get("media_candidates"):
+                    existing["media_candidates"] = source.metadata["media_candidates"]
                 continue
             try:
                 project_source = self.project.add_source(
@@ -2397,6 +2454,7 @@ class ProductionStudio(QMainWindow):
             except ValueError as exc:
                 self.log(f"Skipped invalid research source {source.url}: {exc}")
                 continue
+            project_source["media_candidates"] = source.metadata.get("media_candidates", [])
             source_ids_by_url[source.url] = project_source["id"]
             added_sources += 1
 
@@ -2526,12 +2584,26 @@ class ProductionStudio(QMainWindow):
             status += " Claims and rights remain unverified; no media was downloaded or preview rendered."
         self.research_status.setText(status)
         self.log(status)
-        if added_scenes and not compile_only:
-            self.start_episode_preview_render()
+        if added_scenes:
+            report = write_report(self.project)
+            if not compile_only and not report["preview_blockers"]:
+                self.start_episode_preview_render()
+            elif not compile_only:
+                detail = "\n".join(report["preview_blockers"])
+                self.research_status.setText(status + " | Storyboard awaiting assets: " + detail)
+                self.log(detail)
+                QMessageBox.information(self, "Storyboard saved — not a completed video",
+                    detail + "\n\nUse Fill storyboard for a reviewed asset manifest. Worklist saved in production_fulfillment.json.")
 
     def start_episode_preview_render(self):
         if self.project is None:
             return
+        if self.project.case_info.get("managed_newsroom"):
+            report = write_report(self.project)
+            if report["preview_blockers"]:
+                self.log("Preview withheld: " + "; ".join(report["preview_blockers"]))
+                self.research_status.setText("Storyboard incomplete: " + "; ".join(report["preview_blockers"]))
+                return
         project_root = str(self.project.root.resolve())
         output_path = str(
             Path(project_root) / "output" / "episode_preview_960x540.mp4"
@@ -3353,6 +3425,13 @@ class ProductionStudio(QMainWindow):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
+        if self.project.case_info.get("managed_newsroom"):
+            blockers = write_report(self.project)["release_blockers"]
+            if not any(item.get("role") == "opening_notice" for item in self.project.timeline):
+                blockers.append("Approved opening notice/host sequence missing. Apply JiN-Xd production.")
+            if blockers:
+                QMessageBox.warning(self, "Production incomplete", "\n".join(blockers))
+                return
         if not self._captions_ready_for_release():
             return
 
@@ -3360,9 +3439,9 @@ class ProductionStudio(QMainWindow):
             visual_duration = max((float(item["start"]) + float(item["duration"])
                                    for item in self.project.timeline
                                    if item.get("role") in {"video", "gap_mode", "production_interstitial", "opening_notice", "placeholder"}), default=0.0)
-            if visual_duration < 1800 or any(item.get("role") == "placeholder" for item in self.project.timeline):
+            if visual_duration < runtime_floor(self.project) or any(item.get("role") == "placeholder" for item in self.project.timeline):
                 QMessageBox.warning(self, "Production not ready",
-                    "The finished episode needs at least 30 minutes of planned picture and no footage-needed placeholders. "
+                    "Full documentaries need 30 minutes of planned picture; reviewed urgent reports may be shorter. No footage-needed placeholders. "
                     "Research more evidence or use verified, clearly labeled reconstruction; do not pad the runtime.")
                 return
             if not any(item.get("role") == "opening_notice" for item in self.project.timeline):
@@ -3463,6 +3542,11 @@ class ProductionStudio(QMainWindow):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Create a project first.")
             return
+        if self.project.case_info.get("managed_newsroom"):
+            blockers = write_report(self.project)["release_blockers"]
+            if blockers:
+                QMessageBox.warning(self, "Release held", "\n".join(blockers))
+                return
         video_path = Path(self.project.root) / "output" / "final_video.mp4"
         if not video_path.is_file():
             QMessageBox.warning(

@@ -828,6 +828,24 @@ class SourceResearchEngine:
 
         if content_type in {"text/html", "application/xhtml+xml"} or "<html" in decoded[:1000].lower():
             soup = BeautifulSoup(decoded, "html.parser")
+            media_candidates = []
+            for element in soup.find_all(["video", "audio", "source", "a", "img"]):
+                raw = element.get("src") or element.get("href") or ""
+                if not raw:
+                    continue
+                candidate = urljoin(url, raw)
+                try:
+                    parsed = urlsplit(candidate)
+                except ValueError:
+                    continue
+                if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                    continue
+                if not parsed.path.lower().endswith((".mp4", ".mov", ".webm", ".mp3", ".wav", ".pdf", ".jpg", ".png", ".webp")):
+                    continue
+                if candidate not in media_candidates:
+                    media_candidates.append(candidate)
+                if len(media_candidates) >= 30:
+                    break
             for element in soup(["script", "style", "nav", "footer", "noscript", "svg"]):
                 element.decompose()
             tables = []
@@ -855,6 +873,7 @@ class SourceResearchEngine:
                 "format": "html",
                 "title": soup.title.get_text(" ", strip=True) if soup.title else "",
                 "table_count": len(tables),
+                "media_candidates": media_candidates,
             }
 
         return decoded.strip(), [], {"format": content_type or "text"}

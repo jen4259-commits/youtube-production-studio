@@ -1241,12 +1241,10 @@ class GeminiClient:
 
 
 def create_ai_client(provider: str | None = None):
-    selected = (provider or os.environ.get("AI_PROVIDER", "openai")).strip().lower()
-    if selected in {"local", "builtin", "auto"}:
-        if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-            return GeminiClient()
-        if os.environ.get("OPENAI_API_KEY"):
-            return OpenAIClient()
+    selected = (provider or os.environ.get("AI_PROVIDER", "ollama")).strip().lower()
+    if selected in {"local", "auto"}:
+        return OllamaClient()
+    if selected == "builtin":
         return LocalBuiltinClient()
     if selected in {"openai", "chatgpt"}:
         return OpenAIClient()

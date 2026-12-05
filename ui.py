@@ -500,6 +500,21 @@ class _SummaryTask(_BackgroundTask):
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
+class _FulfillmentTask(_BackgroundTask):
+    def __init__(self, project_root, manifest_path):
+        super().__init__()
+        self.project_root = project_root
+        self.manifest_path = Path(manifest_path)
+
+    def run(self):
+        try:
+            project = Project.load(self.project_root)
+            report = apply_manifest(project, json.loads(self.manifest_path.read_text(encoding="utf-8")), self.manifest_path.parent)
+            self.signals.completed.emit((self.project_root, report))
+        except Exception as exc:
+            self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
 class _RadarTask(_BackgroundTask):
     def __init__(self, keywords, preferred):
         super().__init__()
@@ -2352,26 +2367,42 @@ class ProductionStudio(QMainWindow):
         if self.project is None:
             QMessageBox.warning(self, "No project", "Open a case project first.")
             return
+        if self.fetch_tasks:
+            QMessageBox.warning(self, "Job active", "Wait for active jobs before filling storyboard.")
+            return
+        report = write_report(self.project)
         filename, _ = QFileDialog.getOpenFileName(self, "Open reviewed asset manifest (optional)", str(self.project.root), "JSON (*.json)")
-        try:
-            if filename:
-                path = Path(filename)
-                candidate = Project.load(str(self.project.root))
-                report = apply_manifest(candidate, json.loads(path.read_text(encoding="utf-8")), path.parent)
-                self.project = candidate
-                self.refresh_assets()
-                self.refresh_scenes()
-                self.refresh_timeline()
-            else:
-                report = write_report(self.project)
+        if not filename:
             detail = "\n".join(report["preview_blockers"]) or "Assets aligned; review accuracy, captions and timing."
-            self.research_status.setText(detail)
-            self.log(detail)
-            QMessageBox.information(self, "Storyboard fulfillment", detail + "\n\nWorklist: " + str(self.project.root / "production_fulfillment.json"))
-            if filename and not report["preview_blockers"]:
-                self.start_episode_preview_render()
-        except Exception as exc:
-            QMessageBox.critical(self, "Fulfillment failed", str(exc))
+            QMessageBox.information(self, "Storyboard worklist", detail + "\n\n" + str(self.project.root / "production_fulfillment.json"))
+            return
+        task = _FulfillmentTask(str(self.project.root), filename)
+        task.signals.completed.connect(self.finish_fulfillment)
+        task.signals.failed.connect(self.fail_fulfillment)
+        task.signals.completed.connect(lambda _: self._release_fetch_task(task))
+        task.signals.failed.connect(lambda _: self._release_fetch_task(task))
+        self.fetch_tasks.append(task)
+        self.research_status.setText("Linking approved assets and measuring narration; authorized direct downloads may be retrieved.")
+        self.setEnabled(False)
+        self.fetch_pool.start(task)
+
+    def finish_fulfillment(self, result):
+        self.setEnabled(True)
+        project_root, report = result
+        self.project = Project.load(project_root)
+        self.refresh_assets()
+        self.refresh_scenes()
+        self.refresh_timeline()
+        detail = "\n".join(report["preview_blockers"]) or "Assets aligned; review accuracy, captions and timing."
+        self.research_status.setText(detail)
+        self.log(detail)
+        QMessageBox.information(self, "Storyboard fulfillment", detail)
+        if not report["preview_blockers"]:
+            self.start_episode_preview_render()
+
+    def fail_fulfillment(self, message):
+        self.setEnabled(True)
+        QMessageBox.critical(self, "Fulfillment failed", message)
 
     def approve_urgent_report(self):
         if self.project is None:

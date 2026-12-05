@@ -83,6 +83,19 @@ def write_report(project):
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     temp.replace(path)
+    # A new draft receives a new unapproved manifest template; never overwrite reviewed work.
+    key = hashlib.sha256(json.dumps(report["scenes"], sort_keys=True).encode()).hexdigest()[:12]
+    template = project.root / f"asset_manifest_{key}.json"
+    if not template.exists():
+        visuals = [{"scene_id": r["scene_id"], "type":"video", "path":"",
+                    "download_url":"", "media_leads_unverified":r["media_leads_unverified"],
+                    "source_start":0,"rights_status":"unverified","reviewed":False}
+                   for r in report["scenes"] if not r["visual_ready"]]
+        voices = [{"scene_id": k[0], "turn":k[1],"part":k[2],"speaker":k[3],"script_sha256":h,
+                   "path":"","rights_status":"unverified","approved_voice":False}
+                  for k,h in voice_parts(project).items()]
+        with template.open("x", encoding="utf-8") as stream:
+            json.dump({"approved":False,"visuals":visuals,"voices":voices},stream,indent=2)
     return report
 
 def probe(path, kind):
@@ -97,9 +110,34 @@ def probe(path, kind):
     if not math.isfinite(duration) or duration <= 0: raise ValueError(f"Invalid duration: {path}")
     return duration
 
+def manifest_media_path(project, record, directory, kind):
+    """Resolve an approved local asset or explicitly authorized direct public download."""
+    value = str(record.get("path") or "").strip()
+    url = str(record.get("download_url") or "").strip()
+    if value:
+        path = Path(value).expanduser()
+        return (Path(directory) / path).resolve()
+    if kind not in {"video","image"} or not url or record.get("download_authorized") is not True:
+        raise ValueError("Provide a local file, or a reviewed direct visual URL with download_authorized=true.")
+    if not str(record.get("rights_notes") or "").strip():
+        raise ValueError("Record the license or authorization for a direct download.")
+    from source_research import SourceResearchEngine
+    destination = project.root / "authorized_downloads" / hashlib.sha256(url.encode()).hexdigest()[:20]
+    destination.mkdir(parents=True, exist_ok=True)
+    existing = [p for p in destination.iterdir() if p.is_file() and not p.name.startswith(".")]
+    if len(existing) == 1:
+        return existing[0]
+    if existing:
+        raise ValueError("Multiple cached downloads; select the exact file.")
+    limit = 256 * 1024 * 1024
+    if shutil.disk_usage(project.root).free < 2 * limit:
+        raise ValueError("Not enough free temporary disk space for download.")
+    with SourceResearchEngine(cache_path=str(project.root / "research_cache.sqlite3")) as engine:
+        return engine.download_media(url, destination, kind, max_bytes=limit)
+
 def apply_manifest(project, manifest, directory):
-    """Link producer-reviewed existing files, with exact script hashes for voices.
-    Validate all records before saving; never infer rights from public availability."""
+    """Link producer-reviewed files, or explicitly authorized direct visual downloads.
+    Exact script hashes are required for voices. No automatic rights inference."""
     if manifest.get("approved") is not True: raise ValueError("Manifest needs producer approval.")
     scenes = {s["id"]: s for s in project.scenes}
     expected = voice_parts(project)
@@ -108,9 +146,10 @@ def apply_manifest(project, manifest, directory):
         sid = m["scene_id"]
         if sid not in scenes or sid in visuals or m.get("reviewed") is not True or m.get("rights_status") not in CLEARED:
             raise ValueError(f"Unknown, duplicate or unreviewed visual: {sid}")
-        path = (Path(directory) / m["path"]).expanduser().resolve()
-        if not path.is_file(): raise FileNotFoundError(path)
         kind = m["type"]
+        if kind not in {"video","image"}: raise ValueError("Visual must be image or video.")
+        path = manifest_media_path(project, m, directory, kind)
+        if not path.is_file(): raise FileNotFoundError(path)
         if kind == "image":
             from PIL import Image
             with Image.open(path) as img: img.verify()
@@ -125,7 +164,7 @@ def apply_manifest(project, manifest, directory):
         if (k not in expected or k in voices or expected[k] != m.get("script_sha256")
             or m.get("approved_voice") is not True or m.get("rights_status") not in CLEARED):
             raise ValueError(f"Voice identity/rights or exact script mismatch: {k}")
-        path = (Path(directory) / m["path"]).expanduser().resolve()
+        path = manifest_media_path(project, m, directory, "audio")
         if not path.is_file(): raise FileNotFoundError(path)
         voices[k] = m, path, probe(path, "audio")
     if voices and set(voices) != set(expected): raise ValueError("Supply all exact voice parts together.")
@@ -137,7 +176,7 @@ def apply_manifest(project, manifest, directory):
     # Apply only after validation.
     for sid,(m,path,length,offset) in visuals.items():
         a = project.add_asset(m["type"], str(path), duration=length, rights_status=m["rights_status"],
-                              rights_notes="Producer-reviewed manifest.", source_url=m.get("source_url",""),
+                              rights_notes=m.get("rights_notes") or "Producer-reviewed manifest.", source_url=m.get("source_url") or m.get("download_url",""),
                               attribution=m.get("attribution",""), copy_to_project=False)
         scenes[sid].update(asset_id=a["id"], source_start=offset, gap_mode=False)
     if voices:

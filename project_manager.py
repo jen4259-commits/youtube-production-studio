@@ -442,11 +442,11 @@ class Project:
         """Build the V13.6 sequence and place pauses around synced host clips."""
         expected_opening = ("00_karma_intro_2 sides.mp4", "justicehandoff.mp4")
         opening = plan.get("sequence", [])[:2]
-        if (
-            len(opening) != 2
-            or any(item.get("kind") != "segment" for item in opening)
-            or tuple(Path(item["path"]).name for item in opening) != expected_opening
-        ):
+        valid_segments = len(opening) == 2 and all(item.get("kind") == "segment" for item in opening)
+        explicit_roles = tuple(item.get("opening_role") for item in opening)
+        legacy_names = tuple(Path(item["path"]).name for item in opening)
+        role_match = bool(plan.get("opening_pair_id")) and explicit_roles == ("karma_intro", "justice_handoff")
+        if not valid_segments or not (role_match or (explicit_roles == (None, None) and legacy_names == expected_opening)):
             raise ValueError(
                 "The V13.6 opening must cut directly from Karma's intro to Justice's handoff."
             )
@@ -465,7 +465,7 @@ class Project:
         insertion_boundaries = []
         scene_starts = {}
 
-        for entry in plan["sequence"]:
+        for entry_index, entry in enumerate(plan["sequence"]):
             if entry["kind"] == "segment":
                 asset = self._production_asset_for_path(entry["path"])
                 if asset is None:
@@ -479,9 +479,9 @@ class Project:
                     "role": "production_interstitial",
                     **(
                         {"speaker_role": "karma", "handoff_part": "intro"}
-                        if Path(entry["path"]).name == expected_opening[0]
+                        if entry_index == 0
                         else {"speaker_role": "justice", "handoff_part": "camera_handoff"}
-                        if Path(entry["path"]).name == expected_opening[1]
+                        if entry_index == 1
                         else {}
                     ),
                 })

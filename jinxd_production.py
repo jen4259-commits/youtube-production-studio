@@ -210,6 +210,51 @@ def _match_scene_broll(
     return None
 
 
+def select_opening_pair(host_root: Path, episode_number: int, requested_id=None):
+    """Use explicitly approved matching takes; never guess host identity from filenames."""
+    manifest = host_root / "opening_pairs.json"
+    if not manifest.is_file():
+        if requested_id:
+            raise ProductionMediaError("Opening pair requested but opening_pairs.json is missing.")
+        return "legacy", tuple(host_root / name for name in OPENING_CLIPS)
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        pairs = data["pairs"]
+        if not isinstance(pairs, list):
+            raise ValueError("pairs must be a list")
+        approved = []
+        seen = set()
+        for pair in pairs:
+            if not isinstance(pair, dict) or pair.get("approved") is not True:
+                continue
+            pair_id = str(pair["id"]).strip()
+            if not pair_id or pair_id in seen:
+                raise ValueError("Opening pair IDs must be nonempty and unique")
+            seen.add(pair_id)
+            paths = []
+            for role in ("karma_intro", "justice_handoff"):
+                rel = Path(pair[role])
+                candidate = (host_root / rel).resolve()
+                if rel.is_absolute() or not candidate.is_relative_to(host_root.resolve()):
+                    raise ValueError("Opening paths must stay inside the host library")
+                if not candidate.is_file():
+                    raise ValueError(f"Approved opening clip missing: {rel}")
+                paths.append(candidate)
+            if paths[0] == paths[1]:
+                raise ValueError("An opening pair needs two distinct clips")
+            approved.append((pair_id, tuple(paths)))
+        if not approved:
+            raise ValueError("No approved opening pairs")
+        if requested_id:
+            for pair in approved:
+                if pair[0] == requested_id:
+                    return pair
+            raise ValueError(f"Unknown or unapproved opening pair: {requested_id}")
+        return approved[(episode_number - 1) % len(approved)]
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise ProductionMediaError(f"Invalid opening-pair manifest: {exc}") from exc
+
+
 def build_episode_plan(project, library_root: str | Path) -> dict:
     root = Path(library_root).expanduser().resolve()
     host_root = root / HOST_MEDIA_RELATIVE
@@ -220,7 +265,10 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
         raise ProductionMediaError(f"V13.6 B-roll folder not found: {broll_root}")
 
     episode_number = _episode_number(project)
-    segment_paths = [host_root / name for name in OPENING_CLIPS + CLOSING_CLIPS]
+    pair_id, opening_paths = select_opening_pair(
+        host_root, episode_number, project.case_info.get("opening_pair_id")
+    )
+    segment_paths = list(opening_paths) + [host_root / name for name in CLOSING_CLIPS]
     breakin_path = host_root / BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)]
     segment_paths.append(breakin_path)
     segments = {}
@@ -233,8 +281,8 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
             "width": info["width"],
             "height": info["height"],
         }
-    for name in OPENING_CLIPS + CLOSING_CLIPS + (BREAKIN_CLIPS[(episode_number - 1) % len(BREAKIN_CLIPS)],):
-        clip = segments[str(host_root / name)]
+    for path in segment_paths:
+        clip = segments[str(path)]
         if not clip["has_audio"]:
             raise ProductionMediaError(
                 f"Required synced V13.6 host clip has no audio stream: {clip['path']}"
@@ -266,8 +314,8 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
 
     selected_breakin = str(breakin_path)
     sequence = [
-        {"kind": "segment", "path": str(host_root / name)}
-        for name in OPENING_CLIPS
+        {"kind": "segment", "path": str(opening_paths[0]), "opening_role": "karma_intro"},
+        {"kind": "segment", "path": str(opening_paths[1]), "opening_role": "justice_handoff"},
     ]
     midpoint = max(0, (len(scenes) - 1) // 2)
     for index, scene_plan in enumerate(scenes):
@@ -284,6 +332,7 @@ def build_episode_plan(project, library_root: str | Path) -> dict:
     return {
         "version": "13.6",
         "episode_number": episode_number,
+        "opening_pair_id": pair_id,
         "library_root": str(root),
         "sequence": sequence,
         "segments": segments,

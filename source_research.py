@@ -980,6 +980,7 @@ async def research_and_draft_episode(
     max_sources_for_ai: int = 10,
     seed_urls: Iterable[str] = (),
     strict_seed_only: bool = False,
+    progress=None,
 ) -> EpisodeResearchResult:
     """Search, fetch, and draft scenes from retrieved source text without downloading media."""
     if not instruction.strip():
@@ -1085,9 +1086,19 @@ async def research_and_draft_episode(
             "No searchable source text was retrieved. Try a more specific case name "
             "or add source links to the project first."
         )
-    scenes = client.draft_episode(
-        project,
-        instruction,
-        research_sources=usable_sources,
-    )
+    if strict_seed_only and usable_sources and hasattr(client, "_generate_json"):
+        # Radar projects use the bounded local documentary writer, rather than
+        # a single huge outline prompt. Keep the standard client path for other workflows.
+        from staged_documentary import draft_sections
+        scenes, gaps = draft_sections(client, project, instruction, usable_sources, progress)
+        if gaps:
+            report.provider_errors["editorial_gaps"] = "; ".join(gaps)
+    else:
+        if progress:
+            progress("Writing a sourced episode draft.")
+        scenes = client.draft_episode(
+            project,
+            instruction,
+            research_sources=usable_sources,
+        )
     return EpisodeResearchResult(report=report, scenes=scenes)

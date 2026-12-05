@@ -65,6 +65,8 @@ def inspect_project(project):
                      "media_leads_unverified": list(dict.fromkeys(x for s in linked for x in s.get("media_candidates", []))),
                      "missing_voice_parts": missing, "has_dialogue": any(k[0] == sid for k in expected)})
     duration = sum(float(s["duration"]) for s in project.scenes)
+    from staged_documentary import estimate_seconds
+    spoken_estimate = sum(estimate_seconds(s.get("dialogue") or []) for s in project.scenes)
     blockers = []
     if not rows: blockers.append("No editorial scenes.")
     if duration < runtime_floor(project): blockers.append(f"{duration/60:.1f} planned minutes; expand with sourced material or approve a concise urgent report.")
@@ -75,7 +77,8 @@ def inspect_project(project):
     if any(not r["source_reviewed"] for r in rows): release.append("Source records need verification.")
     if project.case_info.get("publication_hold"): release.append("Newsroom hold active.")
     return {"status": "draft_incomplete" if blockers else "assets_aligned_review_required",
-            "planned_seconds": duration, "preview_blockers": blockers, "release_blockers": release, "scenes": rows}
+            "planned_seconds": duration, "estimated_spoken_seconds": spoken_estimate,
+            "preview_blockers": blockers, "release_blockers": release, "scenes": rows}
 
 def write_report(project):
     report = inspect_project(project)

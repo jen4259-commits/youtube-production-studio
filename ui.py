@@ -414,6 +414,7 @@ class _FetchSignals(QObject):
     completed = pyqtSignal(object)
     failed = pyqtSignal(str)
     progress = pyqtSignal(float)
+    stage = pyqtSignal(str)
 
 
 class _BackgroundTask(QRunnable):
@@ -572,6 +573,7 @@ class _EpisodeResearchTask(_BackgroundTask):
                     self.instruction,
                     query=self.query,
                     strict_seed_only=bool(self.project_context.get("case_info", {}).get("radar_candidate")),
+                    progress=self.signals.stage.emit,
                     seed_urls=[
                         source.get("url", "")
                         for source in self.project_context.get("sources", [])
@@ -2178,7 +2180,7 @@ class ProductionStudio(QMainWindow):
     def _release_fetch_task(self, task):
         signals = getattr(task, "signals", None)
         if signals is not None:
-            for signal in (signals.completed, signals.failed, signals.progress):
+            for signal in (signals.completed, signals.failed, signals.progress, signals.stage):
                 try:
                     signal.disconnect()
                 except (TypeError, RuntimeError):
@@ -2531,6 +2533,8 @@ class ProductionStudio(QMainWindow):
             self.log(f"Created project automatically from AI prompt: {project_root}")
 
         self.save_case_details()
+        self.project.case_info["research_prompt"] = instruction
+        self.project.save()
         project_context = {
             "name": self.project.name,
             "case_info": dict(self.project.case_info),
@@ -2562,6 +2566,8 @@ class ProductionStudio(QMainWindow):
             provider=self.ai_provider_selector.currentData(),
         )
         task.signals.completed.connect(self.show_episode_research_draft)
+        task.signals.stage.connect(self.research_status.setText)
+        task.signals.stage.connect(self.log)
         task.signals.failed.connect(
             lambda message, root=str(self.project.root.resolve()):
             self.show_episode_research_error(root, message)
@@ -2654,6 +2660,10 @@ class ProductionStudio(QMainWindow):
         for source in result.report.sources:
             if source.url in source_ids_by_url:
                 existing = next(s for s in self.project.sources if s["url"] == source.url)
+                if source.title and (existing.get("title") == source.url or not existing.get("title")):
+                    existing["title"] = source.title
+                if source.publisher:
+                    existing["publisher"] = source.publisher
                 if source.metadata.get("media_candidates"):
                     existing["media_candidates"] = source.metadata["media_candidates"]
                 continue
@@ -3042,8 +3052,11 @@ class ProductionStudio(QMainWindow):
         project_dir = QFileDialog.getExistingDirectory(self, "Open project", "projects")
         if not project_dir:
             return
+        self.open_project_path(project_dir)
+
+    def open_project_path(self, project_dir):
         try:
-            self.project = Project.load(project_dir)
+            self.project = Project.load(str(project_dir))
         except (OSError, ValueError, KeyError) as exc:
             QMessageBox.critical(self, "Could not open project", str(exc))
             return
@@ -3057,6 +3070,15 @@ class ProductionStudio(QMainWindow):
         self.refresh_scenes()
         self.load_case_fields()
         self.log(f"Opened project: {project_dir}")
+        if self.project.case_info.get("radar_candidate"):
+            title = self.project.case_info.get("case_name", self.project.name)
+            prompt = self.project.case_info.get("research_prompt") or ("Investigate only " + title +
+                ". Use the retrieved case records, distinguish separate incidents, do not invent facts or pad runtime.")
+            self.archive_query_input.setText(title)
+            self.ai_instruction_input.setText(prompt)
+            self.quick_prompt_input.setText(prompt)
+            self.ai_provider_selector.setCurrentIndex(self.ai_provider_selector.findData("ollama"))
+        self.research_status.setText("Opened " + str(self.project.case_info.get("episode_name", self.project.name)) + " · Ready for review or Quick draft.")
 
     def add_asset(self, asset_type: str, file_path: str | None = None):
         if self.project is None:

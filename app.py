@@ -232,8 +232,14 @@ class CaseTrackerStudio(ProductionStudio):
 
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--project", help="Open an existing project folder")
+    args = parser.parse_args()
     app = QApplication([])
     window = CaseTrackerStudio()
+    if args.project:
+        window.open_project_path(args.project)
     window.show()
     app.exec()
 

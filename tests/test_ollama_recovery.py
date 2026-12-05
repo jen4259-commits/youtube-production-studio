@@ -10,6 +10,7 @@ def failure(message):
                      io.BytesIO(json.dumps({"error": message}).encode()))
 
 class OllamaRecoveryTests(unittest.TestCase):
+    @patch.dict("os.environ", {"OLLAMA_NUM_CTX": "8192", "OLLAMA_FALLBACK_MODEL": ""})
     def test_retries_local_runner_failure(self):
         response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps({

@@ -21,6 +21,23 @@ class CaseInputsTests(unittest.TestCase):
             self.assertEqual(Path(videos[0]["path"]).resolve(),clip.resolve())
             self.assertEqual(issues,[])
             self.assertFalse(blueprint_inventory(root,"Different Person","EP-01")[2])
+    def test_legacy_raw_folder_and_cut_sheet_priority(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            ep=root/"01_Episodes_Master_EP01-EP100"/"EP-01_Karen_Garner"
+            raw=ep/"06_RAW_CLIPS"/"nested"
+            raw.mkdir(parents=True)
+            clip=raw/"historical.mp4"
+            clip.write_bytes(b"test clip")
+            for i in range(35):
+                (ep/f"blueprint_{i:02}.txt").write_text("Draft")
+            cut=ep/"zz_Cut_List.csv"
+            cut.write_text("Source_Clip,In_Time,Out_Time\nhistorical.mp4,0,60\n")
+            plans,links,videos,issues=blueprint_inventory(root,"Karen Garner","EP-01")
+            self.assertIn(str(cut),[p["path"] for p in plans])
+            self.assertEqual([Path(v["path"]) for v in videos],[clip.resolve()])
+            self.assertEqual(issues,[])
+
     def test_import_handoff_and_changed_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);source=root/"report.txt";source.write_text("Jacqueline McNeill received a letter.")

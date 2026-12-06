@@ -457,7 +457,7 @@ def choose_segments(scene, media, duration, used, minimum_terms=2):
     for record in media:
         for cue in record.get("cues",[]):
             start=max(0.0,float(cue["start"])-1.0)
-            end=min(record["duration"],start+30.0)
+            end=min(record.get("render_duration",record["duration"]),start+30.0)
             if end-start<4:continue
             text=" ".join(c["text"] for c in record["cues"] if c["start"]<end and c["end"]>start)
             terms=query&tokens(text)
@@ -722,6 +722,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     review.save()
     build_subtitles(sorted(captions,key=lambda c:c["timeline_start"]),str(review.root))
     output=work/("PARTIAL_PRIVATE_REVIEW.mp4" if incomplete else "PRIVATE_RESEARCH_REVIEW.mp4")
+    save_json(work/"render_plan.json",report)
     progress("Rendering real-media private review cut (not a final master).")
     from render import render_project
     render_project(review,str(output),width=960,height=540,fps=24)
@@ -980,6 +981,18 @@ def build(project_root, progress=print):
         report["stage"]="private_render";checkpoint()
         if shutil.disk_usage(work).free<15_000_000_000:
             raise RuntimeError("15 GB reserve reached before render; no files deleted.")
+        # The editor probes precise container lengths with ffprobe. MoviePy's
+        # FFmpeg reader reports centisecond-rounded lengths. Plan evidence
+        # windows against the same reader limit the renderer will enforce.
+        from moviepy.video.io.ffmpeg_reader import ffmpeg_parse_infos
+        for row in report["media"]:
+            actual=float(ffmpeg_parse_infos(row["path"])["duration"])
+            if not math.isfinite(actual) or actual<=0:
+                raise ValueError("Invalid renderer duration for "+Path(row["path"]).name)
+            row["render_duration"]=min(float(row["duration"]),actual)
+            if row["duration"]-row["render_duration"]>.001:
+                progress("Aligning clip boundary to renderer duration · "+Path(row["path"]).name)
+        checkpoint()
         result=build_private(project,config,report["media"],records,parts,work,progress)
         report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])

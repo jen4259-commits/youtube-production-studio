@@ -71,3 +71,25 @@ def polish_voice_parts(parts,folder,progress):
         result.append(row)
     progress("Narration polish · removed "+str(round(sum(r["leading_trim_seconds"]+r["trailing_trim_seconds"] for r in report),2))+" seconds of detected edge silence; internal pauses retained.")
     return result,report
+
+def register_roundtable(project,path):
+    """Explicit producer selection, pinned by checksum for subsequent review."""
+    from jinxd_production import probe_video
+    from legacy_production_bridge import file_hash
+    path=Path(path).expanduser().resolve()
+    if not path.is_file() or path.suffix.lower() not in {".mp4",".mov",".m4v",".mkv"}:
+        raise ValueError("Select the existing rotating roundtable video file.")
+    info=probe_video(path)
+    if not info["has_audio"]:
+        raise ValueError("Selected roundtable has no synced audio; select the complete original.")
+    project.case_info["signature_roundtable_candidate"]={"path":str(path),"sha256":file_hash(path),"duration":info["duration"],"producer_selected":True}
+    project.save()
+
+def selected_roundtable(project):
+    from legacy_production_bridge import file_hash
+    row=project.case_info.get("signature_roundtable_candidate")
+    if not row:return None
+    path=Path(row["path"])
+    if row.get("producer_selected") is not True or not path.is_file() or file_hash(path)!=row.get("sha256"):
+        raise ValueError("Selected rotating roundtable changed or is unavailable; choose the original again.")
+    return path

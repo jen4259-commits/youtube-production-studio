@@ -961,7 +961,16 @@ def build(project_root, progress=print):
             raise RuntimeError("15 GB reserve reached before voice generation; no files deleted.")
         parts=[]
         try:parts=synthesize(project,config,voices,progress)
-        except Exception as exc:report["errors"].append("Local approved voice generation: "+str(exc))
+        except Exception as exc:
+            report["errors"].append("Local approved voice generation: "+str(exc))
+            detail=getattr(exc,"stderr",None)
+            if detail:
+                if isinstance(detail,bytes):detail=detail.decode("utf-8",errors="replace")
+                (work/"voice_worker_error.log").write_text(str(detail),encoding="utf-8")
+                report["voice_worker_error_log"]=str(work/"voice_worker_error.log")
+            report["free_bytes_after_voice_failure"]=shutil.disk_usage(work).free
+            checkpoint()
+            raise RuntimeError("Voice stage stopped; saved draft and transcript cache preserved. Render deferred.") from exc
         report["voices"]=parts;checkpoint()
         # Register exact generated voice parts in the editable project using its existing manifest importer.
         if parts:

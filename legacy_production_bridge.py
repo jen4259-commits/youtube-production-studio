@@ -771,6 +771,15 @@ def build(project_root, progress=print):
         approved_episode_opening(Path(config["library"])/HOST_MEDIA_RELATIVE)
         report["stage"]="source_acquisition";checkpoint()
         with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+            # Selected-case public API evidence only; separate attachments from
+            # claims and preserve bytes/checksums without granting release rights.
+            try:
+                from released_evidence import collect
+                report["released_evidence"]=collect(project,subject_name(project),relevant_title,engine,work,progress)
+                report["errors"].extend(report["released_evidence"]["errors"])
+            except Exception as exc:
+                report["errors"].append("Public API evidence: "+str(exc)[:350])
+            checkpoint()
             leads,records=(fast_discovery if fast_mode else discovery)(project,agent,engine,progress)
             report["leads"]=leads
             report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]

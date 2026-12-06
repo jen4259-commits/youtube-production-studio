@@ -592,6 +592,9 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
                 .set_position("center")
                 .set_start(start)
             )
+            if item.get("video_fade_out"):
+                from moviepy.video.fx.fadeout import fadeout
+                visual = fadeout(visual,min(float(item["video_fade_out"]),clip_duration))
             visual = _with_glass_hud(visual, item.get("hud"))
             video_clips.append(visual)
 
@@ -662,10 +665,15 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
 
     final_video = CompositeVideoClip(video_clips, size=(width, height), bg_color=(0, 0, 0))
     if caption_cues:
+        notice_intervals=[(float(i["start"]),float(i["start"])+float(i["duration"])) for i in project.timeline if i.get("role")=="opening_notice" or i.get("embedded_opening_notice")]
+        def captions_visible(t):
+            if project.case_info.get("signature_split_opening"):
+                return not any(a<=t<b for a,b in notice_intervals)
+            return t>=notice_end
         final_video = final_video.fl(
             lambda get_frame, time_seconds: _caption_overlay(
                 get_frame(time_seconds), time_seconds, caption_cues
-            ) if time_seconds >= notice_end else get_frame(time_seconds)
+            ) if captions_visible(time_seconds) else get_frame(time_seconds)
         )
     if audio_clips:
         final_audio = CompositeAudioClip(audio_clips).set_duration(total_duration)

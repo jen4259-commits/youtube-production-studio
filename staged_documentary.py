@@ -27,7 +27,7 @@ def estimate_seconds(dialogue):
     # Editorial estimate only; actual imported audio determines timing.
     return round(sum(words(t["text"]) for t in dialogue) * 60 / 145, 2)
 
-def records_for(sources, cap=4):
+def records_for(sources, cap=4, excerpt_limit=3000):
     # Split the input budget among retrieved records rather than silently letting
     # long HTML articles consume all of a small model's context.
     records=[]
@@ -35,16 +35,17 @@ def records_for(sources, cap=4):
         content=" ".join(source.content.split())
         if not content:
             continue
-        if len(content)>3000:
-            content=content[:2200]+"\n[... omitted passage ...]\n"+content[-800:]
+        if len(content)>excerpt_limit:
+            lead=int(excerpt_limit*.72)
+            content=content[:lead]+"\n[... omitted passage ...]\n"+content[-(excerpt_limit-lead):]
         records.append({"id":str(index),"title":source.title[:240],
             "publisher":source.publisher[:120],"date":source.published_at,
             "url":source.url,"excerpt":content})
     return records
 
-def draft_sections(client, project, instruction, sources, progress=None, *, stages=STAGES):
+def draft_sections(client, project, instruction, sources, progress=None, *, stages=STAGES, compact=False, checkpoint=None):
     progress=progress or (lambda text: None)
-    rows=records_for(sources)
+    rows=records_for(sources,cap=4,excerpt_limit=1100 if compact else 3000)
     if not rows:
         raise ResearchServiceError("No retrieved source text to draft.")
     allowed={r["id"]:r["url"] for r in rows}
@@ -52,6 +53,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
     case_info=getattr(project,"case_info",{}) or {}
     case=str(case_info.get("case_name") or getattr(project,"name","case"))
     budget= max(1, float(getattr(project,"target_duration",1800) or 1800))
+    timeout_streak=0
     for index,(kind,goal) in enumerate(stages,1):
         progress(f"Writing section {index}/{len(stages)} · {goal.split('.')[0]}")
         previous=[{"title":s["title"],"dialogue": " ".join(t["text"] for t in s["dialogue"])[:280]}
@@ -68,8 +70,11 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
             {"role":"user","content":json.dumps({"case":case,"instruction":instruction[:1400],"section":kind,"goal":goal,
               "previous_sections":previous,"records":rows,"remaining_target_seconds":max(0,round(budget-sum(s["duration"] for s in scenes)))},ensure_ascii=False)}
         ]
+        if compact:
+            msg[0]["content"]+=" For this low-memory pass return at most one scene, 60–110 spoken words, with one or two turns; keep JSON concise."
         try:
             result=client._generate_json(msg)
+            timeout_streak=0
             batch=result.get("scenes")
             if not isinstance(batch,list):
                 raise ResearchServiceError("Section returned no valid scenes list.")
@@ -98,7 +103,13 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                     "asset_id":None})
         except (ResearchServiceError, ValueError, TypeError, KeyError) as exc:
             failures.append(f"{kind}: {exc}")
-            progress(f"Section {index} incomplete; keeping completed sections.")
+            progress(f"Section {index} incomplete: {str(exc)[:180]}")
+            if compact and ("timed out" in str(exc).lower() or "timeout" in str(exc).lower() or "cannot connect" in str(exc).lower()):
+                timeout_streak+=1
+                if timeout_streak>=2:
+                    failures.append("Local writer unavailable after two consecutive connection timeouts; remaining sections deferred.")
+                    break
+        if checkpoint is not None:checkpoint(scenes,failures)
     if not scenes:
         raise ResearchServiceError("No usable cited sections produced. "+ "; ".join(failures[:4]))
     total=sum(s["duration"] for s in scenes)

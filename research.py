@@ -2,6 +2,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+import threading
+from collections import deque
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -124,6 +127,20 @@ class InternetArchiveClient:
         return results
 
 
+_muckrock_calls = deque()
+_muckrock_lock = threading.Lock()
+
+def reserve_muckrock_read():
+    # Conservative local process budget; provider's 429 remains authoritative.
+    with _muckrock_lock:
+        now = time.monotonic()
+        while _muckrock_calls and now - _muckrock_calls[0] >= 60:
+            _muckrock_calls.popleft()
+        if len(_muckrock_calls) >= 15:
+            raise ResearchRateLimitError('MuckRock local read budget')
+        _muckrock_calls.append(now)
+
+
 class MuckRockClient:
     REQUESTS_URL = "https://www.muckrock.com/api_v2/requests/"
     TOKEN_URL = "https://accounts.muckrock.com/api/token/"
@@ -201,6 +218,7 @@ class MuckRockClient:
         if self.access_token or (self.username and self.password):
             headers["Authorization"] = f"Bearer {self._get_access_token()}"
         request = Request(f"{self.REQUESTS_URL}?{params}", headers=headers)
+        reserve_muckrock_read()
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))

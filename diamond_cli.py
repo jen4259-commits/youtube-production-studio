@@ -1,4 +1,4 @@
-"""Stable command interface for the Diamond desktop or original Swift launcher."""
+"""Stable command interface for CRUSH-d Studio and the original Swift launcher."""
 from __future__ import annotations
 import argparse
 import json
@@ -8,6 +8,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("preflight");p.add_argument("--library")
+    sub.add_parser("identity", help="Show CRUSH-d brand identity and legacy compatibility")
     sub.add_parser("capabilities", help="Probe local tools and synthetic FFmpeg pipelines")
     p=sub.add_parser("media-qc", help="Decode and measure a master without modifying it");p.add_argument("video");p.add_argument("--expected-seconds",type=float,required=True);p.add_argument("--notice-seconds",type=float,default=6)
     p=sub.add_parser("status");p.add_argument("project")
@@ -19,6 +20,9 @@ def main():
     if args.command=="preflight":
         from diamond_preflight import audit
         result=audit(args.library)
+    elif args.command=="identity":
+        from crushd_brand import identity
+        result=identity()
     elif args.command=="capabilities":
         from diamond_capability_audit import audit
         result=audit()

@@ -8,7 +8,7 @@ import shutil
 
 # Remove only unmistakable leading editorial labels, not natural questions
 # in the middle of dialogue or factual source text.
-LABEL = re.compile(r"^\s*(?:\*\*|\[)?(?:why[_ ]watch(?: this)?(?:[_ ]hook)?|the case|case breakdown|case background|recognition|host exchange|evidence pause|closing resources|closing remarks|section\s+\d+)(?:\*\*|\])?\s*[:—–]\s*",re.I)
+LABEL = re.compile(r"^\s*(?:\*\*|\[)?(?:why[_ ]watch(?: this)?(?:[_ ]hook)?\??|the case|case breakdown|case background|recognition|host exchange|evidence pause|closing resources|closing remarks|section\s+\d+)(?:\*\*|\])?\s*[:—–]\s*",re.I)
 SPEAKER = re.compile(r"^\s*(?:\*\*)?(?:karma|anon(?:ymous)?|justice)(?:\*\*)?\s*:\s*",re.I)
 
 def spoken_text(text):
@@ -16,7 +16,7 @@ def spoken_text(text):
     clean=original
     for _ in range(3):
         next_text=LABEL.sub("",SPEAKER.sub("",clean)).strip()
-        next_text=re.sub(r"^\s*(?:K[,:]\s*)?Why watch this\?\s+(?=\S)", "", next_text, flags=re.I).strip()
+        next_text=re.sub(r"^\s*(?:K[,:]\s*)?Why watch(?: this)?\?\s+(?=\S)", "", next_text, flags=re.I).strip()
         if next_text==clean:break
         clean=next_text
     # Never silently discard an entire turn.

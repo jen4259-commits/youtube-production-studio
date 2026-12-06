@@ -158,7 +158,12 @@ def recovery_inputs(output,subject,request_id=""):
                 if item["sha256"] in seen:continue
                 seen.add(item["sha256"])
                 if ext in TEXT:
-                    text=document_text(path,Path(output)/"evidence_ocr" if explicit or named or case_named else None)
+                    # A scan without a selected request or matching case label
+                    # must not generate misleading extraction errors for a
+                    # different episode. Only native text may establish a match.
+                    selected=explicit or named or case_named
+                    text=document_text(path,Path(output)/"evidence_ocr" if selected else None)
+                    if not text.strip() and not selected:continue
                     if not text.strip():
                         issues.append("No extractable document text (may be a scanned PDF): "+path.name);continue
                     # A search term like 'wrongful arrest' alone is not a case match.

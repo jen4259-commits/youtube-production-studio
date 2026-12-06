@@ -63,7 +63,8 @@ class DiamondIntegrationTests(unittest.TestCase):
                             metadata={"title":"Example","description":"Reviewed","tags":[],"reviewed":True})
             p=SimpleNamespace(root=root,sources=[{"verified":True,"url":candidate["source_url"]}])
             with patch("distribution_package._release",return_value=(master,entries)),patch("distribution_package.media_info",return_value={"duration":30,"streams":[{"width":1080,"height":1920}]}):
-                self.assertEqual(reviewed_short(p,package,approval)[0],v)
+                # macOS temporary directories may be reached via /var or /private/var.
+                self.assertEqual(reviewed_short(p,package,approval)[0],v.resolve(strict=True))
                 queued=queue_short(p,package,approval,{"youtube_shorts":"account","tiktok":"account"})
                 self.assertFalse(queued["publication_approved"])
                 self.assertEqual(queued["destinations"][0]["state"],"private_adapter_available")

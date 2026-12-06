@@ -428,6 +428,7 @@ def transcribe_clip(path, info, folder, config, runtime):
     if out.is_file() and receipt.is_file():
         meta=json.loads(receipt.read_text())
         if meta.get("complete") and abs(float(meta.get("end",0))-info["duration"])<=max(2,info["duration"]*.01):
+            print("Reusing completed transcript · "+path.name,flush=True)
             return transcript_cues(out)
     if out.exists() or receipt.exists():
         # Preserve partial files; new attempt uses a different name.
@@ -889,7 +890,26 @@ def build(project_root, progress=print):
             hints=project.case_info.get("local_blueprint_hints",[])
             instruction="Write only from supplied case records. Existing blueprint hints are planning instructions, not evidence. Use original hosts and avoid padding. "
             if hints:instruction+="Blueprint navigation hints: "+str(hints)[:900]
-            scenes,gaps=draft_sections(OllamaClient(),project,instruction,sources,progress=progress)
+            if project.case_info.get("local_first_batch"):
+                from urllib.request import urlopen
+                try:
+                    with urlopen("http://127.0.0.1:11434/api/tags",timeout=8) as response:
+                        installed={m["name"] for m in json.load(response).get("models",[]) if isinstance(m,dict) and m.get("name")}
+                except Exception as exc:
+                    raise RuntimeError("Local Ollama server is not responding to its model inventory endpoint.") from exc
+                preferred=os.getenv("OLLAMA_MODEL","qwen3:4b")
+                model=next((m for m in ("qwen3:1.7b","qwen3:0.6b",preferred) if m in installed),None)
+                if model is None:
+                    raise RuntimeError("No compatible installed writing model found. No model downloaded. Installed: "+", ".join(sorted(installed)))
+                client=OllamaClient(model=model,timeout=300,num_ctx=4096,num_predict=768)
+                if client.fallback_model not in installed:client.fallback_model=""
+                report["writer_profile"]={"model":model,"context":4096,"output_tokens":768,"timeout_seconds":300,"local_only":True}
+                progress("Local writer · "+model+" · bounded low-memory sections")
+                def draft_checkpoint(rows,issues):
+                    save_json(work/"draft_checkpoint.json",{"scenes":rows,"issues":issues,"private_only":True})
+                scenes,gaps=draft_sections(client,project,instruction,sources,progress=progress,compact=True,checkpoint=draft_checkpoint)
+            else:
+                scenes,gaps=draft_sections(OllamaClient(),project,instruction,sources,progress=progress)
             report["errors"].extend(gaps)
             for scene in scenes:
                 urls=scene["source_urls"]

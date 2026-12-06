@@ -663,6 +663,16 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         review.case_info["opening_pair_id"]=opening_id
         _, outro=select_outro(host,_episode_number(project),project.case_info.get("outro_id"))
         closing=[host/name for name in CLOSING_CLIPS[:-1]]+[outro]
+        from diamond_dialogue_polish import selected_roundtable
+        roundtable=selected_roundtable(project)
+        if roundtable:
+            opening_hashes={file_hash(p) for p in opening}
+            if file_hash(roundtable) in opening_hashes:
+                raise ValueError("The selected roundtable duplicates the existing opening; choose the separate rotating shot.")
+            opening=(*opening,roundtable)
+            closing=[p for p in closing if file_hash(p)!=file_hash(roundtable)]
+            report["signature_roundtable"]=str(roundtable)
+            review.case_info["signature_roundtable_candidate"]=project.case_info["signature_roundtable_candidate"]
         # Full generic synced host clips, never voiceover another host.
         for p in [*opening,*closing]:
             if not probe_video(p)["has_audio"]:raise ValueError("Host clip lacks synced audio: "+p.name)
@@ -681,7 +691,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         cursor+=info["duration"]
     pairs=[(scene,row) for scene,row in zip(review.scenes,report["scenes"]) if row in eligible]
     review.scenes=[scene for scene,_ in pairs]
-    for p in opening:host_segment(p, opening_notice=True)
+    for index,p in enumerate(opening):host_segment(p, opening_notice=index==0)
     opening_end=cursor
     report["opening_seconds"]=opening_end
     for index,(scene,row) in enumerate(pairs):
@@ -742,7 +752,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
     return report
 
-def build(project_root, progress=print):
+def build(project_root, progress=print, *, polish=False):
     project=Project.load(str(project_root))
     fast_mode = project.case_info.get("production_mode") == "fast"
     if not project.scenes and not fast_mode and not project.case_info.get("local_first_batch"):raise ValueError("Draft the chosen case before building its media.")
@@ -957,6 +967,19 @@ def build(project_root, progress=print):
         except Exception as exc:
             report["errors"].append("Short candidate planning: "+str(exc)[:500])
         checkpoint()
+        if polish:
+            from diamond_dialogue_polish import clean_saved_dialogue
+            changes=clean_saved_dialogue(project)
+            report["dialogue_label_corrections"]=changes
+            if changes:
+                # This is a new draft revision, not an edit to the previous render.
+                # Remove stale timeline references; exact-hash voice cache remains.
+                project.timeline=[]
+                project.production_audio_timeline=[]
+                project.script="\n\n".join("\n".join(t["speaker"].title()+": "+t["text"] for t in scene.get("dialogue",[])) for scene in project.scenes)
+                project.save()
+            progress(f"Editorial polish · {len(changes)} explicit spoken labels corrected; unchanged voice parts reusable.")
+            checkpoint()
         report["stage"]="narration";checkpoint()
         if shutil.disk_usage(work).free<15_000_000_000:
             raise RuntimeError("15 GB reserve reached before voice generation; no files deleted.")
@@ -978,6 +1001,10 @@ def build(project_root, progress=print):
             from production_fulfillment import apply_manifest
             voice_manifest={"approved":True,"visuals":[],"voices":[{**p,"rights_status":"owned","approved_voice":True} for p in parts]}
             apply_manifest(project,voice_manifest,project.root)
+        if polish:
+            from diamond_dialogue_polish import polish_voice_parts
+            parts,report["narration_polish"]=polish_voice_parts(parts,work/"polished_voices",progress)
+            checkpoint()
         report["stage"]="private_render";checkpoint()
         if shutil.disk_usage(work).free<15_000_000_000:
             raise RuntimeError("15 GB reserve reached before render; no files deleted.")

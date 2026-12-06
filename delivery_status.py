@@ -43,7 +43,7 @@ def status(project):
             if (package/"clip.srt").read_text()!=candidate["captions_srt"]:
                 raise ValueError("Caption checksum mismatch")
             result["shorts"].append({"path":str(package/"clip.mp4"),
-                "caption_path":str(package/"clip.srt"),"status":"private_review_required",
+                "caption_path":str(package/"clip.srt"),"video_sha256":receipt["video_sha256"],"status":"private_review_required",
                 "source_url":candidate["source_url"]})
         except (OSError,ValueError,KeyError) as exc:
             result["warnings"].append("Short package "+package.name+": "+str(exc))
@@ -70,8 +70,9 @@ def status(project):
         except sqlite3.Error as exc:
             result["warnings"].append("Delivery database: "+str(exc))
     for destination in DESTINATIONS:
-        current=[r for r in receipts if r["destination"]==destination and digest and r["asset_hash"]==digest]
-        if destination=="youtube_full":
+        hashes={x["video_sha256"] for x in result["shorts"]} if destination in {"youtube_shorts","tiktok","instagram_reels","facebook_reels"} else {digest} if digest else set()
+        current=[r for r in receipts if r["destination"]==destination and r["asset_hash"] in hashes]
+        if destination in {"youtube_full","youtube_shorts"}:
             state="receipt_recorded" if current else "not_submitted"
         else:
             state="adapter_not_connected"

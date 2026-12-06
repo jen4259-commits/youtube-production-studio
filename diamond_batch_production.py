@@ -13,6 +13,7 @@ def main():
     parser.add_argument("--case",default="Karen Garner")
     parser.add_argument("--episode",default="EP-01")
     parser.add_argument("--request-id",default="")
+    parser.add_argument("--resume",type=Path,help="Resume an existing private batch workspace, preserving its transcript cache.")
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
     args=parser.parse_args()
     subject=args.case.strip()
@@ -44,15 +45,30 @@ def main():
         if not result["preflight_passed"] or shutil.disk_usage(root).free<15_000_000_000:
             result.update(status="blocked_preflight",blockers=local.get("blockers",[])+["15 GB free reserve required before production."])
         else:
-            path=root/"workspaces"/("case_batch_"+uuid4().hex[:12])
-            path.mkdir(parents=True,exist_ok=False)
-            project=Project(path.name,str(path),target_duration=1800)
-            project.case_info.update(case_name=subject,episode_name=subject,episode=args.episode,
-                 catalog_episode_id=args.episode,recovery_request_id=args.request_id,
-                 production_mode="deep",local_first_batch=True,local_only=not args.allow_new_media,
-                 automatic_build_requested=True,publication_hold=True,managed_newsroom=True,
-                 private_review_only=True,captions_reviewed=False)
-            project.save()
+            if args.resume:
+                path=args.resume.expanduser().resolve()
+                if path.parent!=(root/"workspaces").resolve() or not path.name.startswith("case_batch_") or not (path/"project.json").is_file():
+                    raise SystemExit("Resume requires an existing private batch workspace.")
+                project=Project.load(str(path))
+                info=project.case_info
+                if info.get("case_name")!=subject or info.get("episode")!=args.episode or info.get("private_review_only") is not True or info.get("local_first_batch") is not True or info.get("publication_hold") is not True:
+                    raise SystemExit("Resume workspace does not match the selected private case.")
+                if info.get("latest_private_review"):
+                    raise SystemExit("Existing private render preserved; choose a new workspace for further editing.")
+                if bool(info.get("local_only"))==bool(args.allow_new_media) or str(info.get("recovery_request_id",""))!=args.request_id:
+                    raise SystemExit("Resume settings differ from original private batch.")
+                shutil.copy2(path/"project.json",path/("project_before_resume_"+uuid4().hex[:8]+".json"))
+                print("Resuming private workspace and existing transcripts: "+str(path),flush=True)
+            else:
+                path=root/"workspaces"/("case_batch_"+uuid4().hex[:12])
+                path.mkdir(parents=True,exist_ok=False)
+                project=Project(path.name,str(path),target_duration=1800)
+                project.case_info.update(case_name=subject,episode_name=subject,episode=args.episode,
+                     catalog_episode_id=args.episode,recovery_request_id=args.request_id,
+                     production_mode="deep",local_first_batch=True,local_only=not args.allow_new_media,
+                     automatic_build_requested=True,publication_hold=True,managed_newsroom=True,
+                     private_review_only=True,captions_reviewed=False)
+                project.save()
             print("PRIVATE 30-MINUTE TARGET: "+str(path),flush=True)
             built=build(str(path),progress=lambda msg:print(msg,flush=True))
             technical=assess(built) and built.get("caption_validation",{}).get("status")=="parsed"

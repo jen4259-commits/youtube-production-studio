@@ -7,6 +7,7 @@ from uuid import uuid4
 from project_manager import Project
 from jinxd_production import probe_video, select_outro
 from diamond_register_approved_opening import load_registered
+from diamond_scene_inserts import read_packet
 from subtitles import parse_srt, format_time
 
 TARGET_SECONDS = 1800
@@ -21,7 +22,7 @@ def local_hash(path):
         for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
     return h.hexdigest()
 
-def assemble(source, original, host, dest):
+def assemble(source, original, host, dest, scene_packet=None):
     evidence=Project.load(str(source));parent=Project.load(str(original))
     if not all(evidence.case_info.get(k) is True for k in ("source_first_edit","private_review_only","publication_hold")):
         raise ValueError("Expected private source edit.")
@@ -59,6 +60,11 @@ def assemble(source, original, host, dest):
         if any(s<y-.001 and s+d>x+.001 for x,y in ranges.get(path,[])):raise ValueError("Repeated source interval.")
         ranges.setdefault(path,[]).append((s,s+d));cursor+=d
     evidence_seconds=cursor
+    inserts=read_packet(scene_packet,case_info=evidence.case_info,sources=evidence.sources,
+        evidence_count=len(rows),root=studio.parent,probe=probe_video,local_hash=local_hash)
+    forbidden={signature["opening_sha256"],*(h for h,info in checked.values())}
+    if any(r["sha256"] in forbidden for group in inserts.values() for r in group):
+        raise ValueError("Editorial insert cannot duplicate original evidence or opening.")
     if dest.exists():raise FileExistsError(dest)
     review=Project(evidence.name+"_private_assembly",str(dest),target_duration=TARGET_SECONDS)
     review.case_info={**evidence.case_info,"local_only":True,"publication_hold":True,"private_review_only":True,"partial_private_review":True,"signature_split_opening":True,"captions_reviewed":False}
@@ -81,17 +87,36 @@ def assemble(source, original, host, dest):
     review.case_info.update(signature_split_opening=False,approved_opening_sha256=master["sha256"],approved_opening_path=str(opening),approved_opening_captions_status=master.get("captions_status","unverified"))
     opening_end=cursor
     ids={}
-    for i in rows:
+    placed=[]
+    source_cues=parse_srt((source/"captions.srt").read_text(encoding="utf-8")) if (source/"captions.srt").is_file() else []
+    def add_inserts(index):
+        nonlocal cursor
+        for row in inserts.get(index,[]):
+            start=cursor
+            host_clip(row["path"],0.,row["duration"],row["cues"])
+            item=review.timeline[-1]
+            if row["label"]:
+                item["hud"]={"title":row["label"],"text":"Source-linked editorial illustration"}
+            asset=review.get_asset_by_id(item["asset_id"])
+            asset.update(source_url=row["source_urls"][0],rights_status="unverified",
+                rights_notes="Editorial insert; verify all content, asset rights and source references before publication.")
+            placed.append({"section":row["section"],"kind":row["kind"],"before_cut":index,
+                "start":start,"duration":row["duration"],"source_urls":row["source_urls"],
+                "sha256":row["sha256"],"editorial_review_required":True})
+    for index,i in enumerate(rows):
+        add_inserts(index)
         old=evidence.get_asset_by_id(i["asset_id"])
         if old["id"] not in ids:
             a=review.add_asset("video",old["path"],duration=old.get("duration"),source_url=old.get("source_url",""),rights_status="unverified",release_status="private_archive",copy_to_project=False)
             a["sha256"]=old["sha256"];ids[old["id"]]=a["id"]
-        review.timeline.append({**i,"asset_id":ids[old["id"]],"start":opening_end+float(i["start"]),"mute_source":False})
-    if (source/"captions.srt").is_file():
-        for c in parse_srt((source/"captions.srt").read_text(encoding="utf-8")):
-            if 0<=c["start"]<c["end"]<=evidence_seconds+.002:
-                cues.append({"start":opening_end+c["start"],"end":opening_end+c["end"],"text":c["text"]})
-    cursor+=evidence_seconds
+        source_a=float(i["start"]);source_b=source_a+float(i["duration"])
+        review.timeline.append({**i,"asset_id":ids[old["id"]],"start":cursor,"mute_source":False})
+        for cue in source_cues:
+            begin=max(source_a,float(cue["start"]));end=min(source_b,float(cue["end"]))
+            if end>begin:
+                cues.append({"start":cursor+begin-source_a,"end":cursor+end-source_a,"text":cue["text"]})
+        cursor+=float(i["duration"])
+    add_inserts(len(rows))
     outro_status="pending"
     try:
         _,outro=select_outro(host,int(str(evidence.case_info["episode"]).split("-")[-1]),parent.case_info.get("outro_id"))
@@ -105,7 +130,7 @@ def assemble(source, original, host, dest):
     if srt:parse_srt(srt)
     (dest/"captions.srt").write_text(srt,encoding="utf-8")
     receipt={"status":"private_assembly_ready","project":str(dest),"opening_seconds":opening_end,"source_seconds":evidence_seconds,
-        "approved_opening_sha256":master["sha256"],"approved_opening_path":str(opening),"opening_captions_status":master.get("captions_status","unverified"),"source_cuts":len(rows),"caption_cue_count":len(ordered),"timeline_seconds":review.total_duration(),"target_seconds":TARGET_SECONDS,
+        "approved_opening_sha256":master["sha256"],"approved_opening_path":str(opening),"opening_captions_status":master.get("captions_status","unverified"),"source_cuts":len(rows),"editorial_inserts":placed,"editorial_insert_seconds":sum(r["duration"] for r in placed),"caption_cue_count":len(ordered),"timeline_seconds":review.total_duration(),"target_seconds":TARGET_SECONDS,
         "remaining_seconds":max(0,TARGET_SECONDS-review.total_duration()),"outro_status":outro_status,"music_status":signature["music_status"],
         "publication_approved":False,"production_enabled":False,"render_status":"not_started",
         "required_editorial_sections":["case-specific Karma introduction","relevant synced host handoffs and analysis","verified victim or affected-person story","additional primary evidence or sourced record explanation","clearly labeled faceless reconstructions where documented facts support them","case outcome and current status with sources","trio recap and subscribe CTA"],
@@ -116,6 +141,7 @@ def assemble(source, original, host, dest):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--render",action="store_true")
+    p.add_argument("--scene-packet",type=Path,help="Local private case-specific finished insert packet")
     p.add_argument("--source",type=Path,help="Existing private source-edit project directory")
     p.add_argument("--workspace",type=Path,help="Matching original private workspace")
     args=p.parse_args()
@@ -128,7 +154,7 @@ def main():
     original=(args.workspace or Path(cfg["existing_output"])/"workspaces"/"case_batch_37a82ec24102").resolve(strict=True)
     if not source.is_relative_to(studio.resolve()) or not original.is_relative_to((Path(cfg["existing_output"])/"workspaces").resolve()):raise ValueError("Unexpected private project location.")
     dest=studio/"private_assemblies"/(datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid4().hex[:6])
-    review,receipt=assemble(source,original,Path(cfg["host_media"]),dest)
+    review,receipt=assemble(source,original,Path(cfg["host_media"]),dest,args.scene_packet)
     report=dest/"assembly_receipt.json"
     def save():report.write_text(json.dumps(receipt,indent=2),encoding="utf-8")
     save()

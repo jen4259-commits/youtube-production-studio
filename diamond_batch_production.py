@@ -19,7 +19,10 @@ def main():
     parser.add_argument("--redraft",action="store_true",help="Replace the flawed private script with a fresh evidence-bound draft; preserve prior project and renders.")
     parser.add_argument("--roundtable",type=Path,help="Producer-selected existing rotating roundtable video.")
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
+    parser.add_argument("--fresh-assignment",action="store_true",help="Start a new private assignment with current public-source discovery, even if local media exists.")
     args=parser.parse_args()
+    if args.fresh_assignment and (args.resume or args.polish or args.redraft or args.roundtable):parser.error("Fresh assignments require a new workspace; use the existing edit mode for resumes.")
+    if args.fresh_assignment:args.allow_new_media=True
     if args.polish and (not args.resume or args.allow_new_media):parser.error("Polish requires an existing local private batch; no new media.")
     if args.redraft and not args.polish:parser.error("Redraft requires --polish.")
     if args.roundtable and not args.polish:parser.error("Select the roundtable during a private polish pass.")
@@ -40,15 +43,15 @@ def main():
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise SystemExit("A Diamond job is active. No duplicate job started.")
         result={"case":subject,"episode":args.episode,"checked_at":datetime.now(timezone.utc).isoformat(),
-                "publication_approved":False,"paid_services":False,"new_media_allowed":args.allow_new_media}
+                "publication_approved":False,"paid_services":False,"new_media_allowed":args.allow_new_media,"fresh_assignment":args.fresh_assignment}
         report=root/("batch_"+uuid4().hex[:12]+".json")
         local=audit(str(library))
         result["preflight_passed"]=local.get("local_preflight_passed",False)
         result["free_gb"]=round(shutil.disk_usage(root).free/1e9,2)
         # Verify the already downloaded evidence without re-downloading it.
-        recovered,media,issues=recovery_inputs(root,"Jacqueline McNeill","224961")
+        recovered,media,issues=recovery_inputs(root,subject,args.request_id)
         result["recovery_handoff"]={"matching_documents":len(recovered),"candidate_videos":len(media),"issues":issues}
-        print("Recovered McNeill documents available to the writer: "+str(len(recovered)),flush=True)
+        print("Recovered selected-case document candidates: "+str(len(recovered)),flush=True)
         if not result["preflight_passed"] or shutil.disk_usage(root).free<15_000_000_000:
             result.update(status="blocked_preflight",blockers=local.get("blockers",[])+["15 GB free reserve required before production."])
         else:
@@ -76,6 +79,7 @@ def main():
                 project.case_info.update(case_name=subject,episode_name=subject,episode=args.episode,
                      catalog_episode_id=args.episode,recovery_request_id=args.request_id,
                      production_mode="deep",local_first_batch=True,local_only=not args.allow_new_media,
+                     fresh_assignment=args.fresh_assignment,
                      automatic_build_requested=True,publication_hold=True,managed_newsroom=True,
                      private_review_only=True,captions_reviewed=False)
                 project.save()

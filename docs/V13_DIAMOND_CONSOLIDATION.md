@@ -27,10 +27,14 @@ Status: candidate development branch, NOT a completed release. Preserve the exac
 - [200-episode asset index](https://docs.google.com/document/d/1uUoMU8Iz5uKBvQHjhWYcZ3UjKvXWX_vjTm7nVwCyaKs/edit) and [100-episode case tracker](https://docs.google.com/spreadsheets/d/1m5Z-gsgmLP514_95qfeLba8kc-PrjzzwB9LrRRxkUfw/edit): preserve and reconcile; no claim all assets exist.
 
 ## Actual branch changes
-- Updated stale opening test and two UI opening checks. Full regression run still required.
-- Added short_candidate_plan.py and connected its private candidate planning to legacy_production_bridge.py before narration. This is a draft plan, not a rendered Short or a platform upload.
-- Existing renderer implements source-verified silhouette, clear glass, reviewed pointers; existing episode planner implements topic-matched B-roll and approved host selections. Verify end-to-end behavior and preserve quality.
-- Existing Drive and YouTube integrations are not proof of complete delivery. Podcast, actual multi-clip rendering, destination adapters, receipt-based retry, tracker and launcher integration, Mac-local assets and full regression tests remain release blockers.
+- Fixed stale opening tests and GUI validation while retaining the exact approved V5 signature file.
+- Shorts: source-bound candidate plans, real private 1080×1920 exports, original evidence fully visible, Pillow caption overlays (no libass dependency), checksum receipts and retry protection. Candidate title/tags are drafts, not publication clearance.
+- Podcast: local MP3 from verified master, duration/decode verification and checksum receipt, integrated into managed newsroom Drive archives. Notes/artwork and podcast publishing remain open.
+- YouTube: recovered case-specific metadata approach, exact channel ID verification, local OAuth reuse with caption scope, private-only delivery, SQLite receipt recorded before caption upload, caption reconciliation, optional reviewed thumbnail API, legacy history guard, and desktop uploader/status screen. Prior uploads not identifiable from old history must be reconciled manually. No actual authenticated upload has been tested.
+- Delivery status: local verified master/Drive receipt, private Shorts, podcast, and per-destination readiness; no false delivery or deletion. TikTok, Instagram, Facebook, Rumble, YouTube Shorts upload and podcast destination adapters are not connected.
+- Regression checkpoint: 182 tests passed including actual FFmpeg video render, caption pixels and MP3; subsequent 185-test run passed simulated YouTube retry, exact channel and metadata tests. Newest commits require their own check.
+- Existing renderer implements source-verified silhouette, clear glass, reviewed pointers; existing episode planner implements topic-matched B-roll and approved host selections. Verify real end-to-end behavior and preserve quality.
+- Still open: full release-master production from a fresh case, Mac-local assets, authentic rotating host/media tests, 200-episode inventory reconciliation, Swift launcher integration, live tracker/Detective Terminal sync, destination adapters, channel/rights/privacy review and actual remote verification. No production release or cleanup until accepted.
 
 ## Acceptance gate
 Do not call the merged product V13 Diamond until a clean regression run and a real end-to-end production test pass. Reuse EP-01 master for delivery verification only after release review; run a separate fresh case for acquisition/production verification. Confirm each configured destination and remote receipt. No public posting or cleanup from a private research render.

@@ -926,6 +926,13 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                         checkpoint()
                     except Exception as exc:
                         report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
+        from crushd_transcript_review import review_transcripts
+        transcript_review=review_transcripts(report["media"])
+        transcript_review_path=work/"transcript_review.json"
+        save_json(transcript_review_path,transcript_review)
+        report["transcript_review"]={"path":str(transcript_review_path),"status":"review_required",
+                                     "verbatim_quotations_verified":False}
+        checkpoint()
         if not report["media"]:
             report["errors"].append("No usable video could be acquired from the retrieved public leads.")
         known={str(Path(a.get("path","")).resolve()) for a in project.assets}

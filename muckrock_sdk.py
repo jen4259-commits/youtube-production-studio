@@ -7,9 +7,12 @@ import json
 import logging
 import sys
 import threading
+import subprocess
+from pathlib import Path
 
 SERVICE = "JiN-Xd Diamond Studio"
 ACCOUNT = "MuckRock read-only login"
+SDK_PYTHON = Path.home() / "Library" / "Application Support" / "JiN-Xd Studio" / "muckrock-sdk" / "bin" / "python"
 FIELDS = {
     "requests": ("id","title","requested_docs","slug","status","embargo_status","absolute_url","url","datetime_submitted","datetime_updated","datetime_done"),
     "communications": ("id","foia","response","files","datetime"),
@@ -60,8 +63,6 @@ def _rows(client, endpoint, params, limit):
         params["response"] = True
     if endpoint == "files" and not str(params.get("communication","")).isdigit():
         raise ValueError("A selected communication is required.")
-    from research import reserve_muckrock_read
-    reserve_muckrock_read()
     try:
         # No create/update/delete calls, no unbounded iteration.
         results = getattr(client, endpoint).list(**params)
@@ -81,12 +82,49 @@ def _rows(client, endpoint, params, limit):
         raise RuntimeError("MuckRock SDK read failed ("+type(exc).__name__+"). Check account access and rate limits.") from None
 
 def configured_rows(endpoint, params, limit=10):
-    """Return None when no SDK login was enrolled; otherwise return public rows."""
+    """Use a compatible isolated interpreter; never change studio dependencies."""
+    if sys.platform != "darwin":
+        return None
+    limit = max(1, min(int(limit), 25))
     with _LOCK:
+        if SDK_PYTHON.is_file():
+            from research import reserve_muckrock_read
+            reserve_muckrock_read()
+            try:
+                result = subprocess.run(
+                    [str(SDK_PYTHON), str(Path(__file__).resolve()), "--read"],
+                    input=json.dumps({"endpoint": endpoint, "params": params, "limit": limit}),
+                    text=True, capture_output=True, timeout=60, check=False,
+                )
+                if result.returncode:
+                    raise RuntimeError("MuckRock SDK worker could not complete the read. Check local enrollment.")
+                rows = json.loads(result.stdout)
+                if rows is not None and not isinstance(rows, list):
+                    raise ValueError("Unexpected SDK result")
+                return rows
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                raise RuntimeError("MuckRock SDK worker unavailable or timed out.") from None
+        # Older studios can still use the SDK in their own compatible environment.
+        if sys.version_info >= (3, 13):
+            return None
         client = _client()
         if client is None:
             return None
-        return _rows(client, endpoint, params, max(1,min(int(limit),25)))
+        from research import reserve_muckrock_read
+        reserve_muckrock_read()
+        return _rows(client, endpoint, params, limit)
+
+def worker_read():
+    # stdin carries query arguments only, never account secrets.
+    try:
+        request = json.load(sys.stdin)
+        limit = max(1, min(int(request["limit"]), 25))
+        client = _client()
+        rows = None if client is None else _rows(client, request["endpoint"], request["params"], limit)
+        print(json.dumps(rows))
+    except Exception:
+        # The worker must not expose SDK exceptions or authentication data.
+        raise SystemExit("MuckRock read failed. Check local enrollment.") from None
 
 def enroll():
     if not sys.stdin.isatty():
@@ -105,4 +143,9 @@ def enroll():
     print("MuckRock SDK public search succeeded. Login saved in your Mac Keychain. No requests filed.")
 
 if __name__ == "__main__":
-    enroll()
+    if sys.argv[1:] == ["--read"]:
+        worker_read()
+    elif not sys.argv[1:]:
+        enroll()
+    else:
+        raise SystemExit("Unknown option.")

@@ -8,6 +8,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("preflight");p.add_argument("--library")
+    sub.add_parser("capabilities", help="Probe local tools and synthetic FFmpeg pipelines")
     p=sub.add_parser("status");p.add_argument("project")
     p=sub.add_parser("tracker");p.add_argument("--output",required=True);p.add_argument("projects",nargs="+")
     p=sub.add_parser("sync-private-tracker");p.add_argument("snapshot")
@@ -17,6 +18,9 @@ def main():
     if args.command=="preflight":
         from diamond_preflight import audit
         result=audit(args.library)
+    elif args.command=="capabilities":
+        from diamond_capability_audit import audit
+        result=audit()
     elif args.command=="status":
         from delivery_status import status
         from project_manager import Project

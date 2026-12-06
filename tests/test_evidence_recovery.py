@@ -16,7 +16,7 @@ class RecoveryTests(unittest.TestCase):
             result=recovery.local_import(root,"Case A","https://example.org/source",[str(source)])
             receipt=json.loads(Path(result["reportPath"]).read_text())
             row=receipt["attachments"][0]
-            self.assertEqual(row["path"],str(source))
+            self.assertEqual(Path(row["path"]).resolve(),source.resolve())
             self.assertEqual(row["sha256"],recovery.hash_file(source))
             self.assertFalse(row["publication_approved"])
             self.assertEqual(source.read_text(),"test evidence")

@@ -113,10 +113,19 @@ def plan(project,media,scripts):
             cuts,issues=verify_ranges(ep01_cuts(legacy),media)
             variants.append({"origin":str(legacy),"cuts":cuts,"issues":issues,"seconds":sum(c["duration"] for c in cuts)})
         except (OSError,ValueError,SyntaxError) as exc:variants.append({"origin":str(legacy),"cuts":[],"issues":[str(exc)],"seconds":0})
+    # A static snapshot of the literal RAW_ONLY calls in the recovered V13.6
+    # file is retained for installations missing that archival script.
+    # Names are exact; no claim is made that the current bytes match old bytes.
+    if episode=="EP-01" and not any(v["origin"]==str(legacy) and v["cuts"] for v in variants):
+        from diamond_ep01_legacy_ranges import SOURCE, RANGES
+        specs=[{"filename":name,"start":start,"duration":duration,"origin":SOURCE,
+                "row":line,"host_hint":"RAW_ONLY"} for line,name,start,duration in RANGES]
+        cuts,issues=verify_ranges(specs,media)
+        variants.append({"origin":SOURCE,"cuts":cuts,"issues":issues,"seconds":sum(c["duration"] for c in cuts)})
     # Keep each historical timeline separate; never concatenate overlapping versions.
     # Prefer the explicit surgical plan for EP01 where recovered; otherwise a
     # complete cut sheet, then a partial cut sheet. All are private candidates.
-    selected=next((v for v in variants if v["origin"]==str(legacy) and v["cuts"]),None)
+    selected=next((v for v in variants if (v["origin"]==str(legacy) or "rebuild_ep01_v136.py" in v["origin"]) and v["cuts"]),None)
     if selected is None and variants:
         selected=max(variants,key=lambda v:(bool(v["cuts"]) and not v["issues"],v["seconds"]))
     catalog=[]

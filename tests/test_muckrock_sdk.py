@@ -29,4 +29,28 @@ class SDKTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             muckrock_sdk._rows(client,"files",{},10)
 
+    def test_isolated_worker_uses_query_only(self):
+        from pathlib import Path
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as tmp:
+            interpreter=Path(tmp)/"python";interpreter.touch()
+            with patch.object(muckrock_sdk,"SDK_PYTHON",interpreter), patch.object(muckrock_sdk.sys,"platform","darwin"), patch("research.reserve_muckrock_read"), patch.object(muckrock_sdk.subprocess,"run",return_value=SimpleNamespace(returncode=0,stdout='[{"id":1}]')) as run:
+                rows=muckrock_sdk.configured_rows("requests",{"search":"bodycam","embargo_status":"public"},2)
+            self.assertEqual(rows,[{"id":1}])
+            args=run.call_args.args[0]
+            self.assertEqual(args[0],str(interpreter))
+            self.assertEqual(args[-1],"--read")
+            self.assertEqual(json.loads(run.call_args.kwargs["input"])["params"]["search"],"bodycam")
+            self.assertNotIn("password",run.call_args.kwargs["input"])
+
+    def test_worker_failure_does_not_expose_stderr(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            interpreter=Path(tmp)/"python";interpreter.touch()
+            with patch.object(muckrock_sdk,"SDK_PYTHON",interpreter), patch.object(muckrock_sdk.sys,"platform","darwin"), patch("research.reserve_muckrock_read"), patch.object(muckrock_sdk.subprocess,"run",return_value=SimpleNamespace(returncode=1,stderr="sensitive")):
+                with self.assertRaises(RuntimeError) as error:
+                    muckrock_sdk.configured_rows("requests",{"embargo_status":"public"},1)
+            self.assertNotIn("sensitive",str(error.exception))
+
 if __name__=="__main__":unittest.main()

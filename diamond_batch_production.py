@@ -15,10 +15,12 @@ def main():
     parser.add_argument("--request-id",default="")
     parser.add_argument("--resume",type=Path,help="Resume an existing private batch workspace, preserving its transcript cache.")
     parser.add_argument("--polish",action="store_true",help="Make a new private editorial review while preserving the previous render.")
+    parser.add_argument("--redraft",action="store_true",help="Replace the flawed private script with a fresh evidence-bound draft; preserve prior project and renders.")
     parser.add_argument("--roundtable",type=Path,help="Producer-selected existing rotating roundtable video.")
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
     args=parser.parse_args()
     if args.polish and (not args.resume or args.allow_new_media):parser.error("Polish requires an existing local private batch; no new media.")
+    if args.redraft and not args.polish:parser.error("Redraft requires --polish.")
     if args.roundtable and not args.polish:parser.error("Select the roundtable during a private polish pass.")
     subject=args.case.strip()
     if not subject or len(subject)>250 or "\n" in subject:parser.error("Enter a specific case title.")
@@ -77,7 +79,7 @@ def main():
                      private_review_only=True,captions_reviewed=False)
                 project.save()
             print("PRIVATE 30-MINUTE TARGET: "+str(path),flush=True)
-            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish)
+            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish,redraft=args.redraft)
             technical=assess(built) and built.get("caption_validation",{}).get("status")=="parsed"
             result.update(status="technical_full_length_private_review" if technical else "production_incomplete_or_review_required",
                           technical_full_length_passed=technical,editorial_review_required=True,project=str(path),

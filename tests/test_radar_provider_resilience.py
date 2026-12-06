@@ -17,7 +17,7 @@ class ProviderResilienceTests(unittest.TestCase):
             {"id": 12, "title": "Public request", "absolute_url": "/foi/12/", "embargo_status": "public", "status": "done"},
             {"id": 13, "title": "Private request", "absolute_url": "/foi/13/", "embargo_status": "embargo"}
         ]}).encode()
-        with patch.dict("os.environ", {}, clear=True), patch("research.urlopen", return_value=response) as get:
+        with patch.dict("os.environ", {}, clear=True), patch("muckrock_sdk.configured_rows", return_value=None), patch("research.urlopen", return_value=response) as get:
             result = MuckRockClient().search("bodycam", 2)
         request = get.call_args.args[0]
         self.assertEqual(urlsplit(request.full_url).path, "/api_v2/requests/")

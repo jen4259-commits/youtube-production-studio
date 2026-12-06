@@ -3,7 +3,7 @@ import json
 import os
 import re
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup
@@ -189,23 +189,18 @@ class MuckRockClient:
             raise ValueError("Enter a search term.")
         if not 1 <= int(rows) <= 50:
             raise ValueError("Search result count must be between 1 and 50.")
-        if not (self.access_token or (self.username and self.password)):
-            return self.search_public(query, rows)
-
+        # Search the official read-only API first; never submit a FOIA request.
+        # Public requests only, even when local credentials are available.
         params = urlencode({
             "search": query,
             "page_size": int(rows),
             "format": "json",
+            "embargo_status": "public",
         })
-        access_token = self._get_access_token()
-        request = Request(
-            f"{self.REQUESTS_URL}?{params}",
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Accept": "application/json",
-                "User-Agent": self.USER_AGENT,
-            },
-        )
+        headers = {"Accept": "application/json", "User-Agent": self.USER_AGENT}
+        if self.access_token or (self.username and self.password):
+            headers["Authorization"] = f"Bearer {self._get_access_token()}"
+        request = Request(f"{self.REQUESTS_URL}?{params}", headers=headers)
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -226,6 +221,8 @@ class MuckRockClient:
         for record in records:
             if not isinstance(record, dict):
                 continue
+            if record.get("embargo_status") not in (None, "public"):
+                continue
             title = record.get("title") or record.get("name")
             url = record.get("absolute_url") or record.get("url")
             if not url and record.get("id") is not None:
@@ -237,10 +234,16 @@ class MuckRockClient:
             results.append({
                 "title": str(title),
                 "publisher": "MuckRock",
-                "date": str(record.get("date") or record.get("updated") or ""),
+                "date": str(record.get("datetime_done") or record.get("datetime_updated") or record.get("date") or record.get("updated") or ""),
                 "mediatype": str(record.get("status") or ""),
                 "url": str(url),
                 "source_type": "MuckRock",
+                "reported_request_id": str(record.get("id") or ""),
+                "reported_request_status": str(record.get("status") or ""),
+                "reported_request_date": str(record.get("datetime_submitted") or ""),
+                "reported_completion_date": str(record.get("datetime_done") or ""),
+                "snippet": str(record.get("requested_docs") or "")[:2000],
+                "metadata_api": self.REQUESTS_URL,
             })
         return results
 
@@ -355,15 +358,33 @@ class DocumentCloudClient:
                 continue
             title = record.get("title")
             url = record.get("canonical_url")
-            if not title or not url:
+            if not title or not url or record.get("access") not in (None, "public"):
                 continue
+            # Prefer provider-returned public file links, never guess a private asset.
+            resources = record.get("resources") or {}
+            if not isinstance(resources, dict):
+                resources = {}
+            candidates = [record.get("pdf_url"), resources.get("pdf"),
+                          record.get("full_text_url"), resources.get("text")]
+            assets = []
+            for candidate in candidates:
+                if not isinstance(candidate, str):
+                    continue
+                parts = urlsplit(candidate)
+                host = parts.hostname or ""
+                if parts.scheme == "https" and not parts.username and not parts.password and (host == "documentcloud.org" or host.endswith(".documentcloud.org")):
+                    if candidate not in assets:
+                        assets.append(candidate)
             results.append({
                 "title": str(title),
                 "publisher": str(record.get("source") or "DocumentCloud"),
                 "date": str(record.get("created_at") or ""),
                 "mediatype": f"{record.get('page_count', '')} pages".strip(),
-                "url": str(url),
+                "url": assets[0] if assets else str(url),
                 "source_type": "DocumentCloud",
+                "collection_url": str(url),
+                "metadata_api": self.SEARCH_URL,
+                "media_candidates": [a for a in assets if urlsplit(a).path.lower().endswith(".pdf")],
             })
         return results
 

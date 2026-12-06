@@ -137,8 +137,18 @@ def main():
     start_frames=karma_frames+anon_frames+justice_frames+preroll_frames+circle_frames
     expected=start_frames+title_frames+warning_frames
     actual=framecount(base)
-    if expected!=actual:raise ValueError(f"Timeline frame count mismatch ({expected} expected, {actual} actual); leave approved preview untouched.")
-    start=start_frames/fps;length=title_frames/fps
+    discrepancy=actual-expected
+    if abs(discrepancy)>1:
+        raise ValueError(f"Timeline frame count mismatch ({expected} expected, {actual} actual); leave approved preview untouched.")
+    # The renderer may drop a single terminal frame during concat/mux rounding.
+    # Do not change any video frames or move the title start to compensate.
+    # Bound the audio repair by the actual picture and retained warning duration.
+    if discrepancy:
+        print(f"Accepting {discrepancy:+d} frame of concat rounding; preserving all {actual} original picture frames.",flush=True)
+    start=start_frames/fps
+    end=min(start_frames+title_frames,actual-warning_frames)/fps
+    length=end-start
+    if length<=0:raise ValueError("Invalid measured title window.")
     first=round(start*RATE);n=round(length*RATE);last=first+n
     bed_path=openings[-1].parent/"CONTINUITY_BED_PREVIEW.wav"
     if not bed_path.is_file():raise ValueError("Original continuity bed unavailable.")

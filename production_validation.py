@@ -20,7 +20,11 @@ def validate_code(root, output):
         result=subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],
              cwd=root,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=600)
     if result.returncode:
-        raise RuntimeError("Automatic unit validation failed. Full results: "+str(output))
+        # Include failed test names, but keep full exception details in the
+        # local log (which may include machine-specific paths).
+        lines=output.read_text(encoding="utf-8",errors="replace").splitlines()
+        failed=[line for line in lines if line.startswith(("FAIL: ","ERROR: ","FAILED ("))]
+        raise RuntimeError("Automatic unit validation failed. "+"; ".join(failed[-12:])+" Full results: "+str(output))
     return {"status":"passed","log":str(output)}
 
 def validate_render(path, expected_seconds, *, notice_seconds=6):

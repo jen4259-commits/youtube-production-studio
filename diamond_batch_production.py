@@ -1,0 +1,96 @@
+"""One isolated private production acceptance pass. No paid services or publishing."""
+from __future__ import annotations
+import argparse
+import fcntl
+import json
+import shutil
+from pathlib import Path
+from uuid import uuid4
+from datetime import datetime,timezone
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case",default="Karen Garner")
+    parser.add_argument("--episode",default="EP-01")
+    parser.add_argument("--request-id",default="")
+    parser.add_argument("--resume",type=Path,help="Resume an existing private batch workspace, preserving its transcript cache.")
+    parser.add_argument("--polish",action="store_true",help="Make a new private editorial review while preserving the previous render.")
+    parser.add_argument("--redraft",action="store_true",help="Replace the flawed private script with a fresh evidence-bound draft; preserve prior project and renders.")
+    parser.add_argument("--roundtable",type=Path,help="Producer-selected existing rotating roundtable video.")
+    parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
+    args=parser.parse_args()
+    if args.polish and (not args.resume or args.allow_new_media):parser.error("Polish requires an existing local private batch; no new media.")
+    if args.redraft and not args.polish:parser.error("Redraft requires --polish.")
+    if args.roundtable and not args.polish:parser.error("Select the roundtable during a private polish pass.")
+    subject=args.case.strip()
+    if not subject or len(subject)>250 or "\n" in subject:parser.error("Enter a specific case title.")
+    if args.request_id and not args.request_id.isdigit():parser.error("Numeric MuckRock request ID required.")
+    from diamond_preflight import audit
+    from jinxd_production import default_library_root
+    from tracker_projection import write_new
+    from project_manager import Project
+    from legacy_production_bridge import build
+    from diamond_local_acceptance import assess
+    from diamond_case_inputs import recovery_inputs
+    root=Path.home()/"JiNXd_Diamond_Diagnostics"/"Launcher"/"reports"
+    root.mkdir(parents=True,exist_ok=True)
+    library=default_library_root().resolve()
+    with (root/"studio_job.lock").open("a") as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise SystemExit("A Diamond job is active. No duplicate job started.")
+        result={"case":subject,"episode":args.episode,"checked_at":datetime.now(timezone.utc).isoformat(),
+                "publication_approved":False,"paid_services":False,"new_media_allowed":args.allow_new_media}
+        report=root/("batch_"+uuid4().hex[:12]+".json")
+        local=audit(str(library))
+        result["preflight_passed"]=local.get("local_preflight_passed",False)
+        result["free_gb"]=round(shutil.disk_usage(root).free/1e9,2)
+        # Verify the already downloaded evidence without re-downloading it.
+        recovered,media,issues=recovery_inputs(root,"Jacqueline McNeill","224961")
+        result["recovery_handoff"]={"matching_documents":len(recovered),"candidate_videos":len(media),"issues":issues}
+        print("Recovered McNeill documents available to the writer: "+str(len(recovered)),flush=True)
+        if not result["preflight_passed"] or shutil.disk_usage(root).free<15_000_000_000:
+            result.update(status="blocked_preflight",blockers=local.get("blockers",[])+["15 GB free reserve required before production."])
+        else:
+            if args.resume:
+                path=args.resume.expanduser().resolve()
+                if path.parent!=(root/"workspaces").resolve() or not path.name.startswith("case_batch_") or not (path/"project.json").is_file():
+                    raise SystemExit("Resume requires an existing private batch workspace.")
+                project=Project.load(str(path))
+                info=project.case_info
+                if info.get("case_name")!=subject or info.get("episode")!=args.episode or info.get("private_review_only") is not True or info.get("local_first_batch") is not True or info.get("publication_hold") is not True:
+                    raise SystemExit("Resume workspace does not match the selected private case.")
+                if info.get("latest_private_review") and not args.polish:
+                    raise SystemExit("Existing private render preserved; choose a new workspace for further editing.")
+                if bool(info.get("local_only"))==bool(args.allow_new_media) or str(info.get("recovery_request_id",""))!=args.request_id:
+                    raise SystemExit("Resume settings differ from original private batch.")
+                shutil.copy2(path/"project.json",path/("project_before_resume_"+uuid4().hex[:8]+".json"))
+                if args.roundtable:
+                    from diamond_dialogue_polish import register_roundtable
+                    register_roundtable(project,args.roundtable)
+                print("Resuming private workspace and existing transcripts: "+str(path),flush=True)
+            else:
+                path=root/"workspaces"/("case_batch_"+uuid4().hex[:12])
+                path.mkdir(parents=True,exist_ok=False)
+                project=Project(path.name,str(path),target_duration=1800)
+                project.case_info.update(case_name=subject,episode_name=subject,episode=args.episode,
+                     catalog_episode_id=args.episode,recovery_request_id=args.request_id,
+                     production_mode="deep",local_first_batch=True,local_only=not args.allow_new_media,
+                     automatic_build_requested=True,publication_hold=True,managed_newsroom=True,
+                     private_review_only=True,captions_reviewed=False)
+                project.save()
+            print("PRIVATE 30-MINUTE TARGET: "+str(path),flush=True)
+            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish,redraft=args.redraft)
+            technical=assess(built) and built.get("caption_validation",{}).get("status")=="parsed"
+            result.update(status="technical_full_length_private_review" if technical else "production_incomplete_or_review_required",
+                          technical_full_length_passed=technical,editorial_review_required=True,project=str(path),
+                          engine_report=built.get("report_path"),engine_status=built.get("status"),
+                          local_inputs=built.get("local_inputs"),output=built.get("output"),
+                          duration_seconds=(built.get("measured_media") or {}).get("duration"),
+                          captions=built.get("caption_validation"),render_validation=built.get("render_validation"),
+                          omitted_scene_ids=built.get("omitted_scene_ids",[]),errors=built.get("errors",[]))
+        write_new(report,result)
+        print(json.dumps(result,indent=2,default=str),flush=True)
+        print("BATCH REPORT: "+str(report),flush=True)
+        if result["status"]!="technical_full_length_private_review":raise SystemExit(2)
+
+if __name__=="__main__":main()

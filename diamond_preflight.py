@@ -1,0 +1,74 @@
+"""Read-only Mac-local audit. Does not render, publish, install or spend credits."""
+from __future__ import annotations
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+from jinxd_production import default_library_root, HOST_MEDIA_RELATIVE, approved_episode_opening
+
+def audit(library=None):
+    root=Path(library).expanduser().resolve() if library else default_library_root().resolve()
+    scripts=root/"04_Scripts_Assemblers_And_Workflows"
+    runtime=Path.home()/"Library"/"Application Support"/"JiN-Xd Studio"
+    host=root/HOST_MEDIA_RELATIVE
+    tools={n:shutil.which(n) for n in ("ffmpeg","ffprobe","yt-dlp","swift","ollama","git")}
+    output={"system":platform.system(),"architecture":platform.machine(),"library":str(root),
+            "tools":tools,"scripts":{},"host_media":{},"tracker":{},"episodes":{},
+            "blockers":[],"publication":"disabled","paid_services":"disabled"}
+    for name in ("studio_runtime.py","jinxd_construction_agent_v13_hardened.py","runway_narration.py","faster_whisper_runner.py"):
+        p=scripts/name
+        output["scripts"][name]=p.is_file() and p.stat().st_size>0
+    for name in ("voice","whisper"):
+        output["scripts"][name+"_runtime"]=(runtime/name/"bin"/"python").is_file()
+    try:
+        opening=approved_episode_opening(host)
+        output["host_media"]["approved_opening"]=str(opening)
+    except Exception as exc:
+        output["blockers"].append("Approved opening: "+str(exc))
+    for name in ("Karma_Voice_Sample 2.wav","justice_sample 2.wav","anon_clean.wav"):
+        p=host/name
+        output["host_media"][name]=p.is_file() and p.stat().st_size>0
+    tracker=root/"07_Neon_Case_Tracker_WebApp"
+    output["tracker"]={"directory":tracker.is_dir(),"builder":(tracker/"build_tracker_data.py").is_file(),
+                       "firebase_config":(tracker/"firebase.json").is_file()}
+    source=root/"01_Episodes_Master_EP01-EP100"
+    import re
+    for p in sorted(source.glob("EP-*")):
+        m=re.match(r"EP-(\d{1,3})(?:_|$)",p.name)
+        if not p.is_dir() or not m:
+            continue
+        ep=f"EP-{int(m[1]):02d}"
+        output["episodes"].setdefault(ep,[]).append({"folder":p.name,"raw_video_count":sum(
+            1 for f in (p/"RAW_CLIPS").glob("*") if f.is_file() and f.suffix.lower() in
+            {".mp4",".mov",".webm",".mkv"} and f.stat().st_size>0)})
+    output["planned_episode_ids_missing_directory"]=[f"EP-{i:02d}" for i in range(1,201) if f"EP-{i:02d}" not in output["episodes"]]
+    output["duplicate_episode_ids"]=[k for k,v in output["episodes"].items() if len(v)>1]
+    for n in ("ffmpeg","ffprobe","yt-dlp","ollama"):
+        if not tools[n]:
+            output["blockers"].append("Missing tool: "+n)
+    for n,ok in output["scripts"].items():
+        if not ok:
+            output["blockers"].append("Missing runtime component: "+n)
+    for n,ok in output["host_media"].items():
+        if not ok:
+            output["blockers"].append("Missing host asset: "+n)
+    if root.is_dir():
+        output["free_disk_gb"]=round(shutil.disk_usage(root).free/1e9,2)
+    else:
+        output["blockers"].append("Production library is missing.")
+    if platform.system()!="Darwin":
+        output["blockers"].append("This is not the target Mac.")
+    output["local_preflight_passed"]=not output["blockers"]
+    output["end_to_end_production_verified"]=False
+    return output
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--library")
+    args=p.parse_args()
+    result=audit(args.library)
+    print(json.dumps(result,indent=2,ensure_ascii=False))
+    raise SystemExit(0 if result["local_preflight_passed"] else 1)

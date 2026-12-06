@@ -1,0 +1,51 @@
+"""Stable command interface for the Diamond desktop or original Swift launcher."""
+from __future__ import annotations
+import argparse
+import json
+from pathlib import Path
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    sub=parser.add_subparsers(dest="command",required=True)
+    p=sub.add_parser("preflight");p.add_argument("--library")
+    p=sub.add_parser("status");p.add_argument("project")
+    p=sub.add_parser("tracker");p.add_argument("--output",required=True);p.add_argument("projects",nargs="+")
+    p=sub.add_parser("sync-private-tracker");p.add_argument("snapshot")
+    p=sub.add_parser("short-private");p.add_argument("project");p.add_argument("package");p.add_argument("approval");p.add_argument("--channel",required=True)
+    p=sub.add_parser("build-private");p.add_argument("project")
+    args=parser.parse_args()
+    if args.command=="preflight":
+        from diamond_preflight import audit
+        result=audit(args.library)
+    elif args.command=="status":
+        from delivery_status import status
+        from project_manager import Project
+        result=status(Project.load(args.project))
+    elif args.command=="tracker":
+        from tracker_projection import private_snapshot,write_new
+        from project_manager import Project
+        data=private_snapshot([Project.load(x) for x in args.projects])
+        write_new(args.output,data)
+        result={"status":"local_snapshot_created","path":args.output}
+    elif args.command=="sync-private-tracker":
+        from tracker_sync import sync_private_status,MASTER_TRACKER_ID
+        from drive_archive import _drive_service
+        from googleapiclient.discovery import build
+        data=json.loads(Path(args.snapshot).read_text())
+        drive=_drive_service(Path.cwd())
+        sheets=build("sheets","v4",http=drive._http,cache_discovery=False)
+        result=sync_private_status(sheets,drive,data,MASTER_TRACKER_ID)
+    elif args.command=="short-private":
+        from delivery_auth import get_delivery_service
+        from youtube_delivery import deliver_private_short
+        from project_manager import Project
+        approval=json.loads(Path(args.approval).read_text())
+        result=deliver_private_short(Project.load(args.project),get_delivery_service(),args.channel,args.package,approval)
+    else:
+        import sys
+        from legacy_production_bridge import build
+        result=build(args.project,progress=lambda msg:print(msg,file=sys.stderr,flush=True))
+    print(json.dumps(result,indent=2,ensure_ascii=False,default=str))
+
+if __name__=="__main__":
+    main()

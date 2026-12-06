@@ -2,8 +2,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+import threading
+from collections import deque
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup
@@ -124,6 +127,20 @@ class InternetArchiveClient:
         return results
 
 
+_muckrock_calls = deque()
+_muckrock_lock = threading.Lock()
+
+def reserve_muckrock_read():
+    # Conservative local process budget; provider's 429 remains authoritative.
+    with _muckrock_lock:
+        now = time.monotonic()
+        while _muckrock_calls and now - _muckrock_calls[0] >= 60:
+            _muckrock_calls.popleft()
+        if len(_muckrock_calls) >= 15:
+            raise ResearchRateLimitError('MuckRock local read budget')
+        _muckrock_calls.append(now)
+
+
 class MuckRockClient:
     REQUESTS_URL = "https://www.muckrock.com/api_v2/requests/"
     TOKEN_URL = "https://accounts.muckrock.com/api/token/"
@@ -189,42 +206,54 @@ class MuckRockClient:
             raise ValueError("Enter a search term.")
         if not 1 <= int(rows) <= 50:
             raise ValueError("Search result count must be between 1 and 50.")
-        if not (self.access_token or (self.username and self.password)):
-            return self.search_public(query, rows)
-
+        # Search the official read-only API first; never submit a FOIA request.
+        # Public requests only, even when local credentials are available.
         params = urlencode({
             "search": query,
             "page_size": int(rows),
             "format": "json",
+            "embargo_status": "public",
         })
-        access_token = self._get_access_token()
-        request = Request(
-            f"{self.REQUESTS_URL}?{params}",
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Accept": "application/json",
-                "User-Agent": self.USER_AGENT,
-            },
-        )
-        try:
-            with urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except HTTPError as exc:
-            if exc.code == 429:
-                raise ResearchRateLimitError("MuckRock", exc.headers.get("Retry-After", "")) from exc
-            detail = exc.read().decode("utf-8", errors="replace")[:1000]
-            raise ResearchServiceError(
-                f"MuckRock API request failed with HTTP {exc.code}: {detail}"
-            ) from exc
-        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-            raise ResearchServiceError(f"MuckRock API request failed: {exc}") from exc
-
-        records = payload.get("results") if isinstance(payload, dict) else None
+        headers = {"Accept": "application/json", "User-Agent": self.USER_AGENT}
+        if self.access_token or (self.username and self.password):
+            headers["Authorization"] = f"Bearer {self._get_access_token()}"
+        request = Request(f"{self.REQUESTS_URL}?{params}", headers=headers)
+        records = None
+        if not (self.access_token or (self.username and self.password)):
+            from muckrock_sdk import configured_rows
+            records = configured_rows("requests", {"search": query, "embargo_status": "public"}, rows)
+        if records is None:
+            reserve_muckrock_read()
+            try:
+                with urlopen(request, timeout=self.timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except HTTPError as exc:
+                if exc.code == 429:
+                    raise ResearchRateLimitError("MuckRock", exc.headers.get("Retry-After", "")) from exc
+                if exc.code == 401:
+                    raise ResearchServiceError("MuckRock authentication required. Enroll the official SDK locally with muckrock_sdk.py.") from None
+                raise ResearchServiceError(f"MuckRock API request failed with HTTP {exc.code}.") from None
+            except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+                raise ResearchServiceError(f"MuckRock API request failed: {type(exc).__name__}") from None
+            records = payload.get("results") if isinstance(payload, dict) else None
         if not isinstance(records, list):
             raise ResearchServiceError("MuckRock returned an invalid request list.")
         results = []
-        for record in records:
+        from datetime import datetime, timezone
+        def rank(record):
+            if not isinstance(record,dict):return (-1,0)
+            completed={"done":2,"partial":1}.get(str(record.get("status","")),0)
+            raw=record.get("datetime_done") or record.get("datetime_updated") or record.get("datetime_submitted") or ""
+            try:
+                stamp=datetime.fromisoformat(str(raw).replace("Z","+00:00"))
+                if stamp.tzinfo is None:stamp=stamp.replace(tzinfo=timezone.utc)
+                date=stamp.timestamp() if stamp<=datetime.now(timezone.utc) else 0
+            except (ValueError,OverflowError,OSError):date=0
+            return (completed,date)
+        for record in sorted(records,key=rank,reverse=True):
             if not isinstance(record, dict):
+                continue
+            if record.get("embargo_status") not in (None, "public"):
                 continue
             title = record.get("title") or record.get("name")
             url = record.get("absolute_url") or record.get("url")
@@ -237,10 +266,16 @@ class MuckRockClient:
             results.append({
                 "title": str(title),
                 "publisher": "MuckRock",
-                "date": str(record.get("date") or record.get("updated") or ""),
+                "date": str(record.get("datetime_done") or record.get("datetime_updated") or record.get("date") or record.get("updated") or ""),
                 "mediatype": str(record.get("status") or ""),
                 "url": str(url),
                 "source_type": "MuckRock",
+                "reported_request_id": str(record.get("id") or ""),
+                "reported_request_status": str(record.get("status") or ""),
+                "reported_request_date": str(record.get("datetime_submitted") or ""),
+                "reported_completion_date": str(record.get("datetime_done") or ""),
+                "snippet": str(record.get("requested_docs") or "")[:2000],
+                "metadata_api": self.REQUESTS_URL,
             })
         return results
 
@@ -355,15 +390,33 @@ class DocumentCloudClient:
                 continue
             title = record.get("title")
             url = record.get("canonical_url")
-            if not title or not url:
+            if not title or not url or record.get("access") not in (None, "public"):
                 continue
+            # Prefer provider-returned public file links, never guess a private asset.
+            resources = record.get("resources") or {}
+            if not isinstance(resources, dict):
+                resources = {}
+            candidates = [record.get("pdf_url"), resources.get("pdf"),
+                          record.get("full_text_url"), resources.get("text")]
+            assets = []
+            for candidate in candidates:
+                if not isinstance(candidate, str):
+                    continue
+                parts = urlsplit(candidate)
+                host = parts.hostname or ""
+                if parts.scheme == "https" and not parts.username and not parts.password and (host == "documentcloud.org" or host.endswith(".documentcloud.org")):
+                    if candidate not in assets:
+                        assets.append(candidate)
             results.append({
                 "title": str(title),
                 "publisher": str(record.get("source") or "DocumentCloud"),
                 "date": str(record.get("created_at") or ""),
                 "mediatype": f"{record.get('page_count', '')} pages".strip(),
-                "url": str(url),
+                "url": assets[0] if assets else str(url),
                 "source_type": "DocumentCloud",
+                "collection_url": str(url),
+                "metadata_api": self.SEARCH_URL,
+                "media_candidates": [a for a in assets if urlsplit(a).path.lower().endswith(".pdf")],
             })
         return results
 
@@ -1039,10 +1092,10 @@ class OllamaClient:
 
     CHAT_URL = "http://127.0.0.1:11434/api/chat"
 
-    def __init__(self, model: str | None = None, timeout: int = 180, *, response_format=None, num_predict=None):
+    def __init__(self, model: str | None = None, timeout: int = 180, *, response_format=None, num_predict=None, num_ctx=None):
         self.model = model or os.environ.get("OLLAMA_MODEL", "qwen3:4b")
         self.fallback_model = os.environ.get("OLLAMA_FALLBACK_MODEL", "").strip()
-        self.num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", "8192"))
+        self.num_ctx = int(num_ctx if num_ctx is not None else os.environ.get("OLLAMA_NUM_CTX", "8192"))
         if not 2048 <= self.num_ctx <= 32768:
             raise ValueError("OLLAMA_NUM_CTX must be between 2048 and 32768.")
         self.timeout = timeout

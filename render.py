@@ -123,7 +123,7 @@ def _range(item, total_duration):
     return start, min(duration, max(0.0, total_duration - start))
 
 
-def _source_window(item, source_duration, requested_duration):
+def _source_window(item, source_duration, requested_duration, path=None):
     """Resolve source time independently from the timeline position."""
     offset = float(item.get("source_start", 0.0))
     length = float(source_duration)
@@ -135,7 +135,7 @@ def _source_window(item, source_duration, requested_duration):
     if offset >= length and requested > 0:
         raise ValueError("Source clip start is outside the available media.")
     if offset > 0 and requested > length - offset + 0.001:
-        raise ValueError("Requested source clip extends beyond the available media.")
+        raise ValueError(f"Requested source clip extends beyond the available media. {Path(path).name if path else ''}: offset={offset:.6f}s requested={requested:.6f}s available={length:.6f}s")
     return offset, min(requested, max(0.0, length - offset))
 
 
@@ -581,10 +581,10 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
         role = item.get("role", "video")
 
         if asset_type == "video":
-            source = VideoFileClip(str(asset_path))
+            source = VideoFileClip(str(asset_path), audio=not item.get("mute_source", False))
             opened.append(source)
 
-            offset, clip_duration = _source_window(item, source.duration, duration)
+            offset, clip_duration = _source_window(item, source.duration, duration, asset_path)
             visual = (
                 source.subclip(offset, offset + clip_duration)
                 .without_audio()
@@ -592,6 +592,9 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
                 .set_position("center")
                 .set_start(start)
             )
+            if item.get("video_fade_out"):
+                from moviepy.video.fx.fadeout import fadeout
+                visual = fadeout(visual,min(float(item["video_fade_out"]),clip_duration))
             visual = _with_glass_hud(visual, item.get("hud"))
             video_clips.append(visual)
 
@@ -662,10 +665,15 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
 
     final_video = CompositeVideoClip(video_clips, size=(width, height), bg_color=(0, 0, 0))
     if caption_cues:
+        notice_intervals=[(float(i["start"]),float(i["start"])+float(i["duration"])) for i in project.timeline if i.get("role")=="opening_notice" or i.get("embedded_opening_notice")]
+        def captions_visible(t):
+            if project.case_info.get("signature_split_opening"):
+                return not any(a<=t<b for a,b in notice_intervals)
+            return t>=notice_end
         final_video = final_video.fl(
             lambda get_frame, time_seconds: _caption_overlay(
                 get_frame(time_seconds), time_seconds, caption_cues
-            ) if time_seconds >= notice_end else get_frame(time_seconds)
+            ) if captions_visible(time_seconds) else get_frame(time_seconds)
         )
     if audio_clips:
         final_audio = CompositeAudioClip(audio_clips).set_duration(total_duration)

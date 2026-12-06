@@ -174,6 +174,38 @@ def _local_archive_files(project: Project, rendered_video: Path) -> list[tuple[s
         validate_srt(captions_path.read_text(encoding="utf-8"))
         files.append(("captions.srt", captions_path))
 
+    # Managed newsroom final masters carry a render receipt. Export their
+    # podcast from the exact reviewed picture lock before archiving delivery.
+    # Older/manual archives without a receipt retain their existing behavior.
+    if project.case_info.get("managed_newsroom") and (project.root / "output" / "render_receipt.json").is_file():
+        from podcast_export import export_podcast
+        package = export_podcast(project, rendered_video)
+        files.extend([
+            (f"podcast_{package.name}_episode.mp3", package / "episode.mp3"),
+            (f"podcast_{package.name}_receipt.json", package / "receipt.json"),
+        ])
+
+    # Archive private short derivatives with their exact receipts and captions.
+    # Archive success is not approval to post them.
+    for package in sorted((project.root/"output"/"short_candidates"/"exports").glob("*")):
+        if not package.is_dir() or package.name.startswith("."):
+            continue
+        if not re.fullmatch(r"[0-9a-f]{64}",package.name) or package.is_symlink():
+            raise DriveArchiveError("Unrecognized short package; retain local files.")
+        paths={name:package/name for name in ("clip.mp4","clip.srt","receipt.json","candidate.json")}
+        if any(not p.is_file() or p.is_symlink() for p in paths.values()):
+            raise DriveArchiveError("Incomplete short package: "+package.name)
+        receipt=json.loads(paths["receipt.json"].read_text(encoding="utf-8"))
+        candidate=json.loads(paths["candidate.json"].read_text(encoding="utf-8"))
+        identity=hashlib.sha256(json.dumps(candidate,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        if identity!=package.name or receipt.get("candidate_sha256")!=identity or receipt.get("video_sha256")!=_sha256(paths["clip.mp4"]):
+            raise DriveArchiveError("Short package checksum mismatch.")
+        srt=paths["clip.srt"].read_text(encoding="utf-8")
+        validate_srt(srt)
+        if srt!=candidate.get("captions_srt") or receipt.get("source_sha256")!=candidate.get("source_sha256"):
+            raise DriveArchiveError("Short candidate or captions do not match.")
+        files.extend(("short_"+identity+"_"+name,p) for name,p in paths.items())
+
     source_buffer = io.StringIO(newline="")
     writer = csv.DictWriter(
         source_buffer,

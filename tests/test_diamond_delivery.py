@@ -87,3 +87,28 @@ class DiamondDeliveryTests(unittest.TestCase):
                 p.case_info["publication_hold"]=True
                 with self.assertRaises(ValueError):
                     deliver_private(p,svc,channel,m)
+
+    def test_legacy_history_blocks_reupload(self):
+        from youtube_delivery import legacy_upload_guard
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            ledger=DeliveryJournal(root/"delivery.db")
+            history=root/"youtube_uploaded.json"
+            history.write_text(json.dumps({"EP-01":{"video_id":"existing","file":"old.mp4"}}))
+            p=SimpleNamespace(root=root,name="EP-01 Case",case_info={})
+            key=("youtube_full","channel","a"*64)
+            with patch.dict("os.environ",{"JINXD_LEGACY_UPLOAD_HISTORY":str(history)}):
+                with self.assertRaises(ValueError):
+                    legacy_upload_guard(p,root/"final_video.mp4",ledger,key)
+
+    def test_read_only_status_missing_project_outputs(self):
+        from delivery_status import status
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            p=SimpleNamespace(root=root,name="Case",case_info={})
+            result=status(p)
+            self.assertEqual(result["master"],"missing")
+            self.assertFalse(result["cleanup_allowed"])
+            self.assertFalse(result["publication_confirmed"])
+            self.assertEqual(len(result["destinations"]),7)
+            self.assertFalse((root/"output").exists())

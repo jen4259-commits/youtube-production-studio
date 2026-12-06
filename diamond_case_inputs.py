@@ -90,7 +90,10 @@ def recovery_inputs(output,subject,request_id=""):
     are not case identifiers; use exact case text or the producer's selected ID."""
     root=Path(output)/"evidence_recovery"
     docs=[];media=[];issues=[];seen=set()
-    for receipt in sorted(root.glob("*/receipt_*.json"))[-300:]:
+    receipts=sorted(root.glob("*/receipt_*.json"))[-300:]
+    if not receipts:issues.append("No recovery receipts found in "+str(root))
+    matched_receipts=0
+    for receipt in receipts:
         if receipt.is_symlink() or receipt.stat().st_size>2_000_000:continue
         try:record=json.loads(receipt.read_text())
         except (OSError,ValueError):continue
@@ -106,8 +109,10 @@ def recovery_inputs(output,subject,request_id=""):
                 match=re.match(r"/foi/(\d+)(?:/|$)",parsed.path)
                 if match:ident=match[1]
             if request_id and ident!=str(request_id):continue
+            matched_receipts+=1
             path=Path(str(item.get("path",""))).expanduser()
-            if not path.is_file() or path.is_symlink():continue
+            if not path.is_file() or path.is_symlink():
+                issues.append("Receipt file missing or symlink: "+path.name);continue
             explicit=bool(request_id and ident==str(request_id))
             named=case_match(subject,item.get("title",""))
             case_named=case_match(subject,record.get("case",""))
@@ -119,9 +124,11 @@ def recovery_inputs(output,subject,request_id=""):
                 if item["sha256"] in seen:continue
                 if ext in TEXT:
                     text=document_text(path)
-                    if not text.strip():continue
+                    if not text.strip():
+                        issues.append("No extractable document text (may be a scanned PDF): "+path.name);continue
                     # A search term like 'wrongful arrest' alone is not a case match.
-                    if not (named or case_match(subject,text)):continue
+                    if not (named or case_match(subject,text)):
+                        issues.append("Document case name not confirmed: "+path.name);continue
                     docs.append({"url":url,"title":item.get("title") or path.name,"publisher":parsed.hostname,
                                  "content":text[:32000],"path":str(path.resolve()),"sha256":item["sha256"],
                                  "source_type":"recovered_document","request_id":ident})
@@ -132,6 +139,7 @@ def recovery_inputs(output,subject,request_id=""):
                 seen.add(item["sha256"])
             except Exception as exc:issues.append(path.name+": "+type(exc).__name__)
             if len(docs)+len(media)>=24:return docs,media,issues
+    if receipts and not matched_receipts:issues.append("Recovery receipts exist, but no attachment records matched the selected request ID.")
     return docs,media,issues
 
 def register(project,library,output,subject,episode_id="",request_id=""):

@@ -898,9 +898,7 @@ def build(project_root, progress=print, *, polish=False):
                 src.content="Unverified machine transcript: "+" ".join(c["text"] for c in row["cues"])
                 sources.append(src);seen.add(src.url)
             if not sources:raise ValueError("No case-bound source text available. Recover a record or provide an original recording URL.")
-            hints=project.case_info.get("local_blueprint_hints",[])
-            instruction="Write only from supplied case records. Existing blueprint hints are planning instructions, not evidence. Use original hosts and avoid padding. "
-            if hints:instruction+="Blueprint navigation hints: "+str(hints)[:900]
+            # Blueprint hints are acquisition/navigation metadata only. Do not send\n            # raw tracker headings, selection rationale or blueprint notes to TTS drafting.\n            instruction="Write a natural, sourced host conversation using only supplied case records. No production labels, repeated introductions, or padding."
             if project.case_info.get("local_first_batch"):
                 from urllib.request import urlopen
                 try:

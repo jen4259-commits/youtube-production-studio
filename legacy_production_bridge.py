@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import sys
 from datetime import datetime
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urldefrag
 from uuid import uuid4
 
 from project_manager import Project
@@ -120,7 +120,11 @@ def discovery(project, agent, source_engine, progress):
     leads={}
     records=[]
     def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
-        if not url or url in leads: return
+        # Same-page navigation anchors are not separate downloadable recordings.
+        if not url: return
+        url, fragment = urldefrag(url)
+        if fragment and parent and url == urldefrag(parent)[0]: return
+        if url in leads: return
         try: safe_public_url(source_engine,url)
         except Exception: return
         leads[url]={"url":url,"title":title,"parent_source":parent,"direct":direct,

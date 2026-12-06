@@ -116,13 +116,17 @@ def assemble(source, original, host, dest):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--render",action="store_true")
+    p.add_argument("--source",type=Path,help="Existing private source-edit project directory")
+    p.add_argument("--workspace",type=Path,help="Matching original private workspace")
     args=p.parse_args()
     root=(Path.home()/"Desktop"/"JiN-Xd_Production_Library").resolve(strict=True)
     studio=root/"08_Diamond_Studio"
     cfg=json.loads((studio/"consolidation_pending.json").read_text())
     batch=studio/"consolidation_batches"/"20261206_143448_68eaa3"
-    source=batch/"source_edit"
-    original=Path(cfg["existing_output"])/"workspaces"/"case_batch_37a82ec24102"
+    if bool(args.source)!=bool(args.workspace):raise ValueError("Supply both source and matching workspace, or neither for EP01.")
+    source=(args.source or batch/"source_edit").resolve(strict=True)
+    original=(args.workspace or Path(cfg["existing_output"])/"workspaces"/"case_batch_37a82ec24102").resolve(strict=True)
+    if not source.is_relative_to(studio.resolve()) or not original.is_relative_to((Path(cfg["existing_output"])/"workspaces").resolve()):raise ValueError("Unexpected private project location.")
     dest=studio/"private_assemblies"/(datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid4().hex[:6])
     review,receipt=assemble(source,original,Path(cfg["host_media"]),dest)
     report=dest/"assembly_receipt.json"

@@ -797,6 +797,35 @@ def build(project_root, progress=print):
         if local_only or use_local:
             leads=[];records=local_exhibits
             progress("Local-first pass · skipping new footage downloads.")
+            # For normal studio builds, fill a missing text record without
+            # re-downloading video that is already present. Batch --local-only
+            # never performs this lookup.
+            if use_local and not local_only and not local_sources:
+                with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+                    from diamond_case_inputs import case_match
+                    known={r["url"]:r for r in project.sources}
+                    for row in list(project.sources)[:12]:
+                        url=row["url"]
+                        if urlsplit(url).hostname in {"youtube.com","www.youtube.com","youtu.be","vimeo.com"} or urlsplit(url).path.lower().endswith(VIDEO_SUFFIXES):continue
+                        try:
+                            src=engine.fetch(url)
+                            if not src.content.strip() or not (case_match(subject,src.title) or case_match(subject,src.content)):continue
+                            row["title"]=src.title
+                            row["publisher"]=src.publisher
+                            local_sources.append(src)
+                            records.append({"url":url,"title":src.title,"publisher":src.publisher,"content":src.content[:18000],"image_leads":[],"evidence_kind":evidence_kind(src)})
+                        except Exception as exc:report["errors"].append("Blueprint record: "+str(exc)[:250])
+                        if len(local_sources)>=3:break
+                    if not local_sources:
+                        found=asyncio.run(search_evidence(engine,subject,expanded=False,rows=2,progress=progress))
+                        for src in found.sources:
+                            if not src.content.strip() or not (case_match(subject,src.title) or case_match(subject,src.content)):continue
+                            if src.url not in known:
+                                known[src.url]=project.add_source(src.title,src.url,publisher=src.publisher,source_type=src.source_type,notes="Candidate missing case record.")
+                            local_sources.append(src)
+                            records.append({"url":src.url,"title":src.title,"publisher":src.publisher,"content":src.content[:18000],"image_leads":[],"evidence_kind":evidence_kind(src)})
+                            if len(local_sources)>=3:break
+                    project.save()
         else:
             with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
                 # Selected-case public API evidence only; separate attachments from
@@ -932,6 +961,8 @@ def build(project_root, progress=print):
                 cues=parse_srt(caption_path.read_text(encoding="utf-8"))
                 duration=float(result["measured_media"]["duration"])
                 if not cues:raise ValueError("No caption cues.")
+                if any(c["start"]<0 or c["end"]>duration+0.25 or c["end"]<=c["start"] for c in cues):
+                    raise ValueError("Caption timing is outside the rendered timeline.")
                 report["caption_validation"]={"status":"parsed","cue_count":len(cues),
                     "sha256":file_hash(caption_path),"path":str(caption_path),"editorial_reviewed":False}
             except Exception as exc:

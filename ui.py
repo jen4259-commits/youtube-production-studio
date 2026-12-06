@@ -1320,6 +1320,9 @@ class ProductionStudio(QMainWindow):
         cleanup_btn.setObjectName("optionalButton")
         cleanup_btn.clicked.connect(self.finalize_and_cleanup)
         final_row.addWidget(cleanup_btn)
+        delivery_btn = QPushButton("Delivery status")
+        delivery_btn.clicked.connect(self.show_delivery_status)
+        final_row.addWidget(delivery_btn)
         export_step_layout.addWidget(export_group)
 
     def load_case_fields(self):
@@ -3951,6 +3954,29 @@ class ProductionStudio(QMainWindow):
             )
             return False
         return True
+
+    def show_delivery_status(self):
+        if self.project is None:
+            QMessageBox.warning(self, "No project", "Open an episode first.")
+            return
+        try:
+            from delivery_status import status
+            report = status(self.project)
+        except Exception as exc:
+            QMessageBox.warning(self, "Delivery status unavailable", str(exc))
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("JiN-Xd · Delivery status")
+        dialog.resize(780, 520)
+        layout = QVBoxLayout(dialog)
+        detail = QTextEdit()
+        detail.setReadOnly(True)
+        detail.setPlainText(json.dumps(report, indent=2, ensure_ascii=False))
+        layout.addWidget(detail)
+        close = QPushButton("Close")
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec()
 
     def upload_video(self):
         if self.project is None:

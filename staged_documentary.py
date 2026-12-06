@@ -8,6 +8,7 @@ import json
 import re
 from project_manager import normalize_dialogue_turns
 from research import ResearchServiceError
+from diamond_dialogue_polish import spoken_text
 
 STAGES = (
     ("why_watch_hook", "Open with a concrete, attributed question and why the record matters. Aim for 65-75 spoken words if supported."),
@@ -65,7 +66,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
              "Karma guides; Anon comments on procedure; Justice on law; both are fictional editorial hosts. "
              "Return JSON only: {\"scenes\":[{\"title\":\"specific beat\",\"dialogue\":[{\"speaker\":\"karma\",\"text\":\"actual spoken words\"}],"
              "\"source_ids\":[\"1\"],\"cue\":\"relevant visual lead, not actual footage unless verified\",\"notes\":\"what needs verification\"}]}. "
-             "Write full conversational turns, not directions for future writing. For substantive sections aim for 180-350 distinct spoken words if supported. "
+              "Write continuous natural conversation as if the hosts are sitting at the same table. Start directly with the spoken thought, not a greeting or section title. Never speak labels such as Why Watch This, The Case, Evidence Pause, host names, section numbers, cue, or narration. Do not announce a new segment or restate the case introduction. Use the previous dialogue to make a smooth transition. Keep a single speaker for a complete thought; change speakers only when they genuinely respond. Use short bridges into authentic source playback, not continuous narration. For substantive sections aim for 180-350 distinct spoken words if supported. "
              "Return zero scenes if the material cannot support a new useful section. Maximum two scenes. Never pad, duplicate or stretch."},
             {"role":"user","content":json.dumps({"case":case,"instruction":instruction[:1400],"section":kind,"goal":goal,
               "previous_sections":previous,"records":rows,"remaining_target_seconds":max(0,round(budget-sum(s["duration"] for s in scenes)))},ensure_ascii=False)}
@@ -86,6 +87,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                     continue
                 try:
                     dialogue=normalize_dialogue_turns(draft.get("dialogue"))
+                    for turn in dialogue:turn["text"]=spoken_text(turn["text"])
                 except ValueError as exc:
                     failures.append(f"{kind}: {exc}")
                     continue

@@ -218,21 +218,24 @@ class MuckRockClient:
         if self.access_token or (self.username and self.password):
             headers["Authorization"] = f"Bearer {self._get_access_token()}"
         request = Request(f"{self.REQUESTS_URL}?{params}", headers=headers)
-        reserve_muckrock_read()
-        try:
-            with urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except HTTPError as exc:
-            if exc.code == 429:
-                raise ResearchRateLimitError("MuckRock", exc.headers.get("Retry-After", "")) from exc
-            detail = exc.read().decode("utf-8", errors="replace")[:1000]
-            raise ResearchServiceError(
-                f"MuckRock API request failed with HTTP {exc.code}: {detail}"
-            ) from exc
-        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-            raise ResearchServiceError(f"MuckRock API request failed: {exc}") from exc
-
-        records = payload.get("results") if isinstance(payload, dict) else None
+        records = None
+        if not (self.access_token or (self.username and self.password)):
+            from muckrock_sdk import configured_rows
+            records = configured_rows("requests", {"search": query, "embargo_status": "public"}, rows)
+        if records is None:
+            reserve_muckrock_read()
+            try:
+                with urlopen(request, timeout=self.timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except HTTPError as exc:
+                if exc.code == 429:
+                    raise ResearchRateLimitError("MuckRock", exc.headers.get("Retry-After", "")) from exc
+                if exc.code == 401:
+                    raise ResearchServiceError("MuckRock authentication required. Enroll the official SDK locally with muckrock_sdk.py.") from None
+                raise ResearchServiceError(f"MuckRock API request failed with HTTP {exc.code}.") from None
+            except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+                raise ResearchServiceError(f"MuckRock API request failed: {type(exc).__name__}") from None
+            records = payload.get("results") if isinstance(payload, dict) else None
         if not isinstance(records, list):
             raise ResearchServiceError("MuckRock returned an invalid request list.")
         results = []

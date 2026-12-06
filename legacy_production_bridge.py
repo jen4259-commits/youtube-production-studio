@@ -733,6 +733,9 @@ def build_private(project, config, media, records, voice_parts, work, progress):
             report["errors"].append("Untranscribed recordings require visual-context analysis; not automatically inserted.")
         if evidence_seconds<=0:
             report["errors"].append("No qualifying original-audio evidence blocks; private review remains editorially incomplete.")
+            save_json(work/"render_plan.json",report)
+            progress("Skipping unchanged narration-only render; original evidence planning must succeed first.")
+            return report
     for index,(scene,row) in enumerate(pairs):
         current=cursor
         for seg in row["segments"]:

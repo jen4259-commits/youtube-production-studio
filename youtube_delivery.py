@@ -47,6 +47,16 @@ def deliver_private(project, service, channel_id, metadata, progress=None, thumb
     thumb=Path(thumbnail).resolve() if thumbnail else None
     if thumb and (not thumb.is_file() or thumb.suffix.lower() not in {".jpg",".jpeg",".png"} or thumb.stat().st_size>2*1024*1024):
         raise ValueError("Use a reviewed JPEG/PNG thumbnail under 2 MB.")
+    # Require a matching local receipt of the previously verified private archive.
+    import json
+    archive=json.loads((project.root/"output"/"drive_archive"/"manifest.json").read_text(encoding="utf-8"))
+    if project.case_info.get("drive_archive_status")!="verified" or not project.case_info.get("private_cloud_archive_confirmed"):
+        raise ValueError("Verify the private Drive archive before delivery.")
+    if archive.get("archive_folder_id")!=project.case_info.get("drive_archive_folder_id"):
+        raise ValueError("Archive folder does not match the project.")
+    archived={f["path"]:f["sha256"] for f in archive.get("files",[]) if f.get("id")}
+    if archived.get(master.name)!=sha256(master) or archived.get("captions.srt")!=sha256(captions):
+        raise ValueError("The current master and captions are not in the verified archive.")
     _channel(service,channel_id)
     journal=DeliveryJournal(project.root/"output"/"delivery.sqlite3")
     digest=sha256(master)
@@ -82,6 +92,7 @@ def deliver_private(project, service, channel_id, metadata, progress=None, thumb
     if not matches:
         if row.get("caption_id"):
             raise ValueError("Recorded remote caption no longer exists; reconcile manually.")
+        journal.claim_caption(*key)
         inserted=service.captions().insert(part="snippet",
             body={"snippet":{"videoId":video_id,"language":"en","name":name,"isDraft":False}},
             media_body=MediaFileUpload(str(captions),mimetype="application/octet-stream")).execute()

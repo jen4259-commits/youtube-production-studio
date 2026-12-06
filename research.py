@@ -1092,10 +1092,10 @@ class OllamaClient:
 
     CHAT_URL = "http://127.0.0.1:11434/api/chat"
 
-    def __init__(self, model: str | None = None, timeout: int = 180, *, response_format=None, num_predict=None):
+    def __init__(self, model: str | None = None, timeout: int = 180, *, response_format=None, num_predict=None, num_ctx=None):
         self.model = model or os.environ.get("OLLAMA_MODEL", "qwen3:4b")
         self.fallback_model = os.environ.get("OLLAMA_FALLBACK_MODEL", "").strip()
-        self.num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", "8192"))
+        self.num_ctx = int(num_ctx if num_ctx is not None else os.environ.get("OLLAMA_NUM_CTX", "8192"))
         if not 2048 <= self.num_ctx <= 32768:
             raise ValueError("OLLAMA_NUM_CTX must be between 2048 and 32768.")
         self.timeout = timeout

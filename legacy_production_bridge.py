@@ -816,6 +816,17 @@ def build(project_root, progress=print):
             plan=save_candidate_plan(project.root/"output"/"short_candidates",candidates)
             report["short_candidate_plan"]=str(plan)
             report["short_candidate_count"]=len(candidates)
+            from short_candidate_export import export_candidate
+            report["short_candidate_exports"]=[]
+            for candidate in candidates:
+                try:
+                    exported=export_candidate(project.root/"output"/"short_candidates"/"exports",candidate)
+                    report["short_candidate_exports"].append(str(exported))
+                    progress(f"Verified private vertical clip {len(report['short_candidate_exports'])}/{len(candidates)}.")
+                except Exception as exc:
+                    report["errors"].append("Private short export "+candidate["id"]+": "+str(exc)[:500])
+                checkpoint()
+
             progress(f"Prepared {len(candidates)} private short candidates from existing source transcripts.")
         except Exception as exc:
             report["errors"].append("Short candidate planning: "+str(exc)[:500])

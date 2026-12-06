@@ -69,11 +69,18 @@ class DeliveryJournal:
             if result.rowcount!=1:
                 raise ValueError("No matching pending upload.")
 
+    def claim_caption(self, destination, account, asset_hash):
+        with self.connect() as db:
+            result=db.execute("UPDATE deliveries SET state='caption_uploading',updated=? WHERE destination=? AND account=? AND asset_hash=? AND state='submitted' AND caption_id IS NULL",
+                              (_now(),*self.key(destination,account,asset_hash)))
+            if result.rowcount!=1:
+                raise ValueError("Caption insertion may already have happened. Reconcile remote tracks before retrying.")
+
     def caption(self, destination, account, asset_hash, caption_id):
         if not isinstance(caption_id,str) or not caption_id.strip():
             raise ValueError("Remote caption ID required.")
         with self.connect() as db:
-            result=db.execute("UPDATE deliveries SET caption_id=?,updated=? WHERE destination=? AND account=? AND asset_hash=? AND remote_id IS NOT NULL",
+            result=db.execute("UPDATE deliveries SET caption_id=?,state=CASE WHEN state='private_verified' THEN state ELSE 'submitted' END,updated=? WHERE destination=? AND account=? AND asset_hash=? AND remote_id IS NOT NULL",
                               (caption_id,_now(),*self.key(destination,account,asset_hash)))
             if result.rowcount!=1:
                 raise ValueError("No submitted upload.")

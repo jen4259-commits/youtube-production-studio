@@ -1,8 +1,8 @@
-"""CRUSH-d presentation identity; legacy storage and service IDs stay stable."""
+"""CrUsH-3d presentation identity; legacy storage and service IDs stay stable."""
 from __future__ import annotations
 
-ENGINE_NAME = "CRUSH-d"
-STUDIO_NAME = "CRUSH-d Studio"
+ENGINE_NAME = "CrUsH-3d"
+STUDIO_NAME = "CrUsH-3d Studio"
 COMPANY_NAME = "JiN-Xd Productions"
 TAGLINE = "Born under pressure. Built without limits."
 SECONDARY_TAGLINE = "Crushed, but never destroyed."
@@ -24,7 +24,7 @@ def identity():
         "secondary_tagline": SECONDARY_TAGLINE,
         "palette": dict(PALETTE),
         "motifs": ["faceted purple diamond", "scattered diamond fragments", "frosted glass"],
-        "wordmark": {"main": "CRUSH", "suffix": "-d", "main_finish": "metallic platinum", "suffix_color": PALETTE["purple"]},
+        "wordmark": {"main": "CrUsH", "suffix": "-3d", "main_finish": "metallic platinum", "suffix_color": PALETTE["purple"]},
         "descriptor": "AUTONOMOUS CREATIVE ENGINE",
         "personal_accent": "optional subtle butterfly, outside primary logo",
         "legacy_compatibility": {

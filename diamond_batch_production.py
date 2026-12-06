@@ -14,8 +14,12 @@ def main():
     parser.add_argument("--episode",default="EP-01")
     parser.add_argument("--request-id",default="")
     parser.add_argument("--resume",type=Path,help="Resume an existing private batch workspace, preserving its transcript cache.")
+    parser.add_argument("--polish",action="store_true",help="Make a new private editorial review while preserving the previous render.")
+    parser.add_argument("--roundtable",type=Path,help="Producer-selected existing rotating roundtable video.")
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
     args=parser.parse_args()
+    if args.polish and (not args.resume or args.allow_new_media):parser.error("Polish requires an existing local private batch; no new media.")
+    if args.roundtable and not args.polish:parser.error("Select the roundtable during a private polish pass.")
     subject=args.case.strip()
     if not subject or len(subject)>250 or "\n" in subject:parser.error("Enter a specific case title.")
     if args.request_id and not args.request_id.isdigit():parser.error("Numeric MuckRock request ID required.")
@@ -53,11 +57,14 @@ def main():
                 info=project.case_info
                 if info.get("case_name")!=subject or info.get("episode")!=args.episode or info.get("private_review_only") is not True or info.get("local_first_batch") is not True or info.get("publication_hold") is not True:
                     raise SystemExit("Resume workspace does not match the selected private case.")
-                if info.get("latest_private_review"):
+                if info.get("latest_private_review") and not args.polish:
                     raise SystemExit("Existing private render preserved; choose a new workspace for further editing.")
                 if bool(info.get("local_only"))==bool(args.allow_new_media) or str(info.get("recovery_request_id",""))!=args.request_id:
                     raise SystemExit("Resume settings differ from original private batch.")
                 shutil.copy2(path/"project.json",path/("project_before_resume_"+uuid4().hex[:8]+".json"))
+                if args.roundtable:
+                    from diamond_dialogue_polish import register_roundtable
+                    register_roundtable(project,args.roundtable)
                 print("Resuming private workspace and existing transcripts: "+str(path),flush=True)
             else:
                 path=root/"workspaces"/("case_batch_"+uuid4().hex[:12])
@@ -70,7 +77,7 @@ def main():
                      private_review_only=True,captions_reviewed=False)
                 project.save()
             print("PRIVATE 30-MINUTE TARGET: "+str(path),flush=True)
-            built=build(str(path),progress=lambda msg:print(msg,flush=True))
+            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish)
             technical=assess(built) and built.get("caption_validation",{}).get("status")=="parsed"
             result.update(status="technical_full_length_private_review" if technical else "production_incomplete_or_review_required",
                           technical_full_length_passed=technical,editorial_review_required=True,project=str(path),

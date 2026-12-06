@@ -3,6 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
+import shutil
+import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from uuid import uuid4
@@ -24,11 +27,42 @@ def file_hash(path):
     from diamond_evidence_recovery import hash_file
     return hash_file(path)
 
-def document_text(path):
+def scanned_pdf_text(path,cache):
+    """Only invoked when the native PDF text layer is empty."""
+    if sys.platform!="darwin":return ""
+    swift=shutil.which("swift") or "/usr/bin/swift"
+    if not Path(swift).is_file():raise RuntimeError("Apple Vision text recognition requires the existing Swift runtime.")
+    digest=file_hash(path)
+    cache=Path(cache);cache.mkdir(parents=True,exist_ok=True)
+    destination=cache/(digest+".json")
+    if destination.is_file() and destination.stat().st_size<=MAX_DOC:
+        try:
+            row=json.loads(destination.read_text())
+            if row.get("pdf_sha256")==digest and isinstance(row.get("text"),str):
+                return row["text"]
+        except (OSError,ValueError):pass
+    run=subprocess.run([swift,str(Path(__file__).with_name("diamond_pdf_text.swift")),str(path)],
+                        capture_output=True,text=True,timeout=240,check=False)
+    if run.returncode:raise RuntimeError("Local PDF recognition failed; open the original for manual review.")
+    if len(run.stdout)>MAX_DOC:raise ValueError("Recognition output exceeds limit.")
+    pages=json.loads(run.stdout)
+    if not isinstance(pages,list) or not all(isinstance(p,str) for p in pages):raise ValueError("Invalid recognition output.")
+    if not any(p.partition("\\n")[2].strip() for p in pages):return ""
+    if file_hash(path)!=digest:raise ValueError("PDF changed during recognition.")
+    text="Machine-recognized scanned document; verify all quotations and amounts against original.\\n"+"\\n".join(pages)
+    temporary=cache/(digest+"_"+uuid4().hex+".tmp")
+    temporary.write_text(json.dumps({"pdf_sha256":digest,"text":text,"method":"apple_vision_unreviewed"},ensure_ascii=False),encoding="utf-8")
+    temporary.replace(destination)
+    return text
+
+def document_text(path,ocr_cache=None):
     if path.stat().st_size>MAX_DOC:raise ValueError("Document exceeds private extraction limit")
     if path.suffix.lower()==".pdf":
         from source_research import SourceResearchEngine
-        return SourceResearchEngine._parse_body(path.read_bytes(),"application/pdf","")[0]
+        text=SourceResearchEngine._parse_body(path.read_bytes(),"application/pdf","")[0]
+        if not text.strip() and ocr_cache is not None:
+            return scanned_pdf_text(path,ocr_cache)
+        return text
     if path.suffix.lower()==".docx":
         import zipfile
         from xml.etree import ElementTree as ET
@@ -123,7 +157,7 @@ def recovery_inputs(output,subject,request_id=""):
                     issues.append("Changed file excluded: "+path.name);continue
                 if item["sha256"] in seen:continue
                 if ext in TEXT:
-                    text=document_text(path)
+                    text=document_text(path,Path(output)/"evidence_ocr" if explicit or named or case_named else None)
                     if not text.strip():
                         issues.append("No extractable document text (may be a scanned PDF): "+path.name);continue
                     # A search term like 'wrongful arrest' alone is not a case match.
@@ -131,13 +165,14 @@ def recovery_inputs(output,subject,request_id=""):
                         issues.append("Document case name not confirmed: "+path.name);continue
                     docs.append({"url":url,"title":item.get("title") or path.name,"publisher":parsed.hostname,
                                  "content":text[:32000],"path":str(path.resolve()),"sha256":item["sha256"],
-                                 "source_type":"recovered_document","request_id":ident})
+                                 "source_type":"recovered_document","request_id":ident,
+                                 "extraction_method":"apple_vision_unreviewed" if text.startswith("Machine-recognized scanned document;") else "embedded_text"})
                 elif ext in VIDEO and (explicit or named or case_named):
                     media.append({"path":str(path.resolve()),"title":item.get("title") or path.name,
                                   "url":url,"origin":"recovered_video_candidate"})
                 else:continue
                 seen.add(item["sha256"])
-            except Exception as exc:issues.append(path.name+": "+type(exc).__name__)
+            except Exception as exc:issues.append(path.name+": "+type(exc).__name__+" (document extraction or checksum check failed)")
             if len(docs)+len(media)>=24:return docs,media,issues
     if receipts and not matched_receipts:issues.append("Recovery receipts exist, but no attachment records matched the selected request ID.")
     return docs,media,issues
@@ -162,7 +197,9 @@ def register(project,library,output,subject,episode_id="",request_id=""):
             source=project.add_source(row["title"],url,publisher=row["publisher"],source_type=row["source_type"],
                                       notes="Checksum-verified local candidate; case, factual and rights review required.")
             known[url]=source
-        source.update(local_document_path=row["path"],local_document_sha256=row["sha256"])
+        source.update(local_document_path=row["path"],local_document_sha256=row["sha256"],
+                      local_document_ocr_cache=str(Path(output)/"evidence_ocr"),
+                      local_document_extraction_method=row.get("extraction_method","embedded_text"))
     for url in links:
         if url not in known:
             known[url]=project.add_source(url,url,notes="Existing episode blueprint URL; unverified navigation lead.")
@@ -185,12 +222,13 @@ def local_records(project):
         path=Path(row["local_document_path"])
         try:
             if not path.is_file() or file_hash(path)!=row.get("local_document_sha256"):continue
-            content=document_text(path)
+            content=document_text(path,row.get("local_document_ocr_cache"))
         except Exception:continue
         if not content.strip():continue
         source=ResearchSource.from_search_result({"url":row["url"],"title":row["title"],"publisher":row.get("publisher",""),"source_type":"recovered_document"})
         source.content=content[:32000]
         source.metadata["local_document_path"]=str(path)
+        source.metadata["extraction_method"]=row.get("local_document_extraction_method","embedded_text")
         sources.append(source)
         records.append({"url":row["url"],"title":row["title"],"publisher":source.publisher,"content":source.content,
                         "image_leads":[],"evidence_kind":"record_attachment","local_document_path":str(path)})

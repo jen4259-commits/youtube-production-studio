@@ -86,6 +86,7 @@ def main():
                           technical_full_length_passed=technical,editorial_review_required=True,project=str(path),
                           engine_report=built.get("report_path"),engine_status=built.get("status"),
                           source_first_timeline=built.get("source_first_timeline"),planned_source_seconds=built.get("planned_source_seconds"),known_audio_source_seconds=built.get("known_audio_source_seconds"),
+                          source_edit=built.get("source_edit"),
                           local_inputs=built.get("local_inputs"),output=built.get("output"),
                           duration_seconds=(built.get("measured_media") or {}).get("duration"),
                           captions=built.get("caption_validation"),render_validation=built.get("render_validation"),

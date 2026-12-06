@@ -9,6 +9,8 @@ def main():
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("preflight");p.add_argument("--library")
     sub.add_parser("identity", help="Show CRUSH-d brand identity and legacy compatibility")
+    p=sub.add_parser("capture-idea", help="Capture a private typed or dictated creative idea");p.add_argument("--show",default="");p.add_argument("--text")
+    p=sub.add_parser("list-ideas", help="List recent local creative ideas");p.add_argument("--limit",type=int,default=20)
     sub.add_parser("capabilities", help="Probe local tools and synthetic FFmpeg pipelines")
     p=sub.add_parser("media-qc", help="Decode and measure a master without modifying it");p.add_argument("video");p.add_argument("--expected-seconds",type=float,required=True);p.add_argument("--notice-seconds",type=float,default=6)
     p=sub.add_parser("status");p.add_argument("project")
@@ -20,6 +22,13 @@ def main():
     if args.command=="preflight":
         from diamond_preflight import audit
         result=audit(args.library)
+    elif args.command=="capture-idea":
+        from crushd_idea_vault import capture
+        note=args.text if args.text is not None else input("Dictate or type your idea, then press Return: ")
+        result=capture(note,args.show)
+    elif args.command=="list-ideas":
+        from crushd_idea_vault import recent
+        result=recent(args.limit)
     elif args.command=="identity":
         from crushd_brand import identity
         result=identity()

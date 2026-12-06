@@ -54,7 +54,9 @@ TRACK_TERMS = {
 def sources_for_stage(sources, kind):
     terms=TRACK_TERMS.get(kind, ())
     def rank(s):
-        heading=(str(s.title)+" "+str(s.publisher)+" "+str(s.source_type)).casefold()
+        # Older source records and lightweight adapters may omit this optional metadata.
+        # Missing classification contributes no ranking signal; it is not evidence clearance.
+        heading=(str(s.title)+" "+str(s.publisher)+" "+str(getattr(s,"source_type","") or "")).casefold()
         body=str(s.content)[:12000].casefold()
         return sum(3*(t in heading)+(t in body) for t in terms)
     return sorted(sources,key=rank,reverse=True) if terms else list(sources)

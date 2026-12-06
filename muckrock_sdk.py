@@ -1,6 +1,7 @@
 """Optional official python-muckrock adapter. Never file requests or spend credits."""
 from __future__ import annotations
 import getpass
+from datetime import date, datetime
 import itertools
 import json
 import logging
@@ -70,7 +71,7 @@ def _rows(client, endpoint, params, limit):
             for key in FIELDS[endpoint]:
                 value = record.get(key) if isinstance(record, dict) else getattr(record, key, None)
                 if value is not None:
-                    row[key] = value
+                    row[key] = value.isoformat() if isinstance(value, (date, datetime)) else value
             if endpoint == "requests" and row.get("embargo_status") != "public":
                 continue
             out.append(row)

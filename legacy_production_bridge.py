@@ -752,7 +752,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
     return report
 
-def build(project_root, progress=print, *, polish=False):
+def build(project_root, progress=print, *, polish=False, redraft=False):
     project=Project.load(str(project_root))
     fast_mode = project.case_info.get("production_mode") == "fast"
     if not project.scenes and not fast_mode and not project.case_info.get("local_first_batch"):raise ValueError("Draft the chosen case before building its media.")
@@ -877,7 +877,7 @@ def build(project_root, progress=print, *, polish=False):
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
-        if not project.scenes and (project.case_info.get("local_first_batch") or local_sources or use_local):
+        if (redraft or not project.scenes) and (project.case_info.get("local_first_batch") or local_sources or use_local):
             report["stage"]="case_documentary_draft";checkpoint()
             from source_research import ResearchSource
             known={r["url"]:r["id"] for r in project.sources}
@@ -920,12 +920,21 @@ def build(project_root, progress=print, *, polish=False):
             else:
                 scenes,gaps=draft_sections(OllamaClient(),project,instruction,sources,progress=progress)
             report["errors"].extend(gaps)
+            if redraft:
+                usable=[scene for scene in scenes if scene["source_urls"] and all(u in known for u in scene["source_urls"])]
+                if not usable:
+                    raise ValueError("No usable revised dialogue; original saved script preserved.")
+                save_json(work/"previous_dialogue.json",{"scenes":project.scenes,"script":project.script})
+                project.scenes=[];project.script="";project.timeline=[];project.production_audio_timeline=[]
+                project.case_info["captions_reviewed"]=False
+                progress("Replacing rejected private dialogue with fresh source-bound draft; old render and voice files preserved.")
             for scene in scenes:
                 urls=scene["source_urls"]
                 if not urls or any(u not in known for u in urls):continue
                 project.add_scene(scene["title"],scene["duration"],dialogue=scene["dialogue"],
                     source_ids=[known[u] for u in urls],cue=scene.get("cue",""),notes=scene.get("notes",""),
                     section_type=scene["section_type"])
+            project.script="\n\n".join("\n".join(t["speaker"].title()+": "+t["text"] for t in scene["dialogue"]) for scene in project.scenes)
             project.save()
             if not project.scenes:raise ValueError("No source-bound scenes generated.")
             checkpoint()

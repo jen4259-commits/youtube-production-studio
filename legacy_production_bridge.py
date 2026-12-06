@@ -634,7 +634,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         # Additional clean evidence playback is placed after narration only when
         # a real transcript supports a distinct, relevant source window.
         playback=[]
-        if scene.get("section_type") in {"case_breakdown","evidence_pause","host_exchange"}:
+        if not project.case_info.get("local_first_batch") and scene.get("section_type") in {"case_breakdown","evidence_pause","host_exchange"}:
             playback=choose_segments(scene,scene_media,30.0,used,minimum_terms=4)
         report["scenes"].append({"scene_id":scene["id"],"title":scene["title"],"segments":segments,
              "evidence_playback":playback,"measured_narration":duration,"covered":covered,
@@ -709,6 +709,30 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         for index,p in enumerate(opening):host_segment(p, opening_notice=index==0)
     opening_end=cursor
     report["opening_seconds"]=opening_end
+    if project.case_info.get("local_first_batch"):
+        from diamond_evidence_playback import allocate
+        # Reserve the real host sequence and measured narration; spend the
+        # remaining runtime on distinct, transcript-linked source passages.
+        # Only the narration visuals that will actually render occupy source time.
+        used_visible={}
+        for _,row in pairs:
+            for seg in row["segments"]:
+                if seg["type"]=="video":
+                    a=seg["source_start"]
+                    used_visible.setdefault(seg["path"],[]).append((a,a+seg["duration"]))
+        host_seconds=opening_end+sum(probe_video(p)["duration"] for p in closing)
+        remaining=max(0,float(project.target_duration or 1800)-host_seconds-sum(row["measured_narration"] for _,row in pairs))
+        playable=allocate([scene for scene,_ in pairs],media,used_visible,remaining)
+        for scene,row in pairs:row["evidence_playback"]=playable[scene["id"]]
+        evidence_seconds=sum(seg["duration"] for clips in playable.values() for seg in clips)
+        report["evidence_playback_seconds"]=evidence_seconds
+        report["evidence_playback_budget_seconds"]=remaining
+        report["untranscribed_visual_candidates"]=[{"path":m["path"],"duration":m["duration"]} for m in media if not m.get("cues")]
+        progress(f"Footage-first playback · {evidence_seconds/60:.2f} minutes of distinct original-audio candidate excerpts selected.")
+        if report["untranscribed_visual_candidates"]:
+            report["errors"].append("Untranscribed recordings require visual-context analysis; not automatically inserted.")
+        if evidence_seconds<=0:
+            report["errors"].append("No qualifying original-audio evidence blocks; private review remains editorially incomplete.")
     for index,(scene,row) in enumerate(pairs):
         current=cursor
         for seg in row["segments"]:
@@ -1054,7 +1078,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False):
                 progress("Aligning clip boundary to renderer duration · "+Path(row["path"]).name)
         checkpoint()
         result=build_private(project,config,report["media"],records,parts,work,progress)
-        report.update(status=result["status"],signature_opening_plan=result.get("signature_opening_plan"),scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
+        report.update(status=result["status"],evidence_playback_seconds=result.get("evidence_playback_seconds"),untranscribed_visual_candidates=result.get("untranscribed_visual_candidates",[]),signature_opening_plan=result.get("signature_opening_plan"),scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])
         if result.get("output"):
             caption_path=work/"review"/"captions.srt"

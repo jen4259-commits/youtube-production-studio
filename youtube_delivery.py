@@ -24,6 +24,33 @@ def _video(service, video_id, channel):
         raise ValueError("Video is not private; reconcile manually.")
     return row
 
+def legacy_upload_guard(project, master, journal, key):
+    """Old uploader receipts lack content hashes; preserve them, never guess identity."""
+    import json
+    import os
+    from jinxd_production import default_library_root
+    if journal.get(*key):
+        return
+    configured=os.environ.get("JINXD_LEGACY_UPLOAD_HISTORY")
+    candidates=[Path(configured).expanduser()] if configured else [
+        default_library_root()/"05_Renders_Captions_And_Upload_Ready"/"youtube_uploaded.json"]
+    identity=" ".join(str(v) for v in (project.name,project.case_info.get("episode_id",""),
+                    project.case_info.get("episode_name",""),str(project.root)))
+    numbers={int(m) for m in re.findall(r"(?i)\bEP[-_ ]?(\d{1,3})(?!\d)",identity)}
+    for p in candidates:
+        if not p.is_file():
+            continue
+        history=json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(history,dict):
+            raise ValueError("Legacy upload history is invalid; reconcile before uploading.")
+        for ep,record in history.items():
+            match=re.fullmatch(r"(?i)EP[-_ ]?(\d{1,3})",str(ep))
+            if not isinstance(record,dict):
+                continue
+            if record.get("video_id") and ((match and int(match.group(1)) in numbers)
+                                          or record.get("file")==master.name and master.name!="final_video.mp4"):
+                raise ValueError("An older upload receipt already exists for this episode. Reconcile its remote ID before creating any new upload.")
+
 def deliver_private(project, service, channel_id, metadata, progress=None, thumbnail=None):
     """Record remote video ID before captions, never blindly reinsert a video."""
     if project.case_info.get("private_review_only") or project.case_info.get("publication_hold"):
@@ -64,6 +91,7 @@ def deliver_private(project, service, channel_id, metadata, progress=None, thumb
     key=(destination,channel_id,digest)
     approved={"title":title,"description":description,"tags":tags,"categoryId":str(metadata.get("categoryId","25")),
               "caption_sha256":sha256(captions),"thumbnail_sha256":sha256(thumb) if thumb else None}
+    legacy_upload_guard(project,master,journal,key)
     row=journal.claim(*key,approved)
     if row is None:
         body={"snippet":{k:approved[k] for k in ("title","description","tags","categoryId")},

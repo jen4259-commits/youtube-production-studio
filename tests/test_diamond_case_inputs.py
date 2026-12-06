@@ -52,4 +52,36 @@ class CaseInputsTests(unittest.TestCase):
         self.assertFalse(case_match("wrongful arrest","Jane Doe wrongful arrest"))
         self.assertTrue(case_match("Karen Garner","Karen Garner arrest"))
 
+    def test_scanned_pdf_fallback_only_for_empty_text_layer(self):
+        from unittest.mock import patch
+        from diamond_case_inputs import document_text
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);pdf=root/"document.pdf";pdf.write_bytes(b"%PDF-fixture")
+            with patch("source_research.SourceResearchEngine._parse_body",return_value=("embedded text",[],{})),patch("diamond_case_inputs.scanned_pdf_text") as ocr:
+                self.assertEqual(document_text(pdf,root/"ocr"),"embedded text")
+                ocr.assert_not_called()
+            with patch("source_research.SourceResearchEngine._parse_body",return_value=("",[],{})),patch("diamond_case_inputs.scanned_pdf_text",return_value="recognized text") as ocr:
+                self.assertEqual(document_text(pdf),"")
+                ocr.assert_not_called()
+                self.assertEqual(document_text(pdf,root/"ocr"),"recognized text")
+                ocr.assert_called_once_with(pdf,root/"ocr")
+
+    def test_ocr_cache_by_original_digest(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from diamond_case_inputs import scanned_pdf_text
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);pdf=root/"document.pdf";pdf.write_bytes(b"%PDF-fixture")
+            interpreter=root/"swift";interpreter.touch()
+            response=SimpleNamespace(returncode=0,stdout=json.dumps(["[Page 1 — machine recognition]\\nJacqueline McNeill"]))
+            with patch("diamond_case_inputs.sys.platform","darwin"),patch("diamond_case_inputs.shutil.which",return_value=str(interpreter)),patch("diamond_case_inputs.subprocess.run",return_value=response) as run:
+                first=scanned_pdf_text(pdf,root/"ocr")
+                self.assertIn("Jacqueline McNeill",first)
+                self.assertEqual(scanned_pdf_text(pdf,root/"ocr"),first)
+                self.assertEqual(run.call_count,1)
+                self.assertEqual(pdf.read_bytes(),b"%PDF-fixture")
+                pdf.write_bytes(b"%PDF-changed")
+                scanned_pdf_text(pdf,root/"ocr")
+                self.assertEqual(run.call_count,2)
+
 if __name__=="__main__":unittest.main()

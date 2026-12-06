@@ -5,9 +5,8 @@ from pathlib import Path
 from datetime import datetime
 from uuid import uuid4
 from project_manager import Project
-from jinxd_production import approved_episode_opening, probe_video, select_outro
-from diamond_dialogue_polish import selected_roundtable
-from diamond_signature_opening import signature_plan
+from jinxd_production import probe_video, select_outro
+from diamond_register_approved_opening import load_registered
 from subtitles import parse_srt, format_time
 
 TARGET_SECONDS = 1800
@@ -32,10 +31,19 @@ def assemble(source, original, host, dest):
         if not evidence.case_info.get(k) or evidence.case_info[k]!=parent.case_info.get(k):raise ValueError("Case identity mismatch.")
     ffmpeg=shutil.which("ffmpeg")
     if not ffmpeg:raise ValueError("FFmpeg missing.")
-    opening=approved_episode_opening(host)
-    circle=selected_roundtable(parent)
-    if circle is None:raise ValueError("Original roundtable missing.")
-    signature=signature_plan(parent,opening,circle,ffmpeg)
+    # The producer-approved master is a single immutable production asset.
+    # Never reconstruct it, reintroduce the old Anon shot, or fall back silently.
+    studio=(Path.home()/"Desktop"/"JiN-Xd_Production_Library"/"08_Diamond_Studio").resolve(strict=True)
+    master=load_registered(studio)
+    if not master or master.get("approved_for_private_assembly") is not True:
+        raise ValueError("Register the producer-approved The Other Side opening first.")
+    opening=Path(master["path"])
+    signature={"opening_sha256":master["sha256"],"music_status":"Producer-approved mixed master; no audio reconstruction."}
+    # Use the actual video stream duration, not AAC mux padding. Preserve the
+    # registered source bytes. Render may rescale to private review resolution.
+    video_duration=float(master["metadata"]["video"]["duration"])
+    if abs(video_duration-float(master["duration_seconds"]))>.05:
+        raise ValueError("Approved opening audio/video duration mismatch.")
     rows=sorted(evidence.timeline,key=lambda i:float(i["start"]))
     if not rows:raise ValueError("Empty evidence timeline.")
     cursor=0.;checked={};ranges={}
@@ -69,8 +77,8 @@ def assemble(source, original, host, dest):
         for c in transcript:
             if start<=c["start"]<c["end"]<=end:cues.append({"start":cursor+c["start"]-start,"end":cursor+c["end"]-start,"text":c["text"]})
         cursor+=end-start
-    for r in signature["segments"]:
-        host_clip(r["path"],r["start"],r["end"],r["cues"],r["role"]=="warning",r.get("fade_out",0.))
+    host_clip(opening,0.,video_duration,warning=True)
+    review.case_info.update(signature_split_opening=False,approved_opening_sha256=master["sha256"],approved_opening_path=str(opening),approved_opening_captions_status=master.get("captions_status","unverified"))
     opening_end=cursor
     ids={}
     for i in rows:
@@ -87,7 +95,7 @@ def assemble(source, original, host, dest):
     outro_status="pending"
     try:
         _,outro=select_outro(host,int(str(evidence.case_info["episode"]).split("-")[-1]),parent.case_info.get("outro_id"))
-        if local_hash(outro) in {signature["opening_sha256"],signature["roundtable_sha256"]}:raise ValueError("Repeated intro.")
+        if local_hash(outro) in {signature["opening_sha256"]}:raise ValueError("Repeated intro.")
         host_clip(outro,0.,probe_video(outro)["duration"])
         outro_status="generic_outro_inserted_untranscribed"
     except (OSError,ValueError,KeyError) as exc:outro_status="review_required: "+str(exc)
@@ -97,7 +105,7 @@ def assemble(source, original, host, dest):
     if srt:parse_srt(srt)
     (dest/"captions.srt").write_text(srt,encoding="utf-8")
     receipt={"status":"private_assembly_ready","project":str(dest),"opening_seconds":opening_end,"source_seconds":evidence_seconds,
-        "source_cuts":len(rows),"caption_cue_count":len(ordered),"timeline_seconds":review.total_duration(),"target_seconds":TARGET_SECONDS,
+        "approved_opening_sha256":master["sha256"],"approved_opening_path":str(opening),"opening_captions_status":master.get("captions_status","unverified"),"source_cuts":len(rows),"caption_cue_count":len(ordered),"timeline_seconds":review.total_duration(),"target_seconds":TARGET_SECONDS,
         "remaining_seconds":max(0,TARGET_SECONDS-review.total_duration()),"outro_status":outro_status,"music_status":signature["music_status"],
         "publication_approved":False,"production_enabled":False,"render_status":"not_started",
         "required_editorial_sections":["case-specific Karma introduction","relevant synced host handoffs and analysis","verified victim or affected-person story","additional primary evidence or sourced record explanation","clearly labeled faceless reconstructions where documented facts support them","case outcome and current status with sources","trio recap and subscribe CTA"],

@@ -18,7 +18,8 @@ def assess(report, target=1800):
     # Do not promote a research cut. This checks technical completion only.
     return (report.get("status")=="private_review_rendered"
             and float(media.get("duration",0)) >= target-1
-            and not omitted and not validation.get("warnings")
+            and not omitted and validation.get("status")=="decoded"
+            and bool(validation.get("sha256")) and not validation.get("warnings")
             and bool(report.get("output")) and Path(report["output"]).is_file())
 
 def main():

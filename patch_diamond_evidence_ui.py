@@ -98,6 +98,7 @@ def patch(root):
     a=files[actions]
     a=edit(a,"choices=['radar','daily','build','autopilot','inspect','podcast']","choices=['radar','daily','build','autopilot','inspect','podcast','evidence_search','evidence_fetch','evidence_import']")
     a=edit(a,"            elif args.action in {'inspect','podcast'}:","            elif args.action.startswith('evidence_'):\n                from diamond_evidence_recovery import dispatch\n                result=dispatch(args)\n            elif args.action in {'inspect','podcast'}:")
+    a=edit(a,"    data['reportPath']=report_write(args.output,data,'radar')","    from diamond_evidence_recovery import failed_source_links\n    data['sourceLinks']=failed_source_links(errors)\n    data['reportPath']=report_write(args.output,data,'radar')")
     # Do not alter the existing player code or replace any app files.
     compile(a,str(actions),"exec")
     backup=root/("evidence_patch_backup_"+uuid4().hex[:8])

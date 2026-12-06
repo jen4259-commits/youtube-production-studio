@@ -7,10 +7,22 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from delivery_tools import sha256
 from distribution_package import reviewed_short, queue_short
-from tracker_projection import private_snapshot, public_projection
+from tracker_projection import episode_id, private_snapshot, public_projection
 from youtube_delivery import deliver_private_short
 
 class DiamondIntegrationTests(unittest.TestCase):
+    def test_episode_identity_recovers_explicit_case_labels_and_spacing(self):
+        for label in ("EP-29 ANDREW BROWN JUNIOR", "EP - 29 ANDREW BROWN", "EP_029 Case"):
+            with self.subTest(label=label):
+                p=SimpleNamespace(name="fast_20261205_222343_210491",case_info={"case_name":label})
+                self.assertEqual(episode_id(p),"EP-29")
+        p=SimpleNamespace(name="draft",case_info={"case_name":"Compare with EP-29"})
+        with self.assertRaises(ValueError):
+            episode_id(p)
+        p=SimpleNamespace(name="EP-01",case_info={"case_name":"EP - 29 Case"})
+        with self.assertRaises(ValueError):
+            episode_id(p)
+
     def test_tracker_preserves_empty_episodes_and_excludes_held(self):
         p=SimpleNamespace(name="EP-01 Case",case_info={},public_release_blockers=lambda:[])
         report={"master":"missing","archive":"unconfirmed","shorts":[],"podcast":None,"destinations":[]}

@@ -621,7 +621,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
             report["errors"].append("No measured voice for "+scene["title"])
         scene["duration"]=duration or scene["duration"]
         scene_media=media
-        if project.case_info.get("production_mode")=="fast":
+        if project.case_info.get("production_mode")=="fast" and not project.case_info.get("local_first_batch"):
             source_ids=set(scene.get("source_ids", []))
             urls={source["url"] for source in review.sources if source["id"] in source_ids}
             scene_media=[row for row in media if row["url"] in urls]
@@ -743,7 +743,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
 def build(project_root, progress=print):
     project=Project.load(str(project_root))
     fast_mode = project.case_info.get("production_mode") == "fast"
-    if not project.scenes and not fast_mode:raise ValueError("Draft the chosen case before building its media.")
+    if not project.scenes and not fast_mode and not project.case_info.get("local_first_batch"):raise ValueError("Draft the chosen case before building its media.")
     work=project.root/"auto_builds"/(datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid4().hex[:6])
     work.mkdir(parents=True)
     destination=work/"build_report.json"
@@ -770,32 +770,63 @@ def build(project_root, progress=print):
         report["code_validation"]=validate_code(Path(__file__).resolve().parent,work/"unit_tests.log")
         approved_episode_opening(Path(config["library"])/HOST_MEDIA_RELATIVE)
         report["stage"]="source_acquisition";checkpoint()
-        with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
-            # Selected-case public API evidence only; separate attachments from
-            # claims and preserve bytes/checksums without granting release rights.
+        from diamond_case_inputs import register,local_records,cached_records
+        from research import OllamaClient
+        from staged_documentary import draft_sections
+        report_root=Path.home()/"JiNXd_Diamond_Diagnostics"/"Launcher"/"reports"
+        if project.root.parent.name=="workspaces":report_root=project.root.parent.parent
+        subject=subject_name(project)
+        inputs=register(project,config["library"],report_root,subject,
+                        project.case_info.get("catalog_episode_id",""),project.case_info.get("recovery_request_id",""))
+        report["local_inputs"]=inputs
+        local_sources,local_exhibits=local_records(project)
+        cached_sources,cached_exhibits=cached_records(project,report_root,subject)
+        known_urls={s.url for s in local_sources}
+        local_sources.extend(s for s in cached_sources if s.url not in known_urls)
+        local_exhibits.extend(r for r in cached_exhibits if r["url"] not in known_urls)
+        for candidate in project.case_info.get("local_video_candidates",[]):
             try:
-                from released_evidence import collect
-                report["released_evidence"]=collect(project,subject_name(project),relevant_title,engine,work,progress)
-                report["errors"].extend(report["released_evidence"]["errors"])
-            except Exception as exc:
-                report["errors"].append("Public API evidence: "+str(exc)[:350])
-            checkpoint()
-            leads,records=(fast_discovery if fast_mode else discovery)(project,agent,engine,progress)
-            report["leads"]=leads
-            report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
-            project.save()
-            checkpoint()
-            for index,lead in enumerate(leads,1):
-                progress(f"Acquiring public research source {index}/{len(leads)} · "+lead["title"][:100])
+                path=Path(candidate["path"]);info=probe_video(path)
+                row={**candidate,"duration":info["duration"],"sha256":file_hash(path)}
+                progress("Reusing existing case footage · "+path.name)
+                row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
+                report["media"].append(row);checkpoint()
+            except Exception as exc:report["errors"].append("Local footage: "+str(exc)[:300])
+        local_only=bool(project.case_info.get("local_only"))
+        use_local=bool(report["media"])
+        if local_only or use_local:
+            leads=[];records=local_exhibits
+            progress("Local-first pass · skipping new footage downloads.")
+        else:
+            with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+                # Selected-case public API evidence only; separate attachments from
+                # claims and preserve bytes/checksums without granting release rights.
                 try:
-                    path,info=acquired_clip(lead,cache,runtime,engine)
-                    row={**lead,"path":str(path),"duration":info["duration"],"sha256":file_hash(path)}
-                    report["media"].append(row);checkpoint()
-                    progress("Transcribing retrieved source · "+path.name)
-                    row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
-                    checkpoint()
+                    from released_evidence import collect
+                    report["released_evidence"]=collect(project,subject_name(project),relevant_title,engine,work,progress)
+                    report["errors"].extend(report["released_evidence"]["errors"])
                 except Exception as exc:
-                    report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
+                    report["errors"].append("Public API evidence: "+str(exc)[:350])
+                checkpoint()
+                leads,records=(fast_discovery if fast_mode else discovery)(project,agent,engine,progress)
+                records=local_exhibits+[r for r in records if r["url"] not in {x["url"] for x in local_exhibits}]
+                report["leads"]=leads
+                report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
+                project.save()
+                checkpoint()
+                for index,lead in enumerate(leads,1):
+                    progress(f"Acquiring public research source {index}/{len(leads)} · "+lead["title"][:100])
+                    try:
+                        if shutil.disk_usage(work).free<15_000_000_000+MAX_BYTES:
+                            raise RuntimeError("15 GB disk reserve; new media download deferred.")
+                        path,info=acquired_clip(lead,cache,runtime,engine)
+                        row={**lead,"path":str(path),"duration":info["duration"],"sha256":file_hash(path)}
+                        report["media"].append(row);checkpoint()
+                        progress("Transcribing retrieved source · "+path.name)
+                        row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
+                        checkpoint()
+                    except Exception as exc:
+                        report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
         if not report["media"]:
             report["errors"].append("No usable video could be acquired from the retrieved public leads.")
         known={str(Path(a.get("path","")).resolve()) for a in project.assets}
@@ -805,7 +836,42 @@ def build(project_root, progress=print):
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
-        if fast_mode:
+        if not project.scenes and (project.case_info.get("local_first_batch") or local_sources):
+            report["stage"]="case_documentary_draft";checkpoint()
+            from source_research import ResearchSource
+            known={r["url"]:r["id"] for r in project.sources}
+            sources=list(local_sources)
+            seen={r.url for r in sources}
+            for row in records:
+                if row["url"] in seen or not row.get("content","").strip():continue
+                source=ResearchSource.from_search_result(row);source.content=row["content"]
+                if source.url not in known:continue
+                sources.append(source);seen.add(source.url)
+            for row in report["media"]:
+                # Unprovenance catalog footage can be used as a candidate visual,
+                # but it must not create a fictional public source or citation.
+                if not row.get("url") or not row.get("cues") or row["url"] in seen:continue
+                if row["url"] not in known:
+                    known[row["url"]]=project.add_source(row["title"],row["url"],source_type="machine_transcript",notes="Unverified candidate recording.")["id"]
+                src=ResearchSource.from_search_result({"url":row["url"],"title":row["title"],"source_type":"machine_transcript"})
+                src.content="Unverified machine transcript: "+" ".join(c["text"] for c in row["cues"])
+                sources.append(src);seen.add(src.url)
+            if not sources:raise ValueError("No case-bound source text available. Recover a record or provide an original recording URL.")
+            hints=project.case_info.get("local_blueprint_hints",[])
+            instruction="Write only from supplied case records. Existing blueprint hints are planning instructions, not evidence. Use original hosts and avoid padding. "
+            if hints:instruction+="Blueprint navigation hints: "+str(hints)[:900]
+            scenes,gaps=draft_sections(OllamaClient(),project,instruction,sources,progress=progress)
+            report["errors"].extend(gaps)
+            for scene in scenes:
+                urls=scene["source_urls"]
+                if not urls or any(u not in known for u in urls):continue
+                project.add_scene(scene["title"],scene["duration"],dialogue=scene["dialogue"],
+                    source_ids=[known[u] for u in urls],cue=scene.get("cue",""),notes=scene.get("notes",""),
+                    section_type=scene["section_type"])
+            project.save()
+            if not project.scenes:raise ValueError("No source-bound scenes generated.")
+            checkpoint()
+        elif fast_mode:
             report["stage"]="footage_grounded_draft";checkpoint()
             if not any(row.get("cues") for row in report["media"]):
                 raise ValueError("No transcribed candidate footage is available; Fast Build cannot draft a grounded review.")
@@ -827,7 +893,8 @@ def build(project_root, progress=print):
             report["short_candidate_count"]=len(candidates)
             from short_candidate_export import export_candidate
             report["short_candidate_exports"]=[]
-            for candidate in candidates:
+            # Preserve space and prioritize the documentary over optional Shorts.
+            for candidate in ([] if project.case_info.get("local_first_batch") or shutil.disk_usage(work).free<18_000_000_000 else candidates):
                 try:
                     exported=export_candidate(project.root/"output"/"short_candidates"/"exports",candidate)
                     report["short_candidate_exports"].append(str(exported))
@@ -851,6 +918,8 @@ def build(project_root, progress=print):
             voice_manifest={"approved":True,"visuals":[],"voices":[{**p,"rights_status":"owned","approved_voice":True} for p in parts]}
             apply_manifest(project,voice_manifest,project.root)
         report["stage"]="private_render";checkpoint()
+        if shutil.disk_usage(work).free<15_000_000_000:
+            raise RuntimeError("15 GB reserve reached before render; no files deleted.")
         result=build_private(project,config,report["media"],records,parts,work,progress)
         report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])

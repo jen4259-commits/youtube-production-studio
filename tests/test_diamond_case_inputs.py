@@ -73,7 +73,7 @@ class CaseInputsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);pdf=root/"document.pdf";pdf.write_bytes(b"%PDF-fixture")
             interpreter=root/"swift";interpreter.touch()
-            response=SimpleNamespace(returncode=0,stdout=json.dumps(["[Page 1 — machine recognition]\\nJacqueline McNeill"]))
+            response=SimpleNamespace(returncode=0,stdout=json.dumps(["[Page 1 — machine recognition]\nJacqueline McNeill"]))
             with patch("diamond_case_inputs.sys.platform","darwin"),patch("diamond_case_inputs.shutil.which",return_value=str(interpreter)),patch("diamond_case_inputs.subprocess.run",return_value=response) as run:
                 first=scanned_pdf_text(pdf,root/"ocr")
                 self.assertIn("Jacqueline McNeill",first)

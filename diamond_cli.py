@@ -1,4 +1,4 @@
-"""Stable command interface for CRUSH-d Studio and the original Swift launcher."""
+"""Stable command interface for CrUsH-3d Studio and the original Swift launcher."""
 from __future__ import annotations
 import argparse
 import json
@@ -8,7 +8,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("preflight");p.add_argument("--library")
-    sub.add_parser("identity", help="Show CRUSH-d brand identity and legacy compatibility")
+    sub.add_parser("identity", help="Show CrUsH-3d brand identity and legacy compatibility")
+    p=sub.add_parser("assignment", help="Inspect or start a fresh private episode assignment");p.add_argument("episode");p.add_argument("--case");p.add_argument("--start",action="store_true");p.add_argument("--plan-only",action="store_true")
     p=sub.add_parser("capture-idea", help="Capture a private typed or dictated creative idea");p.add_argument("--show",default="");p.add_argument("--text")
     p=sub.add_parser("list-ideas", help="List recent local creative ideas");p.add_argument("--limit",type=int,default=20)
     sub.add_parser("capabilities", help="Probe local tools and synthetic FFmpeg pipelines")
@@ -22,6 +23,15 @@ def main():
     if args.command=="preflight":
         from diamond_preflight import audit
         result=audit(args.library)
+    elif args.command=="assignment":
+        from crushd_assignments import resolve,start
+        from jinxd_production import default_library_root
+        try:
+            result=resolve(args.episode,default_library_root())
+            if args.start:
+                raise SystemExit(start(result,args.case,args.plan_only))
+            if args.plan_only or args.case:parser.error("--case and --plan-only require --start")
+        except ValueError as exc:parser.error(str(exc))
     elif args.command=="capture-idea":
         from crushd_idea_vault import capture
         note=args.text if args.text is not None else input("Dictate or type your idea, then press Return: ")

@@ -401,6 +401,8 @@ class SourceResearchEngine:
         self._host_locks_guard = threading.Lock()
         self._host_locks: dict[str, threading.Lock] = {}
         self._host_last_request: dict[str, float] = {}
+        # Respect denied/rate-limited origins across successive research lanes.
+        self._research_blocked_until: dict[str, float] = {}
         self._executor = ThreadPoolExecutor(
             max_workers=self.max_workers,
             thread_name_prefix="source-research",
@@ -816,7 +818,15 @@ class SourceResearchEngine:
 
     @staticmethod
     def _parse_body(body: bytes, content_type: str, url: str):
-        if content_type == "application/pdf" or url.lower().endswith(".pdf"):
+        # File extensions are not proof of the actual response format.
+        header = body[:1024].lstrip().lower()
+        html = content_type in {"text/html", "application/xhtml+xml"} or header.startswith((b"<!doctype html", b"<html"))
+        pdf = b"%PDF-" in body[:1024]
+        if content_type == "application/pdf" and not pdf:
+            raise MalformedSourceError("Expected PDF bytes; response did not contain a PDF header.")
+        if pdf or (urlsplit(url).path.lower().endswith(".pdf") and not html):
+            if not pdf:
+                raise MalformedSourceError("Expected PDF bytes; response did not contain a PDF header.")
             try:
                 reader = PdfReader(io.BytesIO(body), strict=False)
                 text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
@@ -839,7 +849,7 @@ class SourceResearchEngine:
                 raise MalformedSourceError(f"Could not parse CSV source: {exc}") from exc
             return decoded, [rows], {"format": "csv", "row_count": len(rows)}
 
-        if content_type in {"text/html", "application/xhtml+xml"} or "<html" in decoded[:1000].lower():
+        if html or "<html" in decoded[:1000].lower():
             soup = BeautifulSoup(decoded, "html.parser")
             media_candidates = []
             image_leads = []
@@ -949,7 +959,12 @@ class SourceResearchEngine:
             groups.setdefault(host, []).append(source.url)
         fetched = []
         failed = []
-        blocked_hosts = set()
+        now = time.monotonic()
+        self._research_blocked_until = {host: until for host, until in self._research_blocked_until.items() if until > now}
+        blocked_hosts = set(self._research_blocked_until)
+        for host, urls in groups.items():
+            if host in blocked_hosts:
+                failed.extend({"url": url, "status": "skipped", "error": "Origin temporarily deferred after an earlier forbidden or rate-limited response."} for url in urls)
         budget = 16
         for _ in range(4):
             wave = [(host, urls.pop(0)) for host, urls in groups.items()
@@ -965,6 +980,8 @@ class SourceResearchEngine:
                     error = result.get("error", "").lower()
                     if "403" in error or "429" in error or "ratelimited" in error or "rate-limited" in error:
                         blocked_hosts.add(host)
+                        # Cool down for this scan rather than retry every keyword.
+                        self._research_blocked_until[host] = time.monotonic() + 900
             if budget <= 0:
                 break
         if failed:

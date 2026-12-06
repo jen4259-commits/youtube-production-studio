@@ -843,7 +843,10 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                         project.case_info.get("catalog_episode_id",""),project.case_info.get("recovery_request_id",""))
         report["local_inputs"]=inputs
         local_sources,local_exhibits=local_records(project)
-        cached_sources,cached_exhibits=cached_records(project,report_root,subject)
+        fresh_assignment=project.case_info.get("fresh_assignment") is True and not polish
+        report["fresh_assignment"]=fresh_assignment
+        # Prior records are historical candidates, not a substitute for live acquisition.
+        cached_sources,cached_exhibits=([],[]) if fresh_assignment else cached_records(project,report_root,subject)
         known_urls={s.url for s in local_sources}
         local_sources.extend(s for s in cached_sources if s.url not in known_urls)
         local_exhibits.extend(r for r in cached_exhibits if r["url"] not in known_urls)
@@ -857,7 +860,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             except Exception as exc:report["errors"].append("Local footage: "+str(exc)[:300])
         local_only=bool(project.case_info.get("local_only"))
         use_local=bool(report["media"])
-        if local_only or use_local:
+        if local_only or (use_local and not fresh_assignment):
             leads=[];records=local_exhibits
             progress("Local-first pass · skipping new footage downloads.")
             # For normal studio builds, fill a missing text record without
@@ -890,7 +893,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                             if len(local_sources)>=3:break
                     project.save()
         else:
-            with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+            with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3", cache_ttl_seconds=0 if fresh_assignment else 86400) as engine:
                 # Selected-case public API evidence only; separate attachments from
                 # claims and preserve bytes/checksums without granting release rights.
                 try:
@@ -900,7 +903,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 except Exception as exc:
                     report["errors"].append("Public API evidence: "+str(exc)[:350])
                 checkpoint()
-                leads,records=(fast_discovery if fast_mode else discovery)(project,agent,engine,progress)
+                leads,records=(fast_discovery if fast_mode and not fresh_assignment else discovery)(project,agent,engine,progress)
                 records=local_exhibits+[r for r in records if r["url"] not in {x["url"] for x in local_exhibits}]
                 report["leads"]=leads
                 report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]

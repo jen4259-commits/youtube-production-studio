@@ -94,7 +94,7 @@ def blueprint_inventory(library, subject, episode_id=""):
     for p in sorted(folder.rglob("*")):
         if len(plans)>=30:break
         if not p.is_file() or p.is_symlink() or not p.resolve().is_relative_to(folder.resolve()):continue
-        if p.suffix.lower() not in TEXT or not any(word in str(p.relative_to(folder)).casefold() for word in ("blueprint","script","source","research","evidence","case","transcript")):continue
+        if p.suffix.lower() not in TEXT or not any(word in str(p.relative_to(folder)).casefold() for word in ("blueprint","script","source","research","evidence","case","transcript","cut_list")):continue
         if p.stat().st_size>MAX_DOC:continue
         try:
             data=document_text(p)
@@ -117,7 +117,7 @@ def blueprint_inventory(library, subject, episode_id=""):
                 if re.fullmatch(r"[A-Za-z0-9_-]{11}",ident) and ident in p.stem:
                     source_url=link;break
             raw.append({"path":str(p.resolve()),"title":p.name,"url":source_url,"origin":"catalog_raw_candidate"})
-    return plans,links[:30],raw[:12],[]
+    return plans,links[:30],raw,[]
 
 def recovery_inputs(output,subject,request_id=""):
     """Read bounded receipt files. Verify bytes before using. Broad-query folders

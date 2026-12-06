@@ -84,14 +84,22 @@ def deliver_private(project, service, channel_id, metadata, progress=None, thumb
     archived={f["path"]:f["sha256"] for f in archive.get("files",[]) if f.get("id")}
     if archived.get(master.name)!=sha256(master) or archived.get("captions.srt")!=sha256(captions):
         raise ValueError("The current master and captions are not in the verified archive.")
+    return _deliver_media(project,service,channel_id,master,captions,metadata,thumb,"youtube_full",progress)
+
+def _deliver_media(project,service,channel_id,master,captions,metadata,thumb,destination,progress):
+    title,description,tags=metadata["title"],metadata["description"],metadata["tags"]
+    if not isinstance(title,str) or not title.strip() or len(title)>100 or not isinstance(description,str) or len(description)>5000:
+        raise ValueError("Invalid YouTube title or description.")
+    if not isinstance(tags,list) or not all(isinstance(t,str) for t in tags) or sum(len(t)+3 for t in tags)>500:
+        raise ValueError("Invalid YouTube tags.")
     _channel(service,channel_id)
     journal=DeliveryJournal(project.root/"output"/"delivery.sqlite3")
     digest=sha256(master)
-    destination="youtube_full"
     key=(destination,channel_id,digest)
     approved={"title":title,"description":description,"tags":tags,"categoryId":str(metadata.get("categoryId","25")),
               "caption_sha256":sha256(captions),"thumbnail_sha256":sha256(thumb) if thumb else None}
-    legacy_upload_guard(project,master,journal,key)
+    if destination == "youtube_full":
+        legacy_upload_guard(project,master,journal,key)
     row=journal.claim(*key,approved)
     if row is None:
         body={"snippet":{k:approved[k] for k in ("title","description","tags","categoryId")},
@@ -138,3 +146,9 @@ def deliver_private(project, service, channel_id, metadata, progress=None, thumb
         journal.thumbnail(*key)
     journal.verify_private(*key)
     return {**journal.get(*key),"video_url":"https://youtu.be/"+video_id}
+
+def deliver_private_short(project, service, channel_id, package, approval, progress=None):
+    """Upload an explicitly reviewed derivative privately; never upload raw research candidates blindly."""
+    from distribution_package import reviewed_short
+    master,captions,metadata=reviewed_short(project,package,approval)
+    return _deliver_media(project,service,channel_id,master,captions,metadata,None,"youtube_shorts",progress)

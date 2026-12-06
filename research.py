@@ -239,7 +239,18 @@ class MuckRockClient:
         if not isinstance(records, list):
             raise ResearchServiceError("MuckRock returned an invalid request list.")
         results = []
-        for record in records:
+        from datetime import datetime, timezone
+        def rank(record):
+            if not isinstance(record,dict):return (-1,0)
+            completed={"done":2,"partial":1}.get(str(record.get("status","")),0)
+            raw=record.get("datetime_done") or record.get("datetime_updated") or record.get("datetime_submitted") or ""
+            try:
+                stamp=datetime.fromisoformat(str(raw).replace("Z","+00:00"))
+                if stamp.tzinfo is None:stamp=stamp.replace(tzinfo=timezone.utc)
+                date=stamp.timestamp() if stamp<=datetime.now(timezone.utc) else 0
+            except (ValueError,OverflowError,OSError):date=0
+            return (completed,date)
+        for record in sorted(records,key=rank,reverse=True):
             if not isinstance(record, dict):
                 continue
             if record.get("embargo_status") not in (None, "public"):

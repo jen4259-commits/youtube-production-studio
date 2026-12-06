@@ -621,7 +621,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
             report["errors"].append("No measured voice for "+scene["title"])
         scene["duration"]=duration or scene["duration"]
         scene_media=media
-        if project.case_info.get("production_mode")=="fast" and not project.case_info.get("local_first_batch"):
+        if project.case_info.get("production_mode")=="fast" and not project.case_info.get("local_first_batch") and not project.case_info.get("local_video_candidates"):
             source_ids=set(scene.get("source_ids", []))
             urls={source["url"] for source in review.sources if source["id"] in source_ids}
             scene_media=[row for row in media if row["url"] in urls]
@@ -836,7 +836,7 @@ def build(project_root, progress=print):
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
-        if not project.scenes and (project.case_info.get("local_first_batch") or local_sources):
+        if not project.scenes and (project.case_info.get("local_first_batch") or local_sources or use_local):
             report["stage"]="case_documentary_draft";checkpoint()
             from source_research import ResearchSource
             known={r["url"]:r["id"] for r in project.sources}
@@ -908,6 +908,8 @@ def build(project_root, progress=print):
             report["errors"].append("Short candidate planning: "+str(exc)[:500])
         checkpoint()
         report["stage"]="narration";checkpoint()
+        if shutil.disk_usage(work).free<15_000_000_000:
+            raise RuntimeError("15 GB reserve reached before voice generation; no files deleted.")
         parts=[]
         try:parts=synthesize(project,config,voices,progress)
         except Exception as exc:report["errors"].append("Local approved voice generation: "+str(exc))
@@ -923,6 +925,18 @@ def build(project_root, progress=print):
         result=build_private(project,config,report["media"],records,parts,work,progress)
         report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])
+        if result.get("output"):
+            caption_path=work/"review"/"captions.srt"
+            try:
+                from subtitles import parse_srt
+                cues=parse_srt(caption_path.read_text(encoding="utf-8"))
+                duration=float(result["measured_media"]["duration"])
+                if not cues:raise ValueError("No caption cues.")
+                report["caption_validation"]={"status":"parsed","cue_count":len(cues),
+                    "sha256":file_hash(caption_path),"path":str(caption_path),"editorial_reviewed":False}
+            except Exception as exc:
+                report["caption_validation"]={"status":"failed","error":str(exc)[:300]}
+                report["errors"].append("Caption validation: "+str(exc)[:300])
         if result.get("output"):
             report.update(output=result["output"],measured_media=result["measured_media"])
             project.case_info["latest_private_review"]=result["output"]

@@ -940,6 +940,12 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             report["source_first_timeline"]=str(plan_path)
             report["planned_source_seconds"]=source_plan["planned_source_seconds"]
             report["known_audio_source_seconds"]=source_plan["known_audio_source_seconds"]
+            from diamond_source_edit import prepare_source_edit
+            edit=prepare_source_edit(project,source_plan,report["media"],work/"source_edit")
+            if edit:
+                report["source_edit"]=edit
+                progress(f"Editable evidence timeline saved · {edit['source_seconds']/60:.2f} min · original source audio enabled.")
+
             progress(f"Recovered source timeline · {source_plan['planned_source_seconds']/60:.2f} min of distinct historical cut candidates, {len(source_plan['selected_cuts'])} segments.")
             progress("Source plan: "+str(plan_path))
             checkpoint()

@@ -3832,7 +3832,12 @@ class ProductionStudio(QMainWindow):
             return
         if self.project.case_info.get("managed_newsroom"):
             blockers = write_report(self.project)["release_blockers"]
-            if not any(item.get("role") == "opening_notice" for item in self.project.timeline):
+            if not any(item.get("role") == "opening_notice" or (
+                    item.get("role") == "production_interstitial"
+                    and item.get("embedded_opening_notice") is True
+                    and item.get("start") == 0
+                    and (self.project.get_asset_by_id(item.get("asset_id")) or {}).get("path", "").endswith("JINXD_Episode_Opening_V5_Diamond.mp4")
+                ) for item in self.project.timeline):
                 blockers.append("Approved opening notice/host sequence missing. Apply JiN-Xd production.")
             if blockers:
                 QMessageBox.warning(self, "Production incomplete", "\n".join(blockers))
@@ -3849,7 +3854,12 @@ class ProductionStudio(QMainWindow):
                     "Full documentaries need 30 minutes of planned picture; reviewed urgent reports may be shorter. No footage-needed placeholders. "
                     "Research more evidence or use verified, clearly labeled reconstruction; do not pad the runtime.")
                 return
-            if not any(item.get("role") == "opening_notice" for item in self.project.timeline):
+            if not any(item.get("role") == "opening_notice" or (
+                    item.get("role") == "production_interstitial"
+                    and item.get("embedded_opening_notice") is True
+                    and item.get("start") == 0
+                    and (self.project.get_asset_by_id(item.get("asset_id")) or {}).get("path", "").endswith("JINXD_Episode_Opening_V5_Diamond.mp4")
+                ) for item in self.project.timeline):
                 QMessageBox.warning(self, "Opening notice missing", "Rebuild the production timeline before rendering.")
                 return
         output_path = str(Path(self.project.root) / "output" / "final_video.mp4")

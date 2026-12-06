@@ -91,7 +91,9 @@ def blueprint_inventory(library, subject, episode_id=""):
     folder=folders[0]; plans=[]; links=[]; raw=[]
     if not case_match(subject,folder.name.replace("_"," ")):
         return [],[],[],["Episode folder title does not match selected case; no catalog footage assumed."]
-    for p in sorted(folder.rglob("*")):
+    # Prioritize saved editorial cut sheets over generic blueprint drafts.
+    entries=sorted(folder.rglob("*"),key=lambda p:("cut_list" not in p.stem.casefold(),str(p)))
+    for p in entries:
         if len(plans)>=30:break
         if not p.is_file() or p.is_symlink() or not p.resolve().is_relative_to(folder.resolve()):continue
         if p.suffix.lower() not in TEXT or not any(word in str(p.relative_to(folder)).casefold() for word in ("blueprint","script","source","research","evidence","case","transcript","cut_list")):continue
@@ -106,8 +108,16 @@ def blueprint_inventory(library, subject, episode_id=""):
                 if u.hostname and not u.username and not u.password and url not in links:links.append(url)
         except (ValueError,OSError,KeyError):continue
         except Exception:continue
-    for p in sorted((folder/"RAW_CLIPS").glob("*")):
-        if p.is_file() and not p.is_symlink() and p.suffix.lower() in VIDEO and p.stat().st_size>0:
+    # The V10 assembler recognized both historical raw directory names.
+    # Keep case-local boundaries; do not import arbitrary library media.
+    seen_paths=set()
+    for p in sorted({p for name in ("RAW_CLIPS","06_RAW_CLIPS")
+                     for p in (folder/name).rglob("*") if (folder/name).is_dir()}):
+        if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(folder.resolve()) and p.suffix.lower() in VIDEO and p.stat().st_size>0:
+            if p.resolve() in seen_paths:continue
+            seen_paths.add(p.resolve())
+            if sys.platform=="darwin" and getattr(p.stat(),"st_blocks",1)==0:
+                continue
             source_url=""
             # Bind only an actual blueprint URL whose video ID appears intact
             # in the filename. Do not invent a YouTube URL from a filename.

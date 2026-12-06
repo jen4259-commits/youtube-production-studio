@@ -79,7 +79,6 @@ from source_research import (
 )
 from render import render_project
 from subtitles import build_project_subtitles, build_subtitles, validate_srt
-from youtube_upload import upload_to_youtube
 
 
 def _dialogue_for_draft(draft):
@@ -652,21 +651,20 @@ class _RenderPreviewTask(_BackgroundTask):
 
 
 class _YouTubeUploadTask(_BackgroundTask):
-    def __init__(self, video_path: str, title: str, description: str):
+    def __init__(self, project_root, channel_id, metadata, thumbnail=None):
         super().__init__()
-        self.video_path = video_path
-        self.title = title
-        self.description = description
+        self.project_root = project_root
+        self.channel_id = channel_id
+        self.metadata = metadata
+        self.thumbnail = thumbnail
 
     def run(self):
         try:
-            result = upload_to_youtube(
-                self.video_path,
-                self.title,
-                self.description,
-                privacy_status="private",
-                progress_callback=self.signals.progress.emit,
-            )
+            from delivery_auth import get_delivery_service
+            from youtube_delivery import deliver_private
+            project = Project.load(self.project_root)
+            result = deliver_private(project, get_delivery_service(), self.channel_id,
+                self.metadata, progress=self.signals.progress.emit, thumbnail=self.thumbnail)
             self.signals.completed.emit(result)
         except Exception as exc:
             self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
@@ -3867,8 +3865,7 @@ class ProductionStudio(QMainWindow):
         try:
             self.project.save()
             render_project(self.project, output_path)
-            if self.project.case_info.get("managed_newsroom"):
-                write_receipt(self.project, output_path)
+            write_receipt(self.project, output_path)
             self.log(f"Rendered video: {output_path}; starting verified Drive archive.")
             self.start_drive_archive(output_path)
         except Exception as exc:
@@ -3990,15 +3987,57 @@ class ProductionStudio(QMainWindow):
             )
             return
 
-        title = (
-            self.episode_name_input.text().strip()
-            or self.project.case_info.get("episode_name")
-            or self.project.name
-        )
-        description = "Created using a custom automated video production workflow."
-
+        if self.fetch_tasks:
+            QMessageBox.information(self, "Job active", "Finish the current job before delivery.")
+            return
+        from delivery_metadata import build_metadata
+        channel = self.project.case_info.get("youtube_channel_id") or os.environ.get("JINXD_YOUTUBE_CHANNEL_ID", "")
+        channel, ok = QInputDialog.getText(self, "YouTube destination",
+            "Exact YouTube channel ID (UC…):", text=channel)
+        if not ok:
+            return
+        if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", channel.strip()):
+            QMessageBox.warning(self, "Channel required", "Enter the exact channel ID from YouTube Studio.")
+            return
+        channel = channel.strip()
+        # Persist reviewed metadata for idempotent resume; no new upload after uncertain result.
+        metadata_path = self.project.root / "output" / "youtube_metadata_review.json"
+        if metadata_path.is_file():
+            try:
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                QMessageBox.warning(self, "Metadata unavailable", "Review the saved metadata file.")
+                return
+        else:
+            metadata = build_metadata(self.project)
+        edited, ok = QInputDialog.getMultiLineText(self, "Review YouTube metadata",
+            "Review title, description, source links and tags. The upload remains PRIVATE.",
+            json.dumps(metadata, indent=2, ensure_ascii=False))
+        if not ok:
+            return
+        try:
+            metadata = json.loads(edited)
+            if not isinstance(metadata, dict) or not all(k in metadata for k in ("title","description","tags")):
+                raise ValueError("Metadata needs title, description and tags.")
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid metadata", str(exc))
+            return
+        answer = QMessageBox.question(self, "Confirm private delivery",
+            "Confirm the title, description, citations and tags are reviewed for this episode. "
+            "Send only a private video to the configured channel, or resume the existing delivery?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        metadata["reviewed"] = True
+        metadata_path.parent.mkdir(exist_ok=True, parents=True)
+        temp = metadata_path.with_suffix(".tmp")
+        temp.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+        temp.replace(metadata_path)
+        self.project.case_info["youtube_channel_id"] = channel
+        self.project.save()
         video_path = str(video_path)
-        task = _YouTubeUploadTask(video_path, title, description)
+        task = _YouTubeUploadTask(str(self.project.root), channel, metadata)
         task.signals.progress.connect(self.update_youtube_upload_progress)
         task.signals.completed.connect(
             lambda result: self.finish_youtube_upload(result, video_path, task)
@@ -4043,20 +4082,17 @@ class ProductionStudio(QMainWindow):
     def finish_youtube_upload(self, result, video_path, task):
         self._release_fetch_task(task)
         self._close_youtube_upload_progress()
-        video_id = result.get("id") if isinstance(result, dict) else None
+        video_id = result.get("remote_id")
+        state = result.get("state", "unknown")
+        message = f"Private delivery: {state}."
         if video_id:
-            message = (
-                "YouTube accepted the upload and is processing it.\n\n"
-                f"https://youtu.be/{video_id}"
-            )
-            self.log(f"YouTube upload completed: {video_id}")
+            message += f"\n\nhttps://youtu.be/{video_id}"
+        if state != "private_verified":
+            message += "\n\nProcessing or caption verification is pending. Use Upload to YouTube again to reconcile the existing delivery, not create a duplicate."
         else:
-            message = (
-                f"YouTube accepted the upload for processing:\n{video_path}\n\n"
-                "The API response did not include a video ID."
-            )
-            self.log(f"YouTube upload completed: {video_path}")
-        QMessageBox.information(self, "Upload submitted for processing", message)
+            message += "\n\nPrivate video and caption track verified. No public publication performed."
+        self.log(message)
+        QMessageBox.information(self, "YouTube delivery status", message)
 
     def fail_youtube_upload(self, message, task):
         self._release_fetch_task(task)

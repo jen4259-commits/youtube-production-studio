@@ -47,9 +47,9 @@ def scanned_pdf_text(path,cache):
     if len(run.stdout)>MAX_DOC:raise ValueError("Recognition output exceeds limit.")
     pages=json.loads(run.stdout)
     if not isinstance(pages,list) or not all(isinstance(p,str) for p in pages):raise ValueError("Invalid recognition output.")
-    if not any(p.partition("\\n")[2].strip() for p in pages):return ""
+    if not any(p.partition("\n")[2].strip() for p in pages):return ""
     if file_hash(path)!=digest:raise ValueError("PDF changed during recognition.")
-    text="Machine-recognized scanned document; verify all quotations and amounts against original.\\n"+"\\n".join(pages)
+    text="Machine-recognized scanned document; verify all quotations and amounts against original.\n"+"\n".join(pages)
     temporary=cache/(digest+"_"+uuid4().hex+".tmp")
     temporary.write_text(json.dumps({"pdf_sha256":digest,"text":text,"method":"apple_vision_unreviewed"},ensure_ascii=False),encoding="utf-8")
     temporary.replace(destination)
@@ -156,6 +156,7 @@ def recovery_inputs(output,subject,request_id=""):
                 if file_hash(path)!=item.get("sha256"):
                     issues.append("Changed file excluded: "+path.name);continue
                 if item["sha256"] in seen:continue
+                seen.add(item["sha256"])
                 if ext in TEXT:
                     text=document_text(path,Path(output)/"evidence_ocr" if explicit or named or case_named else None)
                     if not text.strip():
@@ -171,7 +172,6 @@ def recovery_inputs(output,subject,request_id=""):
                     media.append({"path":str(path.resolve()),"title":item.get("title") or path.name,
                                   "url":url,"origin":"recovered_video_candidate"})
                 else:continue
-                seen.add(item["sha256"])
             except Exception as exc:issues.append(path.name+": "+type(exc).__name__+" (document extraction or checksum check failed)")
             if len(docs)+len(media)>=24:return docs,media,issues
     if receipts and not matched_receipts:issues.append("Recovery receipts exist, but no attachment records matched the selected request ID.")

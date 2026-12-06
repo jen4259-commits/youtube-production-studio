@@ -665,10 +665,14 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         closing=[host/name for name in CLOSING_CLIPS[:-1]]+[outro]
         from diamond_dialogue_polish import selected_roundtable
         roundtable=selected_roundtable(project)
+        signature=None
         if roundtable:
             opening_hashes={file_hash(p) for p in opening}
             if file_hash(roundtable) in opening_hashes:
                 raise ValueError("The selected roundtable duplicates the existing opening; choose the separate rotating shot.")
+            from diamond_signature_opening import signature_plan
+            signature=signature_plan(project,opening[0],roundtable,config["tools"]["ffmpeg"])
+            report["signature_opening_plan"]=signature
             opening=(*opening,roundtable)
             closing=[p for p in closing if file_hash(p)!=file_hash(roundtable)]
             report["signature_roundtable"]=str(roundtable)
@@ -682,16 +686,27 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     cursor=0.0
     captions=[]
     media_by_path={m["path"]:m for m in media}
-    def host_segment(path, *, opening_notice=False):
+    def host_segment(path, *, opening_notice=False, source_start=0.0, source_end=None, cues=(), fade_out=0.0):
         nonlocal cursor
         info=probe_video(path)
+        length=(info["duration"] if source_end is None else source_end)-source_start
+        if length<=0:raise ValueError("Invalid host source window.")
         a=review.add_asset("video",str(path),duration=info["duration"],rights_status="owned",copy_to_project=False,
                            rights_notes="Existing approved reusable JiN-Xd host library.")
-        review.timeline.append({"asset_id":a["id"],"role":"production_interstitial","start":cursor,"duration":info["duration"],"source_start":0, **({"embedded_opening_notice":True} if opening_notice else {})})
-        cursor+=info["duration"]
+        review.timeline.append({"asset_id":a["id"],"role":"production_interstitial","start":cursor,"duration":length,"source_start":source_start, **({"embedded_opening_notice":True} if opening_notice else {}), **({"video_fade_out":fade_out} if fade_out else {})})
+        for cue in cues:
+            if cue["start"]>=source_start and cue["end"]<=source_start+length:
+                captions.append({"timeline_start":cursor+cue["start"]-source_start,"duration":cue["end"]-cue["start"],"text":cue["text"]})
+        cursor+=length
     pairs=[(scene,row) for scene,row in zip(review.scenes,report["scenes"]) if row in eligible]
     review.scenes=[scene for scene,_ in pairs]
-    for index,p in enumerate(opening):host_segment(p, opening_notice=index==0)
+    if signature:
+        for row in signature["segments"]:
+            host_segment(Path(row["path"]),opening_notice=row["role"]=="warning",source_start=row["start"],source_end=row["end"],cues=row["cues"],fade_out=row.get("fade_out",0.0))
+        review.case_info["signature_split_opening"]=True
+        progress(f"Signature opening · three host intros, rotating table to {signature['roundtable_end']:.2f}s, original warning from {signature['warning_start']:.2f}s.")
+    else:
+        for index,p in enumerate(opening):host_segment(p, opening_notice=index==0)
     opening_end=cursor
     report["opening_seconds"]=opening_end
     for index,(scene,row) in enumerate(pairs):
@@ -1028,7 +1043,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False):
                 progress("Aligning clip boundary to renderer duration · "+Path(row["path"]).name)
         checkpoint()
         result=build_private(project,config,report["media"],records,parts,work,progress)
-        report.update(status=result["status"],scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
+        report.update(status=result["status"],signature_opening_plan=result.get("signature_opening_plan"),scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])
         if result.get("output"):
             caption_path=work/"review"/"captions.srt"

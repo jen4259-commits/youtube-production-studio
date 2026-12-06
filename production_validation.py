@@ -65,3 +65,47 @@ def validate_render(path, expected_seconds, *, notice_seconds=6):
     return {"status":"decoded_with_review_flags" if warnings else "decoded",
         "media":info,"sha256":h.hexdigest(),"black_intervals":black,"silent_intervals":silence,
         "warnings":warnings,"publication_clearance":False}
+
+def inspect_loudness(path, expected_seconds):
+    """Measure actual integrated loudness and true peak; never modify the master."""
+    ffmpeg=shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("FFmpeg unavailable for loudness measurement.")
+    p=subprocess.run([ffmpeg,"-hide_banner","-nostats","-v","info","-xerror",
+        "-i",str(path),"-map","0:a:0","-vn","-af","ebur128=peak=true",
+        "-f","null","-"],capture_output=True,text=True,
+        timeout=max(180,int(expected_seconds*3)))
+    if p.returncode:
+        raise RuntimeError("Audio measurement failed: "+p.stderr[-1500:])
+    # The summary is the final measurement, not the instantaneous frame readings.
+    summary=p.stderr.rsplit("Summary:",1)
+    if len(summary)!=2:
+        return {"status":"measurement_unavailable","warnings":["Missing loudness summary."]}
+    def measure(pattern):
+        m=re.search(pattern,summary[1],re.MULTILINE)
+        if not m:return None
+        try:return float(m.group(1))
+        except ValueError:return None
+    integrated=measure(r"^\s*I:\s*(-?(?:\d+(?:\.\d+)?|inf))\s+LUFS")
+    peak=measure(r"^\s*Peak:\s*(-?(?:\d+(?:\.\d+)?|inf))\s+dBFS")
+    import math
+    if integrated is None or peak is None or not math.isfinite(integrated) or not math.isfinite(peak):
+        return {"status":"measurement_unavailable","warnings":["Audio loudness or true peak unavailable; review required."]}
+    warnings=[]
+    if peak>-1.0:
+        warnings.append("True peak above -1 dBFS review threshold; not proof of clipping.")
+    if integrated < -18 or integrated > -12:
+        warnings.append("Integrated loudness outside suggested -18 to -12 LUFS review range.")
+    return {"status":"measured_with_review_flags" if warnings else "measured",
+            "integrated_lufs":integrated,"true_peak_dbfs":peak,
+            "review_target_lufs":-14,"review_ceiling_dbfs":-1,"warnings":warnings,
+            "publication_clearance":False}
+
+def inspect_master(path, expected_seconds, *, notice_seconds=6):
+    """Combine existing full decode validation with read-only audio measurement."""
+    result=validate_render(path,expected_seconds,notice_seconds=notice_seconds)
+    audio=inspect_loudness(path,expected_seconds)
+    warnings=[*result.get("warnings",[]),*audio.get("warnings",[])]
+    return {**result,"loudness":audio,"warnings":warnings,
+            "status":"decoded_with_review_flags" if warnings else "decoded",
+            "publication_clearance":False}

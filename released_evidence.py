@@ -68,44 +68,60 @@ def request_rank(row):
     except (ValueError,OverflowError,OSError):timestamp=0
     return (completed,timestamp)
 
-def muckrock_leads(subject, matches):
-    """Inspect a bounded sample, preferring completed and recent public requests."""
+def request_attachments(row,limit=6):
+    """Read only agency response attachments from a public parent request."""
+    if not isinstance(row,dict) or row.get("embargo_status")!="public":return []
+    ident=_id(row.get("id")); title=str(row.get("title") or "")
+    if not ident or not title:return []
+    parent="https://www.muckrock.com/foi/"+ident+"/"
+    canonical=row.get("absolute_url")
+    if isinstance(canonical,str) and canonical.startswith("/foi/"):
+        parent="https://www.muckrock.com"+canonical
     result=[]
-    requests_rows=_list("requests", {"search":subject,"embargo_status":"public","page_size":10})
-    requests_rows=sorted((r for r in requests_rows if isinstance(r,dict)),key=request_rank,reverse=True)
-    checked=0
-    for row in requests_rows:
-        if not isinstance(row,dict) or row.get("embargo_status")!="public": continue
-        ident=_id(row.get("id")); title=str(row.get("title") or "")
-        if not ident or not matches(subject,title): continue
-        checked+=1
-        if checked>2:break
-        parent="https://www.muckrock.com/foi/"+ident+"/"
-        canonical=row.get("absolute_url")
-        if isinstance(canonical,str) and canonical.startswith("/foi/"):
-            parent="https://www.muckrock.com"+canonical
-        comms=_list("communications", {"foia":ident,"response":"true","page_size":20})
-        count=0
-        for comm in comms[:20]:
-            if not isinstance(comm,dict) or _id(comm.get("foia"))!=ident or comm.get("response") is not True: continue
-            cid=_id(comm.get("id"))
-            ids={_id(i) for i in (comm.get("files") or []) if _id(i)}
-            if not cid or not ids: continue
-            count+=1
-            files=_list("files", {"communication":cid,"page_size":10})
-            for file in files[:10]:
-                if not isinstance(file,dict) or _id(file.get("id")) not in ids: continue
-                url=file.get("ffile")
-                if not _asset(url,"muckrock.com"): continue
-                if Path(urlsplit(url).path).suffix.lower() not in VIDEO|{".pdf"}: continue
-                result.append({"url":url,"title":title+" — "+str(file.get("title") or "response attachment"),
-                               "parent":parent,"provider":"MuckRock","request_id":ident,"communication_id":cid,
-                               "file_id":_id(file["id"]),"response_date":comm.get("datetime",""),
-                               "attachment_date":file.get("datetime",""),"request_status":row.get("status",""),"request_completion_date":row.get("datetime_done",""),"public_response_lead":True})
-                if len(result)>=6: return result
-            if count>=3: break
-        if result:break
+    comms=_list("communications", {"foia":ident,"response":"true","page_size":20})
+    count=0
+    for comm in comms[:20]:
+        if not isinstance(comm,dict) or _id(comm.get("foia"))!=ident or comm.get("response") is not True:continue
+        cid=_id(comm.get("id"))
+        ids={_id(i) for i in (comm.get("files") or []) if _id(i)}
+        if not cid or not ids:continue
+        count+=1
+        files=_list("files",{"communication":cid,"page_size":10})
+        for file in files[:10]:
+            if not isinstance(file,dict) or _id(file.get("id")) not in ids:continue
+            url=file.get("ffile")
+            if not _asset(url,"muckrock.com"):continue
+            if Path(urlsplit(url).path).suffix.lower() not in VIDEO|{".pdf",".jpg",".jpeg",".png",".wav",".mp3",".txt",".csv",".srt"}:continue
+            result.append({"url":url,"title":title+" — "+str(file.get("title") or "response attachment"),
+                           "parent":parent,"provider":"MuckRock","request_id":ident,"communication_id":cid,
+                           "file_id":_id(file["id"]),"response_date":comm.get("datetime",""),
+                           "attachment_date":file.get("datetime",""),"request_status":row.get("status",""),
+                           "request_completion_date":row.get("datetime_done",""),"public_response_lead":True})
+            if len(result)>=limit:break
+        if count>=3 or len(result)>=limit:break
     return sorted(result,key=lambda r:(Path(urlsplit(r["url"]).path).suffix.lower() in VIDEO,str(r.get("attachment_date",""))),reverse=True)
+
+def muckrock_leads(subject,matches):
+    """Bound discovery, with completed and recent public requests first."""
+    rows=_list("requests",{"search":subject,"embargo_status":"public","page_size":10})
+    checked=0
+    for row in sorted((r for r in rows if isinstance(r,dict)),key=request_rank,reverse=True):
+        if row.get("embargo_status")!="public" or not matches(subject,str(row.get("title",""))):continue
+        checked+=1
+        result=request_attachments(row)
+        if result:return result
+        if checked>=2:break
+    return []
+
+def selected_request(request_id):
+    """Verify public status before reading attachments using the installed SDK."""
+    from muckrock_sdk import configured_rows
+    ident=_id(request_id)
+    if not ident:raise ValueError("Select a numeric MuckRock request ID.")
+    rows=configured_rows("requests",{"request_id":ident,"embargo_status":"public"},1)
+    if not rows or _id(rows[0].get("id"))!=ident or rows[0].get("embargo_status")!="public":
+        raise ValueError("Public request unavailable or not public; no attachments fetched.")
+    return rows[0],request_attachments(rows[0])
 
 def collect(project, subject, matches, engine, work, progress):
     """Download PDFs into unique private subfolders and seed video acquisition."""

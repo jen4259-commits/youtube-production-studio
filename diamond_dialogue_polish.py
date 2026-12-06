@@ -16,6 +16,7 @@ def spoken_text(text):
     clean=original
     for _ in range(3):
         next_text=LABEL.sub("",SPEAKER.sub("",clean)).strip()
+        next_text=re.sub(r"^\s*(?:K[,:]\s*)?Why watch this\?\s+(?=\S)", "", next_text, flags=re.I).strip()
         if next_text==clean:break
         clean=next_text
     # Never silently discard an entire turn.

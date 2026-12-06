@@ -46,6 +46,7 @@ DEFAULT_CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_REDIRECTS = 5
 MAX_MEDIA_BYTES = 2 * 1024 * 1024 * 1024
 MEDIA_TYPES = {
+    "document": {"application/pdf": ".pdf"},
     "video": {
         "video/mp4": ".mp4",
         "video/quicktime": ".mov",
@@ -707,7 +708,7 @@ class SourceResearchEngine:
     ) -> Path:
         """Download a direct public media URL after the caller has confirmed reuse rights."""
         if asset_type not in MEDIA_TYPES:
-            raise ValueError("Media type must be video, audio, or image.")
+            raise ValueError("Media type must be video, audio, image, or document.")
         if int(max_bytes) <= 0:
             raise ValueError("Media download size limit must be positive.")
 

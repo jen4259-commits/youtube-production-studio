@@ -176,3 +176,44 @@ def local_records(project):
         records.append({"url":row["url"],"title":row["title"],"publisher":source.publisher,"content":source.content,
                         "image_leads":[],"evidence_kind":"record_attachment","local_document_path":str(path)})
     return sources,records
+
+def prior_records(output,subject):
+    """Reuse previously fetched text from matching isolated case workspaces."""
+    import sqlite3
+    found=[];seen=set()
+    for manifest in sorted((Path(output)/"workspaces").glob("case_*/project.json"),reverse=True)[:80]:
+        try:
+            data=json.loads(manifest.read_text())
+            title=data.get("case_info",{}).get("case_name","")
+            if not case_match(subject,title):continue
+            db=manifest.parent/"research_cache.sqlite3"
+            if not db.is_file():continue
+            with sqlite3.connect(db.resolve().as_uri()+"?mode=ro",uri=True) as conn:
+                rows=conn.execute("SELECT payload FROM research_sources LIMIT 100").fetchall()
+            for (payload,) in rows:
+                row=json.loads(payload)
+                url=row.get("url","");content=row.get("content","")
+                parsed=urlsplit(url)
+                if url in seen or not content.strip() or not row.get("fetched_at") or parsed.scheme not in ("http","https") or not parsed.hostname or parsed.username or parsed.password:continue
+                if not (case_match(subject,row.get("title","")) or case_match(subject,content)):continue
+                found.append(row);seen.add(url)
+                if len(found)>=8:return found
+        except (OSError,ValueError,sqlite3.Error,TypeError):continue
+    return found
+
+def cached_records(project,output,subject):
+    from source_research import ResearchSource
+    known={s["url"]:s for s in project.sources}
+    sources=[];records=[]
+    for r in prior_records(output,subject):
+        url=r["url"]
+        if url not in known:
+            known[url]=project.add_source(r.get("title") or url,url,publisher=r.get("publisher",""),
+                     source_type="cached_public_record",notes="Previously retrieved case-matched text; editorial review required.")
+        if known[url].get("local_document_path"):continue
+        source=ResearchSource.from_search_result(r)
+        source.content=r["content"][:32000]
+        sources.append(source)
+        records.append({"url":url,"title":source.title,"publisher":source.publisher,"content":source.content,"image_leads":[],"evidence_kind":"cached_public_record"})
+    project.save()
+    return sources,records

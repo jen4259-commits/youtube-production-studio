@@ -805,6 +805,21 @@ def build(project_root, progress=print):
             report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
             report["errors"].extend(fast_draft(project,sources,progress))
             checkpoint()
+        # Reuse source transcripts to prepare private social candidates.
+        report["stage"]="short_candidate_planning";checkpoint()
+        try:
+            from short_candidate_plan import plan_candidates, save_candidate_plan
+            selected=[]; short_used={}
+            for scene in project.scenes:
+                selected.extend(choose_segments(scene,report["media"],30.0,short_used))
+            candidates=plan_candidates(report["media"],selected,project.name)
+            plan=save_candidate_plan(project.root/"output"/"short_candidates",candidates)
+            report["short_candidate_plan"]=str(plan)
+            report["short_candidate_count"]=len(candidates)
+            progress(f"Prepared {len(candidates)} private short candidates from existing source transcripts.")
+        except Exception as exc:
+            report["errors"].append("Short candidate planning: "+str(exc)[:500])
+        checkpoint()
         report["stage"]="narration";checkpoint()
         parts=[]
         try:parts=synthesize(project,config,voices,progress)

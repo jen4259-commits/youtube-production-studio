@@ -25,6 +25,7 @@ def assess(report, target=1800):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--case",default="")
+    p.add_argument("--seed",action="append",default=[],help="Exact public case-record URL; repeat for distinct publishers.")
     p.add_argument("--library",type=Path,default=Path.home()/"Desktop"/"JiN-Xd_Production_Library")
     p.add_argument("--output",type=Path,default=Path.home()/"JiNXd_Diamond_Diagnostics"/"Launcher"/"reports")
     args=p.parse_args()
@@ -73,9 +74,39 @@ def main():
              private_review_only=True,captions_reviewed=False)
         project.save()
         print("PRIVATE FULL TEST: "+str(root),flush=True)
+        from source_research import ResearchReport, ResearchSource
+        import re
         with SourceResearchEngine(cache_path=root/"research_cache.sqlite3") as engine:
-            result=asyncio.run(search_evidence(engine,subject,expanded=True,rows=3,progress=print))
-        sources=[s for s in result.sources if s.content.strip() and relevant_title(subject,s.title)]
+            if args.seed:
+                # Direct case-specific seeds avoid recent-news bias for archive episodes.
+                result=ResearchReport(subject)
+                unique=list(dict.fromkeys(args.seed))[:10]
+                print("Fetching explicit historical case records",flush=True)
+                fetched=asyncio.run(engine.fetch_many(unique))
+                for item in fetched:
+                    if isinstance(item,dict):
+                        result.provider_errors[item.get("url","seed")]=item.get("error","Unavailable")
+                        continue
+                    if not isinstance(item,ResearchSource):continue
+                    # Explicit leads still need matching retrieved text.
+                    title=item.metadata.get("title") or item.title
+                    item.title=title
+                    named=re.sub(r"\s+"," ",item.content.casefold())
+                    key=re.sub(r"\s+"," ",subject.casefold()).strip()
+                    if not (relevant_title(subject,title) or key in named):
+                        result.provider_errors[item.url]="Retrieved text/title did not establish the selected case."
+                        continue
+                    if title==item.url:
+                        item.title=subject+" — "+(urlsplit(item.url).hostname or "public record")
+                    item.publisher=item.publisher or (urlsplit(item.url).hostname or "")
+                    result.sources.append(item)
+                sources=[s for s in result.sources if s.content.strip()]
+            else:
+                result=asyncio.run(search_evidence(engine,subject,expanded=True,rows=3,progress=print))
+                sources=[s for s in result.sources if s.content.strip() and relevant_title(subject,s.title)]
+        print("Matched retrieved records: "+str(len(sources)),flush=True)
+        for source in sources:print("  "+source.title+" · "+source.url,flush=True)
+        for url,error in result.provider_errors.items():print("Source issue: "+str(url)+" · "+str(error)[:240],flush=True)
         if len({urlsplit(s.url).hostname for s in sources})<2:
             write_new(root/"acceptance_result.json",{"status":"insufficient_case_sources","publication_approved":False,
                       "provider_errors":result.provider_errors})

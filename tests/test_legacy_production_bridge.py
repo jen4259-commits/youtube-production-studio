@@ -34,6 +34,14 @@ class LegacyBridgeTests(unittest.TestCase):
         result=choose_segments(scene,media,180,{},minimum_terms=2)
         self.assertLessEqual(sum(s["duration"] for s in result),12)
 
+    def test_uses_renderer_length_when_container_duration_differs(self):
+        scene={"title":"Return receipt documents","dialogue":[{"speaker":"karma","text":"Return receipt documents."}]}
+        media=[{"path":"/example/a.mp4","url":"https://example.org/a","duration":12.009,
+                "render_duration":12.0,"cues":[{"start":3,"end":5,"text":"Return receipt documents."}]}]
+        result=choose_segments(scene,media,30,{})
+        self.assertTrue(result)
+        self.assertTrue(all(s["source_start"]+s["duration"]<=12.0 for s in result))
+
     def test_private_timeline_has_warning_real_clip_and_exact_voice(self):
         with TemporaryDirectory() as directory:
             root=Path(directory)

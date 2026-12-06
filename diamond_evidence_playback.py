@@ -60,6 +60,7 @@ def allocate(scene_rows,media,used,budget):
     while remaining>=8:
         progress=False
         for scene in scene_rows:
+            if remaining<8:break
             options=candidates(scene,media,used,max_seconds=min(180,remaining))
             option=next((x for x in options if x["duration"]<=remaining+.001),None)
             if not option:continue

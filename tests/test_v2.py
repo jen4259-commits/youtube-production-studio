@@ -669,7 +669,7 @@ class ResearchClientTests(unittest.TestCase):
         self.assertEqual(results[0]["publisher"], "County")
         self.assertEqual(results[0]["mediatype"], "12 pages")
 
-    def test_muckrock_search_uses_public_page_without_api_credentials(self):
+    def test_muckrock_explicit_public_page_search_without_api_credentials(self):
         html = """
         <a href="/news/">Investigations</a>
         <table>
@@ -682,7 +682,7 @@ class ResearchClientTests(unittest.TestCase):
             "research.urlopen",
             return_value=FakeResponse(html),
         ) as mock_urlopen:
-            results = MuckRockClient().search("body camera")
+            results = MuckRockClient().search_public("body camera")
 
         request = mock_urlopen.call_args.args[0]
         self.assertEqual(request.full_url.split("?", 1)[0], MuckRockClient.PUBLIC_SEARCH_URL)

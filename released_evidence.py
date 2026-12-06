@@ -19,6 +19,11 @@ def _list(endpoint, params):
     if endpoint not in {"requests", "communications", "files"}:
         raise ValueError("Unknown MuckRock endpoint")
     client=MuckRockClient()
+    if not (client.access_token or (client.username and client.password)):
+        from muckrock_sdk import configured_rows
+        rows=configured_rows(endpoint,params,limit=params.get("page_size",10))
+        if rows is not None:
+            return rows
     headers={"Accept":"application/json", "User-Agent":USER_AGENT}
     if client.access_token or (client.username and client.password):
         headers["Authorization"]="Bearer "+client._get_access_token()

@@ -174,6 +174,17 @@ def _local_archive_files(project: Project, rendered_video: Path) -> list[tuple[s
         validate_srt(captions_path.read_text(encoding="utf-8"))
         files.append(("captions.srt", captions_path))
 
+    # Managed newsroom final masters carry a render receipt. Export their
+    # podcast from the exact reviewed picture lock before archiving delivery.
+    # Older/manual archives without a receipt retain their existing behavior.
+    if project.case_info.get("managed_newsroom") and (project.root / "output" / "render_receipt.json").is_file():
+        from podcast_export import export_podcast
+        package = export_podcast(project, rendered_video)
+        files.extend([
+            (f"podcast_{package.name}_episode.mp3", package / "episode.mp3"),
+            (f"podcast_{package.name}_receipt.json", package / "receipt.json"),
+        ])
+
     source_buffer = io.StringIO(newline="")
     writer = csv.DictWriter(
         source_buffer,

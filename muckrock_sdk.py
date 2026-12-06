@@ -82,6 +82,9 @@ def _rows(client, endpoint, params, limit):
     if endpoint == "requests" and params.get("embargo_status") != "public":
         raise ValueError("Only public requests may be searched.")
     params = dict(params)
+    request_id=params.pop("request_id",None)
+    if request_id is not None and (endpoint!="requests" or not str(request_id).isdigit()):
+        raise ValueError("Invalid public request identifier.")
     params.pop("format", None)
     params["page_size"] = min(limit, 25)
     if endpoint == "communications":
@@ -92,14 +95,16 @@ def _rows(client, endpoint, params, limit):
         raise ValueError("A selected communication is required.")
     try:
         # No create/update/delete calls, no unbounded iteration.
-        results = getattr(client, endpoint).list(**params)
+        results = [client.requests.retrieve(int(request_id))] if request_id is not None else getattr(client, endpoint).list(**params)
         out = []
         for record in itertools.islice(results, limit):
             row = {}
             for key in FIELDS[endpoint]:
                 value = record.get(key) if isinstance(record, dict) else getattr(record, key, None)
                 if value is not None:
-                    row[key] = value.isoformat() if isinstance(value, (date, datetime)) else value
+                    if isinstance(value,(date,datetime)):value=value.isoformat()
+                    if isinstance(value,(str,int,float,bool,list,dict)):
+                        row[key]=value
             if endpoint == "requests" and row.get("embargo_status") != "public":
                 continue
             out.append(row)
@@ -125,12 +130,15 @@ def configured_rows(endpoint, params, limit=10):
                         text=True, capture_output=True, timeout=60, check=False,
                     )
                     if result.returncode:
-                        raw=(getattr(result,"stdout","") or "").strip()
+                        raw=(getattr(result,"stdout","") or "").strip().splitlines()
+                        raw=raw[-1] if raw else ""
                         try:code=json.loads(raw).get("error","sdk_error")
                         except (ValueError,AttributeError):code="sdk_error"
                         if code not in SAFE_CODES:code="sdk_error"
                         raise SDKFailure(code)
-                    rows = json.loads(result.stdout)
+                    lines=result.stdout.strip().splitlines()
+                    if not lines:raise SDKFailure("unexpected_response")
+                    rows = json.loads(lines[-1])
                     if rows is not None and not isinstance(rows,list):
                         raise SDKFailure("unexpected_response")
                     return rows

@@ -36,3 +36,10 @@ class StagedDraftTests(unittest.TestCase):
         result,gaps=draft_sections(client,SimpleNamespace(case_info={}),"Test",[source])
         self.assertEqual(len(result),1)
         self.assertTrue(any("repeat limit" in g for g in gaps))
+
+    def test_compact_stops_repeated_timeouts(self):
+        source=SimpleNamespace(title="Record",publisher="",published_at="",url="https://example.org",content="Case record.")
+        client=SimpleNamespace(_generate_json=Mock(side_effect=ResearchServiceError("timed out")))
+        with self.assertRaises(ResearchServiceError):
+            draft_sections(client,SimpleNamespace(case_info={}),"Test",[source],compact=True)
+        self.assertEqual(client._generate_json.call_count,2)

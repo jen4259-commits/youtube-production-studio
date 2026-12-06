@@ -8,6 +8,7 @@ import logging
 import sys
 import threading
 import subprocess
+import time
 from pathlib import Path
 
 SERVICE = "JiN-Xd Diamond Studio"
@@ -49,6 +50,32 @@ def _client():
         _CLIENT = _new_client(pair["username"], pair["password"])
         return _CLIENT
 
+class SDKFailure(RuntimeError):
+    def __init__(self, code):
+        self.code=code
+        super().__init__("MuckRock SDK: "+code)
+
+def error_code(exc):
+    # Only a fixed allowlist may cross the process boundary; never log raw
+    # exception strings, response bodies, tokens, or Keychain data.
+    current=exc
+    for _ in range(5):
+        if current is None:break
+        response=getattr(current,"response",None)
+        status=getattr(response,"status_code",None) or getattr(current,"code",None)
+        if status in (401,403,429,500,502,503,504):return "http_"+str(status)
+        name=type(current).__name__.lower()
+        if "timeout" in name:return "timeout"
+        if "connection" in name:return "connection"
+        if "ratelimit" in name or "rate_limit" in name:return "http_429"
+        if "keyring" in name:return "keychain_unavailable"
+        current=current.__cause__ or current.__context__
+    if isinstance(exc, (ValueError,TypeError,AttributeError)):return "unexpected_response"
+    return "sdk_error"
+
+SAFE_CODES={"http_401","http_403","http_429","http_500","http_502","http_503","http_504","timeout","connection","keychain_unavailable","unexpected_response","sdk_error"}
+TRANSIENT={"http_500","http_502","http_503","http_504","timeout","connection"}
+
 def _rows(client, endpoint, params, limit):
     if endpoint not in FIELDS:
         raise ValueError("Read-only endpoint not allowed.")
@@ -79,7 +106,7 @@ def _rows(client, endpoint, params, limit):
         return out
     except Exception as exc:
         # Provider exception text could contain authentication data. Never log it.
-        raise RuntimeError("MuckRock SDK read failed ("+type(exc).__name__+"). Check account access and rate limits.") from None
+        raise SDKFailure(error_code(exc)) from None
 
 def configured_rows(endpoint, params, limit=10):
     """Use a compatible isolated interpreter; never change studio dependencies."""
@@ -89,21 +116,36 @@ def configured_rows(endpoint, params, limit=10):
     with _LOCK:
         if SDK_PYTHON.is_file():
             from research import reserve_muckrock_read
-            reserve_muckrock_read()
-            try:
-                result = subprocess.run(
-                    [str(SDK_PYTHON), str(Path(__file__).resolve()), "--read"],
-                    input=json.dumps({"endpoint": endpoint, "params": params, "limit": limit}),
-                    text=True, capture_output=True, timeout=60, check=False,
-                )
-                if result.returncode:
-                    raise RuntimeError("MuckRock SDK worker could not complete the read. Check local enrollment.")
-                rows = json.loads(result.stdout)
-                if rows is not None and not isinstance(rows, list):
-                    raise ValueError("Unexpected SDK result")
-                return rows
-            except (OSError, ValueError, subprocess.TimeoutExpired):
-                raise RuntimeError("MuckRock SDK worker unavailable or timed out.") from None
+            for attempt in range(2):
+                reserve_muckrock_read()
+                try:
+                    result = subprocess.run(
+                        [str(SDK_PYTHON), str(Path(__file__).resolve()), "--read"],
+                        input=json.dumps({"endpoint": endpoint, "params": params, "limit": limit}),
+                        text=True, capture_output=True, timeout=60, check=False,
+                    )
+                    if result.returncode:
+                        raw=(getattr(result,"stdout","") or "").strip()
+                        try:code=json.loads(raw).get("error","sdk_error")
+                        except (ValueError,AttributeError):code="sdk_error"
+                        if code not in SAFE_CODES:code="sdk_error"
+                        raise SDKFailure(code)
+                    rows = json.loads(result.stdout)
+                    if rows is not None and not isinstance(rows,list):
+                        raise SDKFailure("unexpected_response")
+                    return rows
+                except subprocess.TimeoutExpired:
+                    failure=SDKFailure("timeout")
+                except OSError:
+                    failure=SDKFailure("connection")
+                except ValueError:
+                    failure=SDKFailure("unexpected_response")
+                except SDKFailure as exc:
+                    failure=exc
+                if attempt==0 and failure.code in TRANSIENT:
+                    time.sleep(2)
+                    continue
+                raise failure from None
         # Older studios can still use the SDK in their own compatible environment.
         if sys.version_info >= (3, 13):
             return None
@@ -122,9 +164,10 @@ def worker_read():
         client = _client()
         rows = None if client is None else _rows(client, request["endpoint"], request["params"], limit)
         print(json.dumps(rows))
-    except Exception:
-        # The worker must not expose SDK exceptions or authentication data.
-        raise SystemExit("MuckRock read failed. Check local enrollment.") from None
+    except Exception as exc:
+        code=exc.code if isinstance(exc,SDKFailure) else error_code(exc)
+        print(json.dumps({"error":code if code in SAFE_CODES else "sdk_error"}))
+        raise SystemExit(2) from None
 
 def enroll():
     if not sys.stdin.isatty():

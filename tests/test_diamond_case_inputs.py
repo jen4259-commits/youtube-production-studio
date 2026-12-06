@@ -18,7 +18,7 @@ class CaseInputsTests(unittest.TestCase):
             plans,links,videos,issues=blueprint_inventory(root,"Karen Garner","EP-01")
             self.assertEqual(len(plans),1)
             self.assertEqual(videos[0]["url"],links[0])
-            self.assertEqual(videos[0]["path"],str(clip))
+            self.assertEqual(Path(videos[0]["path"]).resolve(),clip.resolve())
             self.assertEqual(issues,[])
             self.assertFalse(blueprint_inventory(root,"Different Person","EP-01")[2])
     def test_import_handoff_and_changed_file(self):

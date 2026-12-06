@@ -5,6 +5,7 @@ import json
 import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
+from datetime import datetime, timezone
 
 import requests
 from research import reserve_muckrock_read, DocumentCloudClient, MuckRockClient
@@ -56,14 +57,29 @@ def _asset(url, domain):
     h=p.hostname or ""
     return p.scheme=="https" and not p.username and not p.password and (h==domain or h.endswith("."+domain))
 
+def request_rank(row):
+    state=str(row.get("status","")).lower()
+    completed=2 if state=="done" else 1 if state=="partial" else 0
+    stamp=row.get("datetime_done") or row.get("datetime_updated") or row.get("datetime_submitted") or ""
+    try:
+        dt=datetime.fromisoformat(str(stamp).replace("Z","+00:00"))
+        if dt.tzinfo is None:dt=dt.replace(tzinfo=timezone.utc)
+        timestamp=dt.timestamp() if dt<=datetime.now(timezone.utc) else 0
+    except (ValueError,OverflowError,OSError):timestamp=0
+    return (completed,timestamp)
+
 def muckrock_leads(subject, matches):
-    """One matching public request, up to three inbound responses, one page each."""
+    """Inspect a bounded sample, preferring completed and recent public requests."""
     result=[]
-    requests_rows=_list("requests", {"search":subject,"embargo_status":"public","page_size":3})
-    for row in requests_rows[:3]:
+    requests_rows=_list("requests", {"search":subject,"embargo_status":"public","page_size":10})
+    requests_rows=sorted((r for r in requests_rows if isinstance(r,dict)),key=request_rank,reverse=True)
+    checked=0
+    for row in requests_rows:
         if not isinstance(row,dict) or row.get("embargo_status")!="public": continue
         ident=_id(row.get("id")); title=str(row.get("title") or "")
         if not ident or not matches(subject,title): continue
+        checked+=1
+        if checked>2:break
         parent="https://www.muckrock.com/foi/"+ident+"/"
         canonical=row.get("absolute_url")
         if isinstance(canonical,str) and canonical.startswith("/foi/"):
@@ -85,11 +101,11 @@ def muckrock_leads(subject, matches):
                 result.append({"url":url,"title":title+" — "+str(file.get("title") or "response attachment"),
                                "parent":parent,"provider":"MuckRock","request_id":ident,"communication_id":cid,
                                "file_id":_id(file["id"]),"response_date":comm.get("datetime",""),
-                               "attachment_date":file.get("datetime",""),"public_response_lead":True})
+                               "attachment_date":file.get("datetime",""),"request_status":row.get("status",""),"request_completion_date":row.get("datetime_done",""),"public_response_lead":True})
                 if len(result)>=6: return result
             if count>=3: break
-        break
-    return result
+        if result:break
+    return sorted(result,key=lambda r:(Path(urlsplit(r["url"]).path).suffix.lower() in VIDEO,str(r.get("attachment_date",""))),reverse=True)
 
 def collect(project, subject, matches, engine, work, progress):
     """Download PDFs into unique private subfolders and seed video acquisition."""
@@ -121,7 +137,7 @@ def collect(project, subject, matches, engine, work, progress):
             if pdf_count>=4: continue
             pdf_count+=1
             try:
-                if shutil.disk_usage(root).free<3_000_000_000+MAX_PDF:
+                if shutil.disk_usage(root).free<15_000_000_000+MAX_PDF:
                     raise RuntimeError("Insufficient disk reserve")
                 folder=root/hashlib.sha256(url.encode()).hexdigest()[:20]
                 folder.mkdir(exist_ok=False)

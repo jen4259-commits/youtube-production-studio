@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from uuid import uuid4
 
 VIDEO={".mp4",".mov",".mkv",".webm",".m4v"}
@@ -17,7 +17,8 @@ def normalized(s):
 def case_match(subject,text):
     """Require an exact normalized multiword case name; never join on a broad keyword."""
     key=normalized(subject)
-    return len(key.split())>=2 and (" "+key+" ") in (" "+normalized(text)+" ")
+    generic={"wrongful arrest","police shooting","police misconduct","body camera","bodycam release","public records","court ruling","police accountability","criminal case","dash cam","dash camera"}
+    return key not in generic and len(key.split())>=2 and (" "+key+" ") in (" "+normalized(text)+" ")
 
 def file_hash(path):
     from diamond_evidence_recovery import hash_file
@@ -73,7 +74,15 @@ def blueprint_inventory(library, subject, episode_id=""):
         except Exception:continue
     for p in sorted((folder/"RAW_CLIPS").glob("*")):
         if p.is_file() and not p.is_symlink() and p.suffix.lower() in VIDEO and p.stat().st_size>0:
-            raw.append({"path":str(p.resolve()),"title":p.name,"url":"","origin":"catalog_raw_candidate"})
+            source_url=""
+            # Bind only an actual blueprint URL whose video ID appears intact
+            # in the filename. Do not invent a YouTube URL from a filename.
+            for link in links:
+                u=urlsplit(link)
+                ident=(parse_qs(u.query).get("v") or [""])[0] if u.hostname in {"youtube.com","www.youtube.com","m.youtube.com"} else u.path.strip("/") if u.hostname=="youtu.be" else ""
+                if re.fullmatch(r"[A-Za-z0-9_-]{11}",ident) and ident in p.stem:
+                    source_url=link;break
+            raw.append({"path":str(p.resolve()),"title":p.name,"url":source_url,"origin":"catalog_raw_candidate"})
     return plans,links[:30],raw[:12],[]
 
 def recovery_inputs(output,subject,request_id=""):
@@ -166,8 +175,10 @@ def local_records(project):
     for row in project.sources:
         if not row.get("local_document_path"):continue
         path=Path(row["local_document_path"])
-        if not path.is_file() or file_hash(path)!=row.get("local_document_sha256"):continue
-        content=document_text(path)
+        try:
+            if not path.is_file() or file_hash(path)!=row.get("local_document_sha256"):continue
+            content=document_text(path)
+        except Exception:continue
         if not content.strip():continue
         source=ResearchSource.from_search_result({"url":row["url"],"title":row["title"],"publisher":row.get("publisher",""),"source_type":"recovered_document"})
         source.content=content[:32000]
@@ -188,7 +199,8 @@ def prior_records(output,subject):
             if not case_match(subject,title):continue
             db=manifest.parent/"research_cache.sqlite3"
             if not db.is_file():continue
-            with sqlite3.connect(db.resolve().as_uri()+"?mode=ro",uri=True) as conn:
+            from contextlib import closing
+            with closing(sqlite3.connect(db.resolve().as_uri()+"?mode=ro",uri=True)) as conn:
                 rows=conn.execute("SELECT payload FROM research_sources LIMIT 100").fetchall()
             for (payload,) in rows:
                 row=json.loads(payload)

@@ -22,7 +22,7 @@ Supporting the right to a defense does not mean supporting the crime. It means s
 - Use original, rights-cleared sources; other creators' edited programs are not automatic footage sources. Cite documents and recordings to page, docket, paragraph, or timestamp.
 - Label synthetic illustrations and fictional digital hosts; never pass a reconstruction off as authentic footage.
 - Correct errors transparently; record correction dates, source changes and subsequent rulings.
-- No legal advice to viewers. Legal explanations must be jurisdiction-specific and checked against relevant authority. No public publishing, ad spend or paid credits without producer approval.
+- No legal advice to viewers. Legal explanations must be jurisdiction-specific and checked against relevant authority. Routine publication may operate under a standing release policy after the autonomous pipeline has passed acceptance tests and been enabled for the designated channel. No ad spend, paid credits, new destinations or scope expansion without explicit authorization.
 
 ## Host continuity and recurring segments
 Karma: accountability, regardless of who commits misconduct.
@@ -66,11 +66,11 @@ Existing and new capabilities must be verified individually rather than assumed 
 - Professional audience: criminal defense attorneys, public defenders, law students, paralegals, prosecutors, law enforcement, wrongful-conviction advocates and general viewers. Editorial independence is not contingent on sponsors or audience preference.
 
 ## Required episode integrity review
-The review must be specific to the exact cut and case. Human reviewers must inspect original materials; a model cannot certify truth or legal correctness. Each check needs a documented rationale and evidence references. Unknown is not passed. A missing material record cannot be silently treated as not applicable.
+The review must be specific to the exact cut and case. Automated reviewers must inspect original materials and produce verifiable evidence records; a model cannot certify truth or legal correctness. Refer material ambiguity, sensitive allegations, unresolved rights or legal issues and other high-risk cases to an appropriate independent human reviewer, or hold the episode. The founder need not personally review routine low-risk episodes. Each check needs a documented rationale and evidence references. Unknown is not passed. A missing material record cannot be silently treated as not applicable.
 
-Required checks: prosecution position; defense position; legal/constitutional accuracy; victim dignity; allegations vs facts; evidence context and admissibility; edit/reconstruction integrity; source and legal citation verification; current case status; attorney respect; corrections review; rights/privacy and derivative marketing context; final playback; executive producer approval. Existing media, rights, redaction, caption, audio and video gates remain mandatory.
+Required checks: prosecution position; defense position; legal/constitutional accuracy; victim dignity; allegations vs facts; evidence context and admissibility; edit/reconstruction integrity; source and legal citation verification; current case status; attorney respect; corrections review; rights/privacy and derivative marketing context; final playback and automated release-policy evaluation; independent human review where required. Existing media, rights, redaction, caption, audio and video gates remain mandatory.
 
-Status progression: research → source verification → editorial review → technical QC → producer playback/approval → eligible for publication. A blocked review may produce a clearly watermarked private draft, never an authorized public release. Approval must be invalidated if the reviewed cut or material case status changes.
+Status progression: research → source verification → editorial review → technical QC → release-policy evaluation → eligible for publication. A blocked review may produce a clearly watermarked private draft, never an authorized public release. Release eligibility must be invalidated if the reviewed cut, metadata, derivative asset, policy version, material source or case status changes.
 
 ## Public copy
 TRUE CRIME. WITHOUT THE RUSH TO JUDGMENT.
@@ -81,3 +81,26 @@ THE OTHER SIDE — A JiN-Xd Productions original series.
 
 ## Implementation status
 This charter is the approved requirements baseline, not proof that all automations are implemented or tested. Keep the existing production workflow intact. Build and test source extraction, review reports, review binding to actual render hashes, enforcement at all publication/Shorts entry points, and dashboard visibility before claiming end-to-end enforcement.
+
+## Autonomous operating model — owner direction, 2026-12-06
+The founder is not a mandatory per-episode decision maker. Routine decisions are delegated to the studio within a configured standing policy. Creative overrides, pause/resume and special commissions remain optional. Missing approval from the founder alone must not block routine production once the new release policy is implemented and enabled. The existing manual gate remains in effect until replacement acceptance tests pass; do not weaken or bypass it during development.
+
+### Implementation sequence and acceptance tests
+1. Inventory actual runtime: identify active checkout, launcher, storage, 100-episode tracker, host assets, current production and distribution entry points; map working, partial, missing and untested capabilities. Verify installed scheduler and credentials without exposing secrets.
+2. Durable orchestration: per-episode state machine, idempotent job IDs, atomic manifests, resumable checkpoints, bounded retries, duplicate prevention, storage and credit budgets, priority queues, watchdog and pause switch. Simulate interruption, re-run and unavailable providers.
+3. Evidence and legal desk: acquire primary sources lawfully; link every material claim to a locator; extract both parties' actual arguments, legal posture, rulings and evidentiary limits; record missing sources. Separate generator from verifier; verify quotes and legal authorities against source records, not model agreement.
+4. Creative engine: source-driven scripts, approved host/voice/studio references, evidence-first shot plans, dynamic roundtable exchanges and case-specific segments; prefer reusable/local assets; no invented testimony, no filler. Test continuity and timeline/voice sync.
+5. Render and QC: render from manifests; scan decoded video/audio, caption timing, asset rights, redaction, attribution, evidence context, legal balance and metadata. Bind review to exact output and source snapshot. Test missing media, misleading excerpt, stale case status, redaction failure and changed render.
+6. Release policy: default off during development; private review exports allowed. When explicitly enabled for a designated account and content scope, eligible low-risk episodes may publish unattended after all independent checks pass; no per-episode founder sign-off. Hold unresolved accusations, privacy/rights questions, sensitive minors, active-case legal ambiguity, threats, unsupported claims, significant legal disputes, and other high-risk issues for qualified human review or skip. Do not auto-publish material that fails any gate. No approval may be fabricated. Verify platform requirements, authorization, destination, metadata, exact render hash and duplicate-upload protections immediately before release. Test with simulated publisher, then private/unlisted delivery, then controlled public rollout.
+7. Distribution and brand: landing page separated from private studio, editorial charter, corrections and sources pages, accurate SEO, thumbnail/Shorts generation, legal-professional audience outreach drafts, performance analysis. No paid promotion or external outreach sending without explicit authorization.
+8. Operations: daily queue runs, automatic rescheduling of blocked episodes, logs and episode report; weekly digest, correction watch, automated alerts only for exceptions requiring action; configurable publication cadence, global emergency stop, no deletion of original evidence, recoverable outputs and rollback of schedules where supported.
+
+### Launch criteria
+- One complete reference episode produced unattended through verified research, editorial review, render, QC and private/unlisted delivery; no manual editing or intervention required for the routine path.
+- Negative tests demonstrate that missing citations, changed renders, unknown rights, privacy failures, stale evidence, duplicate deliveries, and disabled publishing cannot pass.
+- Multi-episode unattended pilot demonstrates restart recovery, resource limits, continuity, independent verification, and complete reporting.
+- Public rollout only after channel authorization, tested release controls and explicit enablement of the standing policy. Maintain audit logs and stop on uncertainty. No per-episode founder approval for eligible routine releases.
+- A held episode must not block other eligible work. The founder may optionally take over any job; no automatic spending, policy changes, credential changes, or public release of held content.
+
+### Current implementation boundary
+This is the intended operating model, not certification that unattended public distribution works today. The existing editorial review script still requires per-render human approval; replacing it and integrating a validated release policy across delivery entry points are priority engineering work. No publishing switch is enabled by this document.

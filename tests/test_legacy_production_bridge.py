@@ -43,25 +43,31 @@ class LegacyBridgeTests(unittest.TestCase):
             clip=root/"source.mp4"; clip.write_bytes(b"test fixture")
             voice=root/"voice.mp3"; voice.write_bytes(b"test fixture")
             host=root/"host.mp4"; host.write_bytes(b"test fixture")
+            opening=root/"JINXD_Episode_Opening_V5_Diamond.mp4"; opening.write_bytes(b"test fixture")
             work=root/"build"; work.mkdir()
             data=[{"path":str(clip),"url":"https://example.org/video","duration":30,
                    "cues":[{"start":1,"end":5,"text":"Return receipt documents explain the dispute."}]}]
             parts=[{"scene_id":p.scenes[0]["id"],"turn":1,"part":1,"speaker":"karma","path":str(voice),
                     "duration":3.0,"script_sha256":"test","text":"Return receipt documents explain the dispute."}]
-            with patch("legacy_production_bridge.select_opening_pair",return_value=("test",[host,host])), \
+            with patch("legacy_production_bridge.approved_episode_opening",return_value=opening), \
                  patch("legacy_production_bridge.select_outro",return_value=("test",host)), \
                  patch("legacy_production_bridge.CLOSING_CLIPS",(host.name,)), \
                  patch("legacy_production_bridge.probe_video",return_value={"duration":2.0,"has_audio":True}), \
                  patch("render.render_project") as render, \
                  patch("production_validation.validate_render",return_value={"warnings":[],"status":"decoded"}), \
-                 patch("delivery_tools.media_info",return_value={"duration":15.0,"streams":[{"codec_type":"video"},{"codec_type":"audio"}]}):
+                 patch("delivery_tools.media_info",return_value={"duration":7.0,"streams":[{"codec_type":"video"},{"codec_type":"audio"}]}):
                 result=build_private(p,{"library":str(root)},data,[],parts,work,lambda _:None)
             self.assertEqual(result["status"],"private_review_short_of_target")
             self.assertEqual(render.call_count,1)
             review=render.call_args.args[0]
             self.assertTrue(review.case_info["publication_hold"])
-            self.assertEqual(review.timeline[0]["role"],"opening_notice")
-            self.assertEqual(review.timeline[0]["duration"],6)
+            self.assertEqual(review.timeline[0]["role"],"production_interstitial")
+            self.assertTrue(review.timeline[0]["embedded_opening_notice"])
+            self.assertEqual(review.timeline[0]["start"],0)
+            self.assertEqual(review.timeline[0]["duration"],2)
+            self.assertEqual(review.total_duration(),7.0)
+            self.assertEqual(sum(bool(i.get("embedded_opening_notice")) for i in review.timeline),1)
+            self.assertEqual(Path(review.get_asset_by_id(review.timeline[0]["asset_id"])["path"]),opening.resolve())
             self.assertTrue(any(i.get("mute_source") for i in review.timeline))
             self.assertTrue(any(i.get("role")=="narration" and i["duration"]==3 for i in review.timeline))
             self.assertTrue(any(a["rights_status"]=="unverified" for a in review.assets))

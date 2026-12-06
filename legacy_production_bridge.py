@@ -671,7 +671,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
             if file_hash(roundtable) in opening_hashes:
                 raise ValueError("The selected roundtable duplicates the existing opening; choose the separate rotating shot.")
             from diamond_signature_opening import signature_plan
-            signature=signature_plan(project,opening[0],roundtable,config["tools"]["ffmpeg"])
+            signature=config.get("signature_opening_plan") or signature_plan(project,opening[0],roundtable,config["tools"]["ffmpeg"])
             report["signature_opening_plan"]=signature
             opening=(*opening,roundtable)
             closing=[p for p in closing if file_hash(p)!=file_hash(roundtable)]
@@ -795,7 +795,16 @@ def build(project_root, progress=print, *, polish=False, redraft=False):
         from production_validation import validate_code
         progress("Automatic validation · running local production tests.")
         report["code_validation"]=validate_code(Path(__file__).resolve().parent,work/"unit_tests.log")
-        approved_episode_opening(Path(config["library"])/HOST_MEDIA_RELATIVE)
+        original_opening=approved_episode_opening(Path(config["library"])/HOST_MEDIA_RELATIVE)
+        from diamond_dialogue_polish import selected_roundtable
+        roundtable=selected_roundtable(project)
+        if roundtable:
+            report["stage"]="signature_opening_boundaries";checkpoint()
+            from diamond_signature_opening import signature_plan
+            config["signature_opening_plan"]=signature_plan(project,original_opening,roundtable,config["tools"]["ffmpeg"])
+            report["signature_opening_plan"]=config["signature_opening_plan"]
+            progress("Original warning boundary and roundtable exit measured before redrafting.")
+            checkpoint()
         report["stage"]="source_acquisition";checkpoint()
         from diamond_case_inputs import register,local_records,cached_records
         from research import OllamaClient

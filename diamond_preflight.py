@@ -46,6 +46,17 @@ def audit(library=None):
             {".mp4",".mov",".webm",".mkv"} and f.stat().st_size>0)})
     output["planned_episode_ids_missing_directory"]=[f"EP-{i:02d}" for i in range(1,201) if f"EP-{i:02d}" not in output["episodes"]]
     output["duplicate_episode_ids"]=[k for k,v in output["episodes"].items() if len(v)>1]
+    # Catalog entries are assignments, not prebuilt evidence packages.
+    output["episode_catalog"]={"purpose":"production_assignments","local_raw_media_required":False,
+        "evidence_policy":"Acquire and verify current case records and relevant media at production time.",
+        "unique_assignment_count":sum(len(v)==1 for v in output["episodes"].values()),
+        "duplicate_ids_require_resolution":output["duplicate_episode_ids"],
+        "missing_directory_ids_are_inventory_only":True}
+    for ep,rows in output["episodes"].items():
+        for row in rows:
+            row["assignment_status"]="ambiguous_assignment" if len(rows)>1 else "assignment_present"
+            row["local_raw_media_status"]="candidate_media_present" if row["raw_video_count"] else "not_staged_expected"
+            row["case_evidence_verified"]=False
     for n in ("ffmpeg","ffprobe","yt-dlp","ollama"):
         if not tools[n]:
             output["blockers"].append("Missing tool: "+n)

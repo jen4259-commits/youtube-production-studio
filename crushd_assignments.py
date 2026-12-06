@@ -46,6 +46,11 @@ def batch_arguments(assignment, case, plan_only=False):
     case = (case or "").strip()
     if not case or len(case)>250 or "\n" in case or "\r" in case:
         raise ValueError("Supply the exact case or subject with --case; descriptive folder titles may be truncated.")
+    def normalized(value):
+        return " ".join(re.findall(r"[^\W_]+", value.casefold()))
+    identity = normalized(assignment["blueprint_title"] or " ".join(assignment["local_folders"]))
+    if " " + normalized(case) + " " not in " " + identity + " ":
+        raise ValueError("The supplied case does not match the assignment title; reconcile the catalog first.")
     args = ["--episode", assignment["episode"], "--case", case, "--fresh-assignment"]
     if plan_only:
         args.append("--plan-only")

@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--request-id",default="")
     parser.add_argument("--resume",type=Path,help="Resume an existing private batch workspace, preserving its transcript cache.")
     parser.add_argument("--polish",action="store_true",help="Make a new private editorial review while preserving the previous render.")
+    parser.add_argument("--plan-only",action="store_true",help="Recover and validate source-first cut candidates without generating voices or rendering.")
     parser.add_argument("--redraft",action="store_true",help="Replace the flawed private script with a fresh evidence-bound draft; preserve prior project and renders.")
     parser.add_argument("--roundtable",type=Path,help="Producer-selected existing rotating roundtable video.")
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
@@ -59,7 +60,7 @@ def main():
                 info=project.case_info
                 if info.get("case_name")!=subject or info.get("episode")!=args.episode or info.get("private_review_only") is not True or info.get("local_first_batch") is not True or info.get("publication_hold") is not True:
                     raise SystemExit("Resume workspace does not match the selected private case.")
-                if info.get("latest_private_review") and not args.polish:
+                if info.get("latest_private_review") and not (args.polish or args.plan_only):
                     raise SystemExit("Existing private render preserved; choose a new workspace for further editing.")
                 if bool(info.get("local_only"))==bool(args.allow_new_media) or str(info.get("recovery_request_id",""))!=args.request_id:
                     raise SystemExit("Resume settings differ from original private batch.")
@@ -79,11 +80,12 @@ def main():
                      private_review_only=True,captions_reviewed=False)
                 project.save()
             print("PRIVATE 30-MINUTE TARGET: "+str(path),flush=True)
-            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish,redraft=args.redraft)
+            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish,redraft=args.redraft,plan_only=args.plan_only)
             technical=assess(built) and built.get("caption_validation",{}).get("status")=="parsed"
             result.update(status="technical_full_length_private_review" if technical else "production_incomplete_or_review_required",
                           technical_full_length_passed=technical,editorial_review_required=True,project=str(path),
                           engine_report=built.get("report_path"),engine_status=built.get("status"),
+                          source_first_timeline=built.get("source_first_timeline"),planned_source_seconds=built.get("planned_source_seconds"),known_audio_source_seconds=built.get("known_audio_source_seconds"),
                           local_inputs=built.get("local_inputs"),output=built.get("output"),
                           duration_seconds=(built.get("measured_media") or {}).get("duration"),
                           captions=built.get("caption_validation"),render_validation=built.get("render_validation"),
@@ -91,6 +93,6 @@ def main():
         write_new(report,result)
         print(json.dumps(result,indent=2,default=str),flush=True)
         print("BATCH REPORT: "+str(report),flush=True)
-        if result["status"]!="technical_full_length_private_review":raise SystemExit(2)
+        if result["status"]!="technical_full_length_private_review" and not (args.plan_only and result.get("engine_status") in {"source_plan_ready_for_review","source_catalog_ready_for_review"}):raise SystemExit(2)
 
 if __name__=="__main__":main()

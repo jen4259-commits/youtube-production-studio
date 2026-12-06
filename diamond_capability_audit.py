@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -22,7 +23,7 @@ TOOLS = {
     "magick": ("-version",),
     "swift": ("--version",),
     "ollama": ("--version",),
-    "whisper": ("--help",),
+    "whisper": None,  # Python entry point can abort on duplicate OpenMP runtimes.
     "whisper-cli": ("--help",),
     "espeak-ng": ("--version",),
     "say": None,
@@ -54,6 +55,17 @@ def module_presence(name):
     except (ImportError, ValueError, OSError):
         return False
 
+def filter_names(output):
+    """Parse FFmpeg filter names by their media signature, independent of flag columns."""
+    names = set()
+    for line in output.splitlines():
+        fields = line.split()
+        for i, field in enumerate(fields[1:], 1):
+            if re.fullmatch(r"[AVN|]+->[AVN|]+", field) and re.fullmatch(r"[a-zA-Z0-9_]+", fields[i-1]):
+                names.add(fields[i-1])
+                break
+    return names
+
 def audit():
     tools = {}
     for name, args in TOOLS.items():
@@ -70,10 +82,8 @@ def audit():
     encoders = {}
     smoke = {}
     if ffmpeg:
-        import re
         f = probe([ffmpeg, "-hide_banner", "-filters"])
-        names = {m.group(1) for line in f["output"].splitlines()
-                 if (m := re.match(r"^\s*[TSC.]{3}\s+(\S+)\s", line))}
+        names = filter_names(f["output"])
         filters = {name: (name in names if f["status"] == "passed" else None)
                    for name in FILTERS}
         e = probe([ffmpeg, "-hide_banner", "-encoders"])
@@ -116,6 +126,7 @@ def audit():
             "end_to_end_production_verified": False, "publication_authorized": False,
             "notes": ["Advertised filters and module presence do not prove pipeline integration.",
                       "Smoke tests use generated media only; no source media or accounts accessed.",
+                      "Python Whisper is presence-only: use an independently tested transcription runtime; never bypass OpenMP errors.",
                       "No installations, paid services, uploads, or changes to schedules."]}
 
 def main():

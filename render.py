@@ -123,7 +123,7 @@ def _range(item, total_duration):
     return start, min(duration, max(0.0, total_duration - start))
 
 
-def _source_window(item, source_duration, requested_duration):
+def _source_window(item, source_duration, requested_duration, path=None):
     """Resolve source time independently from the timeline position."""
     offset = float(item.get("source_start", 0.0))
     length = float(source_duration)
@@ -135,7 +135,7 @@ def _source_window(item, source_duration, requested_duration):
     if offset >= length and requested > 0:
         raise ValueError("Source clip start is outside the available media.")
     if offset > 0 and requested > length - offset + 0.001:
-        raise ValueError("Requested source clip extends beyond the available media.")
+        raise ValueError(f"Requested source clip extends beyond the available media. {Path(path).name if path else ''}: offset={offset:.6f}s requested={requested:.6f}s available={length:.6f}s")
     return offset, min(requested, max(0.0, length - offset))
 
 
@@ -581,10 +581,10 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
         role = item.get("role", "video")
 
         if asset_type == "video":
-            source = VideoFileClip(str(asset_path))
+            source = VideoFileClip(str(asset_path), audio=not item.get("mute_source", False))
             opened.append(source)
 
-            offset, clip_duration = _source_window(item, source.duration, duration)
+            offset, clip_duration = _source_window(item, source.duration, duration, asset_path)
             visual = (
                 source.subclip(offset, offset + clip_duration)
                 .without_audio()

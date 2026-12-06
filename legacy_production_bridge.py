@@ -794,7 +794,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
     return report
 
-def build(project_root, progress=print, *, polish=False, redraft=False):
+def build(project_root, progress=print, *, polish=False, redraft=False, plan_only=False):
     project=Project.load(str(project_root))
     fast_mode = project.case_info.get("production_mode") == "fast"
     if not project.scenes and not fast_mode and not project.case_info.get("local_first_batch"):raise ValueError("Draft the chosen case before building its media.")
@@ -850,7 +850,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False):
         for candidate in project.case_info.get("local_video_candidates",[]):
             try:
                 path=Path(candidate["path"]);info=probe_video(path)
-                row={**candidate,"duration":info["duration"],"sha256":file_hash(path)}
+                row={**candidate,"duration":info["duration"],"has_audio":info.get("has_audio"),"sha256":file_hash(path)}
                 progress("Reusing existing case footage · "+path.name)
                 row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
                 report["media"].append(row);checkpoint()
@@ -912,7 +912,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False):
                         if shutil.disk_usage(work).free<15_000_000_000+MAX_BYTES:
                             raise RuntimeError("15 GB disk reserve; new media download deferred.")
                         path,info=acquired_clip(lead,cache,runtime,engine)
-                        row={**lead,"path":str(path),"duration":info["duration"],"sha256":file_hash(path)}
+                        row={**lead,"path":str(path),"duration":info["duration"],"has_audio":info.get("has_audio"),"sha256":file_hash(path)}
                         report["media"].append(row);checkpoint()
                         progress("Transcribing retrieved source · "+path.name)
                         row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
@@ -928,6 +928,31 @@ def build(project_root, progress=print, *, polish=False, redraft=False):
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
+        if project.case_info.get("local_first_batch") or plan_only:
+            report["stage"]="source_first_planning";checkpoint()
+            from diamond_legacy_timeline import plan
+            from moviepy.video.io.ffmpeg_reader import ffmpeg_parse_infos
+            for row in report["media"]:
+                row["render_duration"]=min(float(row["duration"]),float(ffmpeg_parse_infos(row["path"])["duration"]))
+            source_plan=plan(project,report["media"],folder)
+            plan_path=work/"source_first_timeline.json"
+            save_json(plan_path,source_plan)
+            report["source_first_timeline"]=str(plan_path)
+            report["planned_source_seconds"]=source_plan["planned_source_seconds"]
+            report["known_audio_source_seconds"]=source_plan["known_audio_source_seconds"]
+            progress(f"Recovered source timeline · {source_plan['planned_source_seconds']/60:.2f} min of distinct historical cut candidates, {len(source_plan['selected_cuts'])} segments.")
+            progress("Source plan: "+str(plan_path))
+            checkpoint()
+            if plan_only:
+                report["status"]="source_plan_ready_for_review" if source_plan["selected_cuts"] else "source_catalog_ready_for_review"
+                report["stage"]="source_first_planning_complete"
+                report["errors"].append("Planning only: no narration generated or render started. Source visual and editorial checks remain.")
+                checkpoint()
+                return report
+            if source_plan["selected_cuts"]:
+                # Until the source-first assembly consumes this exact plan,
+                # never silently fall back to the rejected narration-first cut.
+                raise RuntimeError("Recovered source-first timeline saved; legacy narration-first assembly disabled for this plan pending timeline integration.")
         if (redraft or not project.scenes) and (project.case_info.get("local_first_batch") or local_sources or use_local):
             report["stage"]="case_documentary_draft";checkpoint()
             from source_research import ResearchSource

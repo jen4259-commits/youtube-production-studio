@@ -125,6 +125,11 @@ def discovery(project, agent, source_engine, progress):
         url, fragment = urldefrag(url)
         if fragment and parent and url == urldefrag(parent)[0]: return
         if url in leads: return
+        # Archive collection/navigation pages are not item recordings.
+        # Item metadata supplies direct downloadable file URLs instead.
+        parsed=urlsplit(url)
+        if parsed.hostname in {"archive.org","www.archive.org"} and not parsed.path.startswith("/download/"):
+            return
         try: safe_public_url(source_engine,url)
         except Exception: return
         leads[url]={"url":url,"title":title,"parent_source":parent,"direct":direct,

@@ -931,8 +931,14 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                         checkpoint()
                     except Exception as exc:
                         report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
-        from crushd_transcript_review import review_transcripts
-        transcript_review=review_transcripts(report["media"])
+        from crushd_evidence_inventory import inventory
+        evidence_inventory=inventory(report["media"])
+        inventory_path=work/"evidence_inventory.json"
+        save_json(inventory_path,evidence_inventory)
+        report["evidence_inventory"]={"path":str(inventory_path),"status":evidence_inventory["status"],
+                                      "possible_same_upload_groups":evidence_inventory["possible_same_upload_groups"],
+                                      "exact_hash_groups":evidence_inventory["exact_hash_groups"]}
+        transcript_review=evidence_inventory["transcript_review"]
         transcript_review_path=work/"transcript_review.json"
         save_json(transcript_review_path,transcript_review)
         report["transcript_review"]={"path":str(transcript_review_path),"status":"review_required",

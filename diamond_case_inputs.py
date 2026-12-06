@@ -52,8 +52,10 @@ def blueprint_inventory(library, subject, episode_id=""):
             if (episode_id and ep==episode_id) or (not episode_id and case_match(subject,p.name.replace("_"," "))):
                 folders.append(p)
     if len(folders)!=1:
-        return [],[],[],["No unique matching local episode folder; no catalog footage assumed."] if len(folders)!=1 else []
+        return [],[],[],["No unique matching local episode folder; no catalog footage assumed."]
     folder=folders[0]; plans=[]; links=[]; raw=[]
+    if not case_match(subject,folder.name.replace("_"," ")):
+        return [],[],[],["Episode folder title does not match selected case; no catalog footage assumed."]
     for p in sorted(folder.rglob("*")):
         if len(plans)>=30:break
         if not p.is_file() or p.is_symlink() or not p.resolve().is_relative_to(folder.resolve()):continue

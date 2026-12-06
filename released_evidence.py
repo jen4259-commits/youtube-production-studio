@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
-from research import reserve_muckrock_read, DocumentCloudClient
+from research import reserve_muckrock_read, DocumentCloudClient, MuckRockClient
 from source_research import USER_AGENT, RateLimitedError
 
 BASE = "https://www.muckrock.com/api_v2/"
@@ -15,15 +15,21 @@ MAX_PDF = 16 * 1024 * 1024
 VIDEO = {".mp4", ".mov", ".webm", ".mkv", ".m4v"}
 
 def _list(endpoint, params):
-    # Fixed official endpoints, no credentials, no redirect or paging fan-out.
+    # Fixed official endpoints, optional local credentials, no redirect or paging fan-out.
     if endpoint not in {"requests", "communications", "files"}:
         raise ValueError("Unknown MuckRock endpoint")
+    client=MuckRockClient()
+    headers={"Accept":"application/json", "User-Agent":USER_AGENT}
+    if client.access_token or (client.username and client.password):
+        headers["Authorization"]="Bearer "+client._get_access_token()
     reserve_muckrock_read()
     with requests.get(BASE + endpoint + "/", params={**params, "format":"json"},
-                      headers={"Accept":"application/json", "User-Agent":USER_AGENT},
+                      headers=headers,
                       timeout=(5,15), stream=True, allow_redirects=False) as response:
         if response.status_code == 429:
             raise RateLimitedError("MuckRock API rate-limited; stop this pass.")
+        if response.status_code == 401:
+            raise RuntimeError("MuckRock requires a valid local access token for "+endpoint+".")
         if response.status_code != 200:
             raise RuntimeError("MuckRock "+endpoint+" HTTP "+str(response.status_code))
         data = bytearray()

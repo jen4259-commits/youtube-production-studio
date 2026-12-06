@@ -4,8 +4,8 @@ from __future__ import annotations
 ENGINE_NAME = "CRUSH-d"
 STUDIO_NAME = "CRUSH-d Studio"
 COMPANY_NAME = "JiN-Xd Productions"
-TAGLINE = "Crushed, but never destroyed."
-SECONDARY_TAGLINE = "Born under pressure. Built to create."
+TAGLINE = "Born under pressure. Built without limits."
+SECONDARY_TAGLINE = "Crushed, but never destroyed."
 PALETTE = {
     "black": "#101017",
     "platinum": "#E8E3F4",
@@ -23,7 +23,10 @@ def identity():
         "tagline": TAGLINE,
         "secondary_tagline": SECONDARY_TAGLINE,
         "palette": dict(PALETTE),
-        "motifs": ["crushed diamonds", "subtle butterflies", "frosted glass"],
+        "motifs": ["faceted purple diamond", "scattered diamond fragments", "frosted glass"],
+        "wordmark": {"main": "CRUSH", "suffix": "-d", "main_finish": "metallic platinum", "suffix_color": PALETTE["purple"]},
+        "descriptor": "AUTONOMOUS CREATIVE ENGINE",
+        "personal_accent": "optional subtle butterfly, outside primary logo",
         "legacy_compatibility": {
             "cli": "diamond_cli.py",
             "service_id": "com.jinxd.studio.diamond.daily",

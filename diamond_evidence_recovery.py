@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import hashlib
 import json
+import re
 import shutil
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -124,3 +125,17 @@ def dispatch(args):
     if args.action=="evidence_fetch":return fetch_selected(args.output,str(payload["case"]),str(payload["request_id"]))
     if args.action=="evidence_import":return local_import(args.output,str(payload["case"]),str(payload["source_url"]),payload["paths"])
     raise ValueError("Unknown evidence action")
+
+def failed_source_links(errors):
+    """Extract only explicit HTTP(S) links from provider failure records."""
+    result=[]; seen=set()
+    for value in errors.values():
+        for raw in re.findall(r'https?://[^\s"<>\]]+',str(value)):
+            url=raw.rstrip(".,;)")
+            try:validate_url(url)
+            except ValueError:continue
+            if url in seen:continue
+            seen.add(url)
+            result.append({"label":"Manual recovery · "+str(urlsplit(url).hostname),"url":url})
+            if len(result)>=20:return result
+    return result

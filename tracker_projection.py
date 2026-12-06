@@ -13,10 +13,16 @@ from delivery_status import status
 
 def episode_id(project):
     ids=set()
+    pattern=r"(?i)\bEP\s*[-_]?\s*(\d{1,3})(?!\d)"
     for text in (project.name, project.case_info.get("episode_id",""),project.case_info.get("episode_name","")):
-        for match in re.findall(r"(?i)\bEP[-_ ]?(\d{1,3})(?!\d)",str(text)):
+        for match in re.findall(pattern,str(text)):
             if 1<=int(match)<=200:
                 ids.add(int(match))
+    # A case name may carry an explicit leading episode label, but a
+    # reference to a different episode inside the case title is not an ID.
+    match=re.match(pattern,str(project.case_info.get("case_name","")).strip())
+    if match and 1<=int(match[1])<=200:
+        ids.add(int(match[1]))
     if len(ids)!=1:
         raise ValueError("Project requires one unambiguous EP-01 through EP-200 identity.")
     return f"EP-{ids.pop():02d}"

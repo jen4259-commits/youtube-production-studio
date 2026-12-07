@@ -55,7 +55,7 @@ def dependency_manifest(project):
         refs=[sources[i] for i in s.get("source_ids",[]) if i in sources]
         row={"index":index,"scene_id":item.get("scene_id"),"timeline":item,
              "file":file_record,"source_ids":[x["id"] for x in refs],
-             "scene_sha256":stable(s),"source_metadata_sha256":stable(refs)}
+             "source_urls":[x["url"] for x in refs],"scene_sha256":stable(s),"source_metadata_sha256":stable(refs)}
         rows.append(dict(row,fingerprint=stable(row)))
     return {"rows":rows,"timeline_sha256":stable(rows),"publication_approved":False}
 
@@ -64,7 +64,7 @@ def affected(previous,current,changed_urls=()):
     changed=set(changed_urls)
     return [r["index"] for r in new if r["index"]>=len(old) or
         r["fingerprint"]!=old[r["index"]]["fingerprint"] or
-        ((r.get("file") or {}).get("source_url") in changed)]
+        ((r.get("file") or {}).get("source_url") in changed) or bool(set(r.get("source_urls",[])) & changed)]
 
 def private_package(project,master,validation,root):
     from delivery_metadata import build_metadata

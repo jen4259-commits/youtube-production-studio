@@ -82,6 +82,13 @@ class ReadinessTests(unittest.TestCase):
             self.assertFalse(assess({**report,"omitted_scene_ids":["scene_1"]}))
             self.assertFalse(assess({**report,"measured_media":{"duration":600}}))
             self.assertFalse(assess({**report,"render_validation":{}}))
+            source_first={**report,"status":"source_first_private_review_rendered",
+                          "caption_visibility":{"status":"sampled_visible"},"pending_host_visuals":0,
+                          "voiceover_visual_gaps":[]}
+            self.assertTrue(assess(source_first))
+            self.assertFalse(assess({**source_first,"caption_visibility":{}}))
+            self.assertFalse(assess({**source_first,"voiceover_visual_gaps":[{"scene_id":"gap"}]}))
+            self.assertFalse(assess({**source_first,"pending_host_visuals":1}))
 
 if __name__=="__main__":
     unittest.main()

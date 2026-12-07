@@ -172,7 +172,7 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
                     visual.update(match,voiceover_visual=True)
                     report["voiceover_visuals"].append({"scene_id":scene["id"],"turn":p["turn"],"part":p["part"],"kind":"illustrative_broll"})
                 else:
-                    visual.update(role="placeholder",hud={"title":"VOICEOVER VISUAL REQUIRED","text":"Private editable gap"})
+                    visual.update(role="placeholder",voiceover_visual_gap=True,hud={"title":"VOICEOVER VISUAL REQUIRED","text":"Private editable gap"})
                     report["voiceover_visual_gaps"].append({"scene_id":scene["id"],"turn":p["turn"],"part":p["part"]})
             visual["animation_requested"]=documentary_shot_requested(scene,duration)
             if use_illustration:
@@ -250,7 +250,7 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
     if not render_allowed:
         report["errors"].append("Live source recheck requires review; editable sequence preserved without rendering stale dialogue.")
         return report
-    if report["voiceover_visual_gaps"]:
+    if any(item.get("voiceover_visual_gap") for item in draft.timeline):
         report["status"]="voiceover_visuals_required"
         report["errors"].append("Source-linked visuals or appropriate B-roll needed for uncovered voiceover windows; animation is not required.")
         progress("Editable documentary saved; narration visual gaps require review.")

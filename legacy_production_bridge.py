@@ -86,13 +86,20 @@ def preflight():
     voice_python=runtime/"voice"/"bin"/"python"
     whisper_python=Path(os.getenv("JINXD_FASTER_WHISPER_PYTHON",str(runtime/"whisper"/"bin"/"python"))).expanduser()
     samples={role:host/file for role,file in {
-        "karma":"Karma_Voice_Sample 2.wav","justice":"justice_sample 2.wav","anon":"anon_clean.wav"}.items()}
+        "karma":"Karma_Voice_Sample 2.wav","anon":"anon_clean.wav"}.items()}
+    justice_error=None
+    try:
+        from crushd_voice_identity import load_justice
+        samples["justice"]=load_justice()[0]
+    except (OSError,ValueError,KeyError,TypeError) as exc:
+        justice_error=str(exc)
     return {"scripts":str(folder),"library":str(root),"tools":tools,
+            "justice_voice_reference_error":justice_error,
             "voice_python":str(voice_python),"voice_runtime_present":voice_python.is_file(),
             "whisper_python":str(whisper_python),"whisper_runtime_present":whisper_python.is_file(),
             "host_media_present":host.is_dir(),
             "voice_samples":{role:str(path) for role,path in samples.items()},
-            "voice_samples_present":{role:path.is_file() for role,path in samples.items()},
+            "voice_samples_present":{**{role:path.is_file() for role,path in samples.items()},"justice":justice_error is None},
             "free_disk_gb":round(shutil.disk_usage(folder).free/1e9,2),
             "legacy_sha256":{name:file_hash(folder/name) for name in REQUIRED},
             "publication":"disabled","paid_services":"disabled"}

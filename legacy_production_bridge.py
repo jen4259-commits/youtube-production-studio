@@ -141,7 +141,7 @@ def discovery(project, agent, source_engine, progress):
     # general keyword slate. Keep only explicit title matches as unverified leads.
     progress("Searching public records and media registries for "+subject)
     try:
-        report=asyncio.run(search_evidence(source_engine,subject,expanded=True,rows=3,progress=progress))
+        report=asyncio.run(search_evidence(source_engine,subject,expanded=True,rows=3,progress=progress,legal=fresh))
         for name,error in report.provider_errors.items():
             progress("Research provider "+name+": "+str(error)[:150])
         known={x["url"] for x in project.sources}

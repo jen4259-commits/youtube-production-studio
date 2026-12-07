@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 def prepare_source_edit(project, plan, media, destination):
     from project_manager import Project
-    from subtitles import build_subtitles
+    from subtitles import format_time, parse_srt
     root=Path(destination)
     if root.exists():raise FileExistsError(str(root))
     if plan.get("private_only") is not True or plan.get("publication_approved") is not False:
@@ -54,15 +54,20 @@ def prepare_source_edit(project, plan, media, destination):
                               "source_start":start,"mute_source":False,
                               "hud":{"title":"SOURCE EXCERPT · PRIVATE REVIEW","text":urlsplit(url).hostname or "Source pending review"}})
         for cue in cut.get("transcript_cues",[]):
-            if cue["start"]>=start and cue["end"]<=end and cue["end"]>cue["start"]:
-                captions.append({"timeline_start":cursor+cue["start"]-start,"duration":cue["end"]-cue["start"],"text":cue["text"]})
+            left=max(start,float(cue["start"]));right=min(end,float(cue["end"]))
+            if right-left>.001 and str(cue["text"]).strip():
+                captions.append({"start":cursor+left-start,"end":cursor+right-start,"text":cue["text"]})
         chapters.append({"id":index,"source_path":path,"source_sha256":row["sha256"],
                          "timeline_start":cursor,"duration":duration,"source_start":start,
                          "requires_visual_review":True,"transcript_cue_count":len(cut.get("transcript_cues",[])),
                          "bridge_status":"not_written","source_audio_policy":"preserve"})
         cursor+=duration
     edit.save()
-    if captions:build_subtitles(sorted(captions,key=lambda c:c["timeline_start"]),str(root))
+    if captions:
+        ordered=sorted(captions,key=lambda c:(c["start"],c["end"]))
+        srt="".join(f"{i}\n{format_time(c['start'])} --> {format_time(c['end'])}\n{c['text'].strip()}\n\n" for i,c in enumerate(ordered,1))
+        parse_srt(srt)
+        (root/"captions.srt").write_text(srt,encoding="utf-8")
     receipt={"status":"editable_source_sequence","private_only":True,"publication_approved":False,
              "project":str(root),"source_seconds":cursor,"chapters":chapters,
              "caption_cue_count":len(captions),"host_bridge_status":"pending",

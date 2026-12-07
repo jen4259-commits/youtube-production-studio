@@ -7,10 +7,10 @@ The worker runs in the restored Colab runtime using the same folder, approved
 preset and the measured frame rate of an approved test render.
 
 - The pinned wardrobe set must include the approved reference stills for each host.
-- Exact generated voice parts up to 12 seconds are staged with checksums, episode,
-  scene, turn, speaker, direction and reference. Long parts are reported, not cut off.
+- Exact generated voice parts of any positive measured duration are staged with checksums, episode,
+  scene, turn, speaker, direction and reference. No automatic truncation; runtime failures are reported.
 - The existing private production render does not wait for the animation worker.
-- The worker processes one pending job per invocation and saves a private review
+- The worker processes a bounded batch of pending jobs per invocation and saves a private review
   MP4, log and receipt. Source audio remains in V13; do not duplicate it.
 - Returned footage must be reviewed for identity, outfit, eye line, lip sync and
   duration before editor placement. A separate return command now places reviewed
@@ -83,3 +83,30 @@ Colab worker is not yet that worker. These requirements remain open.
 A local isolated FFmpeg smoke test of the same neutral silhouette and zoompan
 settings produced a silent 1920x1080, 30 fps, 90-frame, 3-second MP4 and decoded
 successfully. That is not a Mac/Colab integration test or a full episode test.
+
+## Independent animation access (required architecture)
+
+CrUsH-3d is a standalone engine, not embedded permanently inside V13.6.
+The existing private Drive Animation_Studio_V2.py, approved preset, checkpoints,
+LoRAs and finished animations are preserved unchanged. The saved V2 script was
+previously reported as capped at 12 seconds; its current contents could not be
+retrieved from Drive in this pass. The 31.45-second input was tested as an
+8-second excerpt; a full-length render has not been confirmed.
+
+The new independent entry point `crushd_standalone_animation.py` prepares an
+animation with a user-selected reference image, audio and direction without
+requiring a V13 episode. Omitting --seconds requests the entire recording.
+Full mode has no fixed application-level duration cap. GPU memory, model
+sliding-window support, free runtime availability and storage remain real
+limits. The existing approved worker is reused, not a paid API. The worker
+now accepts any positive finite measured duration, with an optional explicit
+runtime bound (--max-seconds for the documentary queue). Long output must be
+validated against its audio duration. No long GPU render was executed here.
+
+The separate --mini mode restricts requested duration to 30 seconds and uses
+its own Detective_Mini_Jobs directory. It is a backend entry point intended
+for the Detective Terminal evidence-to-clip UI, not a deployed UI integration.
+Full mode writes Standalone_Jobs; V13 writes Director_Queue. Neither owns or
+restricts the other. The legacy paid LTX desktop adapter has its own provider
+limits and is not the standalone free engine. Do not overwrite the existing
+working Colab notebook/script until compatibility is tested.

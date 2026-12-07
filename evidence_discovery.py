@@ -55,7 +55,7 @@ def lanes_for(query, expanded=True):
     lanes.append(("news_context",query,("recent_news",)))
     return lanes
 
-async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None):
+async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None, legal=False):
     """Run each lane even if another succeeds; use existing no-key providers.
 
     Explicit user filters are evaluated on every accepted record. Provider
@@ -65,7 +65,17 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
     rule=SearchQuery(query)
     report=ResearchReport(query=query)
     by_url={}
-    for lane,term,providers in lanes_for(query,expanded):
+    lanes=lanes_for(query,expanded)
+    if legal:
+        from public_collections import optional_provider_status
+        enabled=optional_provider_status()
+        legal_providers=("documentcloud","recent_news")+(("courtlistener",) if enabled.get("courtlistener") else ())
+        lanes.extend([
+            ("defense_records",query+" defense counsel motion brief argument",legal_providers),
+            ("prosecution_records",query+" prosecution response court ruling",legal_providers),
+            ("legal_status",query+" judgment sentence appeal latest ruling",legal_providers),
+        ])
+    for lane,term,providers in lanes:
         if progress:progress(f"Searching {lane.replace('_',' ')} · {query}")
         try:
             result=await engine.research_topic(term,providers=list(providers),rows_per_provider=rows)

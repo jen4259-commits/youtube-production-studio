@@ -17,9 +17,9 @@ def normalize_episode(value):
 
 def resolve(episode, library, repo_root=REPO_ROOT):
     episode = normalize_episode(episode)
-    base = Path(library) / CATALOG_DIR
+    bases = [Path(library) / CATALOG_DIR, Path(library) / "01_Episodes_Master_EP101-EP200"]
     folders = []
-    for path in sorted(base.glob("EP-*")):
+    for path in sorted(p for base in bases for p in base.glob("EP-*")):
         if not path.is_dir() or path.is_symlink():
             continue
         match = re.match(r"EP-(\d{1,3})(?:_|$)", path.name)
@@ -49,7 +49,7 @@ def batch_arguments(assignment, case, plan_only=False):
     def normalized(value):
         return " ".join(re.findall(r"[^\W_]+", value.casefold()))
     identity = normalized(assignment["blueprint_title"] or " ".join(assignment["local_folders"]))
-    if " " + normalized(case) + " " not in " " + identity + " ":
+    if len(normalized(case).split()) < 2 or " " + normalized(case) + " " not in " " + identity + " ":
         raise ValueError("The supplied case does not match the assignment title; reconcile the catalog first.")
     args = ["--episode", assignment["episode"], "--case", case, "--fresh-assignment"]
     if plan_only:

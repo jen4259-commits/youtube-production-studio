@@ -173,7 +173,7 @@ def run_job(folder, engine, preset, fps, *, max_seconds=None):
             if abs(duration - float(job["duration"])) > 0.15 or not duration_allowed(duration, None if max_seconds is None else max_seconds + .02):
                 raise ValueError("Measured audio differs from queued timing")
             frames = frame_count(duration, fps)
-            config.update(image_start=str(image), image_refs=str(image), audio_guide=str(wav),
+            config.update(image_start=str(image), image_refs=[str(image)], audio_guide=str(wav),
                           video_length=frames, sliding_window_size=81, prompt=job["prompt"])
             settings = work / "animation.json"
             atomic_json(settings, config)

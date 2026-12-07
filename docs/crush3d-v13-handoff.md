@@ -54,13 +54,12 @@ The tests and GPU worker have not been executed in the actual studio runtime.
 
 ## Independent production blocker
 
-The existing source-first batch route deliberately stops after saving its
-historical evidence timeline if recovered cuts exist. It has not yet been
-connected to its dialogue/host assembly. This branch does not remove that
-safeguard or substitute the rejected narration-first format. Connecting the
-source-first evidence chapters to fresh source-grounded host bridges is a
-separate required production milestone. No full episode has been rendered
-or published by this integration.
+The source-first batch route now proceeds from the saved evidence timeline
+to source-linked measured host bridges and a private rough cut, when
+freshness checks allow. Missing animated performances are labeled private
+stand-ins. The legacy narration-first format is not substituted for a
+fresh assignment with no qualifying original-recording candidates. The
+full Mac render, editorial acceptance and GPU tests remain pending.
 
 ## Source-linked visual fallback
 
@@ -110,3 +109,24 @@ Full mode writes Standalone_Jobs; V13 writes Director_Queue. Neither owns or
 restricts the other. The legacy paid LTX desktop adapter has its own provider
 limits and is not the standalone free engine. Do not overwrite the existing
 working Colab notebook/script until compatibility is tested.
+
+## Finishing and operations status
+
+Private source-first render now invokes the finishing package, which binds
+the exact video hash, measured technical QC, captions, asset and scene
+fingerprints, caption privacy leads, review template and derivative plans.
+It does not perform face/plate recognition or clear privacy, export final
+derivatives or authorize release. The legal desk provides all fourteen
+review lanes, exact retrieved-text offsets, five segment candidates and
+additional acquisition lanes for defense, prosecution and status records.
+It does not independently verify legal claims. The local operations
+SQLite queue and runner support private assignment deduplication, priority,
+pause, a single live lease and held expired jobs. No continuous scheduler
+or external department actions are activated by these additions.
+
+The integration branch's existing regression workflow completed 302 tests
+successfully on commit ab8372fea1a8fd09e0756ca14e9dc9e6779f2907 (run
+47781942103). Later queue and catalog changes require their own run.
+A Linux unit test is not a Mac Swift, MLX or Colab GPU acceptance test.
+Current installed Swift launcher sources are still not available here.
+No full episode or final public release was produced by these changes.

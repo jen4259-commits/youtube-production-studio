@@ -1133,6 +1133,18 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             from diamond_dialogue_polish import polish_voice_parts
             parts,report["narration_polish"]=polish_voice_parts(parts,work/"polished_voices",progress)
             checkpoint()
+        # Optional shared-drive animation queue; evidence-first rendering continues
+        # even when the Colab worker is offline or no approved stills exist.
+        shared_root=os.environ.get("CRUSH3D_SHARED_ROOT")
+        if shared_root:
+            try:
+                from crushd_animation_handoff import export_jobs
+                report["crush3d_handoff"]=export_jobs(project,parts,shared_root)
+                progress("Crush 3D handoff · "+report["crush3d_handoff"]["status"])
+            except Exception as exc:
+                report["crush3d_handoff"]={"status":"queue_error","error":str(exc)}
+                progress("Crush 3D queue unavailable; continuing the existing private edit.")
+            checkpoint()
         report["stage"]="private_render";checkpoint()
         if shutil.disk_usage(work).free<15_000_000_000:
             raise RuntimeError("15 GB reserve reached before render; no files deleted.")

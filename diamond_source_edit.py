@@ -36,6 +36,8 @@ def prepare_source_edit(project, plan, media, destination):
                     "private_review_only":True,"publication_hold":True,"managed_newsroom":True,
                     "partial_private_review":True,"captions_reviewed":False,"source_first_edit":True,
                     "source_plan_sha256":plan.get("plan_sha256"),"editorial_review_required":True}
+    if project.case_info.get("wardrobe") is not None:
+        edit.case_info["wardrobe"]=project.case_info["wardrobe"]
     edit.sources=[dict(s,verified=False) for s in project.sources]
     cursor=0.;assets={};captions=[];chapters=[]
     for index,(cut,row,path,start,end) in enumerate(validated,1):

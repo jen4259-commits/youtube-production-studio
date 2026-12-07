@@ -1193,7 +1193,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
         if edit:
             from crushd_source_first_assembly import build as build_source_first
             render_allowed=not fresh_assignment or report.get("pre_render_source_recheck",{}).get("status")=="retrieved_text_unchanged"
-            result=build_source_first(project,config,edit,parts,work,progress,render_allowed=render_allowed)
+            result=build_source_first(project,config,edit,parts,work,progress,render_allowed=render_allowed,records=records)
             report["directed_source_first_edit"]=result
         else:
             result=build_private(project,config,report["media"],records,parts,work,progress)

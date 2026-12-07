@@ -960,6 +960,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
+        edit=None
         if project.case_info.get("local_first_batch") or plan_only:
             report["stage"]="source_first_planning";checkpoint()
             from diamond_legacy_timeline import plan
@@ -993,24 +994,24 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 return report
             if fresh_assignment and not source_plan["selected_cuts"]:
                 raise RuntimeError("No newly acquired original-recording candidates with usable transcripts. Historical footage is not a substitute; private assignment held.")
-            if source_plan["selected_cuts"]:
-                # Until the source-first assembly consumes this exact plan,
-                # never silently fall back to the rejected narration-first cut.
-                raise RuntimeError("Recovered source-first timeline saved; legacy narration-first assembly disabled for this plan pending timeline integration.")
+            if source_plan["selected_cuts"] and not edit:
+                raise RuntimeError("Source-first plan could not be converted into an editable sequence.")
         if (redraft or not project.scenes) and (project.case_info.get("local_first_batch") or local_sources or use_local):
             report["stage"]="case_documentary_draft";checkpoint()
             from source_research import ResearchSource
             known={r["url"]:r["id"] for r in project.sources}
-            sources=list(local_sources)
+            sources=[] if fresh_assignment else list(local_sources)
             seen={r.url for r in sources}
+            historical_urls={r["url"] for r in local_exhibits} if fresh_assignment else set()
             for row in records:
-                if row["url"] in seen or not row.get("content","").strip():continue
+                if row["url"] in historical_urls or row["url"] in seen or not row.get("content","").strip():continue
                 source=ResearchSource.from_search_result(row);source.content=row["content"]
                 if source.url not in known:continue
                 sources.append(source);seen.add(source.url)
             for row in report["media"]:
                 # Unprovenance catalog footage can be used as a candidate visual,
                 # but it must not create a fictional public source or citation.
+                if fresh_assignment and not row.get("discovery_lane"):continue
                 if not row.get("url") or not row.get("cues") or row["url"] in seen:continue
                 if row["url"] not in known:
                     known[row["url"]]=project.add_source(row["title"],row["url"],source_type="machine_transcript",notes="Unverified candidate recording.")["id"]
@@ -1166,11 +1167,16 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             if row["duration"]-row["render_duration"]>.001:
                 progress("Aligning clip boundary to renderer duration · "+Path(row["path"]).name)
         checkpoint()
-        result=build_private(project,config,report["media"],records,parts,work,progress)
+        if edit:
+            from crushd_source_first_assembly import build as build_source_first
+            result=build_source_first(project,config,edit,parts,work,progress)
+            report["directed_source_first_edit"]=result
+        else:
+            result=build_private(project,config,report["media"],records,parts,work,progress)
         report.update(status=result["status"],evidence_playback_seconds=result.get("evidence_playback_seconds"),untranscribed_visual_candidates=result.get("untranscribed_visual_candidates",[]),signature_opening_plan=result.get("signature_opening_plan"),scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])
         if result.get("output"):
-            caption_path=work/"review"/"captions.srt"
+            caption_path=Path(result.get("project") or work/"review")/"captions.srt"
             try:
                 from subtitles import parse_srt
                 cues=parse_srt(caption_path.read_text(encoding="utf-8"))

@@ -589,6 +589,11 @@ def record_visuals(scene, records, project, engine, folder, needed, used_records
 def synthesize(project, config, voices, progress):
     role_files={k:Path(v) for k,v in config["voice_samples"].items()}
     needed={t["speaker"] for s in project.scenes for t in s.get("dialogue",[])}
+    justice=None
+    if "justice" in needed:
+        from crushd_voice_identity import load_justice
+        justice=load_justice()
+        role_files["justice"]=justice[0]
     for role in needed:
         if role not in role_files or not role_files[role].is_file():
             raise FileNotFoundError("Approved original voice sample missing: "+role)
@@ -600,6 +605,7 @@ def synthesize(project, config, voices, progress):
     folder=project.root/"auto_voice_cache"
     folder.mkdir(exist_ok=True)
     sample_hashes={role:file_hash(role_files[role]) for role in needed}
+    if justice:sample_hashes["justice"]=justice[2]
     jobs=[]; parts=[]
     for scene in project.scenes:
         for t,turn in enumerate(scene.get("dialogue",[]),1):
@@ -614,9 +620,17 @@ def synthesize(project, config, voices, progress):
     progress(f"Generating {len(jobs)} exact host voice parts using original local MLX engine.")
     prior={key:os.environ.get(key) for key in ("HF_HUB_OFFLINE","TRANSFORMERS_OFFLINE","JINXD_TTS_PROVIDER")}
     os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",JINXD_TTS_PROVIDER="local")
+    resolver=getattr(voices,"_resolve_sample_and_ref",None)
     try:
+        if justice:
+            if not callable(resolver):raise RuntimeError("Original voice runtime has no approved-reference resolver.")
+            def resolve_role(role):
+                if role=="justice":return justice[0],justice[1]
+                return resolver(role)
+            voices._resolve_sample_and_ref=resolve_role
         voices.generate_batch_clones(jobs)
     finally:
+        if justice and callable(resolver):voices._resolve_sample_and_ref=resolver
         for k,v in prior.items():
             if v is None:os.environ.pop(k,None)
             else:os.environ[k]=v

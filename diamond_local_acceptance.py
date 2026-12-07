@@ -15,8 +15,16 @@ def assess(report, target=1800):
     media=report.get("measured_media") or {}
     validation=report.get("render_validation") or {}
     omitted=report.get("omitted_scene_ids") or []
+    # Source-first reviews need actual sampled caption visibility and no missing visuals.
+    state=report.get("status")
+    acceptable=(state=="private_review_rendered" or (
+        state=="source_first_private_review_rendered"
+        and report.get("caption_visibility",{}).get("status")=="sampled_visible"
+        and report.get("pending_host_visuals")==0
+        and not report.get("voiceover_visual_gaps")
+    ))
     # Do not promote a research cut. This checks technical completion only.
-    return (report.get("status")=="private_review_rendered"
+    return (acceptable
             and float(media.get("duration",0)) >= target-1
             and not omitted and validation.get("status")=="decoded"
             and bool(validation.get("sha256")) and not validation.get("warnings")

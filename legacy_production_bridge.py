@@ -816,7 +816,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
     return report
 
-def build(project_root, progress=print, *, polish=False, redraft=False, plan_only=False):
+def build(project_root, progress=print, *, polish=False, redraft=False, plan_only=False, resume_acquisition=None):
     project=Project.load(str(project_root))
     fast_mode = project.case_info.get("production_mode") == "fast"
     if not project.scenes and not fast_mode and not project.case_info.get("local_first_batch"):raise ValueError("Draft the chosen case before building its media.")
@@ -872,85 +872,95 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
         known_urls={s.url for s in local_sources}
         local_sources.extend(s for s in cached_sources if s.url not in known_urls)
         local_exhibits.extend(r for r in cached_exhibits if r["url"] not in known_urls)
-        for candidate in project.case_info.get("local_video_candidates",[]):
-            try:
-                path=Path(candidate["path"]);info=probe_video(path)
-                row={**candidate,"duration":info["duration"],"has_audio":info.get("has_audio"),"sha256":file_hash(path)}
-                progress("Reusing existing case footage · "+path.name)
-                row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
-                report["media"].append(row);checkpoint()
-            except Exception as exc:report["errors"].append("Local footage: "+str(exc)[:300])
-        local_only=bool(project.case_info.get("local_only"))
-        use_local=bool(report["media"])
-        if local_only or (use_local and not fresh_assignment):
-            leads=[];records=local_exhibits
-            progress("Local-first pass · skipping new footage downloads.")
-            # For normal studio builds, fill a missing text record without
-            # re-downloading video that is already present. Batch --local-only
-            # never performs this lookup.
-            if use_local and not local_only and not local_sources:
-                with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
-                    from diamond_case_inputs import case_match
-                    known={r["url"]:r for r in project.sources}
-                    for row in list(project.sources)[:12]:
-                        url=row["url"]
-                        if urlsplit(url).hostname in {"youtube.com","www.youtube.com","youtu.be","vimeo.com"} or urlsplit(url).path.lower().endswith(VIDEO_SUFFIXES):continue
-                        try:
-                            src=engine.fetch(url)
-                            if not src.content.strip() or not (case_match(subject,src.title) or case_match(subject,src.content)):continue
-                            row["title"]=src.title
-                            row["publisher"]=src.publisher
-                            local_sources.append(src)
-                            records.append({"url":url,"title":src.title,"publisher":src.publisher,"content":src.content[:18000],"image_leads":[],"evidence_kind":evidence_kind(src)})
-                        except Exception as exc:report["errors"].append("Blueprint record: "+str(exc)[:250])
-                        if len(local_sources)>=3:break
-                    if not local_sources:
-                        found=asyncio.run(search_evidence(engine,subject,expanded=False,rows=2,progress=progress))
-                        for src in found.sources:
-                            if not src.content.strip() or not (case_match(subject,src.title) or case_match(subject,src.content)):continue
-                            if src.url not in known:
-                                known[src.url]=project.add_source(src.title,src.url,publisher=src.publisher,source_type=src.source_type,notes="Candidate missing case record.")
-                            local_sources.append(src)
-                            records.append({"url":src.url,"title":src.title,"publisher":src.publisher,"content":src.content[:18000],"image_leads":[],"evidence_kind":evidence_kind(src)})
-                            if len(local_sources)>=3:break
-                    project.save()
+        if resume_acquisition:
+            from crushd_resume_acquisition import recover
+            report["media"],records,snapshot=recover(project,resume_acquisition,work,progress)
+            report["source_snapshot"]=str(snapshot)
+            report["case_status_verified"]=False
+            report["reused_acquisition"]=str(resume_acquisition)
+            local_only=False
+            use_local=bool(report["media"])
+            checkpoint()
         else:
-            with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3", cache_ttl_seconds=0 if fresh_assignment else 86400) as engine:
-                # Selected-case public API evidence only; separate attachments from
-                # claims and preserve bytes/checksums without granting release rights.
+            for candidate in project.case_info.get("local_video_candidates",[]):
                 try:
-                    from released_evidence import collect
-                    report["released_evidence"]=collect(project,subject_name(project),relevant_title,engine,work,progress)
-                    report["errors"].extend(report["released_evidence"]["errors"])
-                except Exception as exc:
-                    report["errors"].append("Public API evidence: "+str(exc)[:350])
-                checkpoint()
-                leads,records=(fast_discovery if fast_mode and not fresh_assignment else discovery)(project,agent,engine,progress)
-                if fresh_assignment:
-                    from crushd_source_freshness import capture,write_new
-                    snapshot=capture(subject,records,report["errors"])
-                    snapshot_path=work/"fresh_source_snapshot.json"
-                    write_new(snapshot_path,snapshot)
-                    report["source_snapshot"]=str(snapshot_path)
-                    report["case_status_verified"]=False
-                records=local_exhibits+[r for r in records if r["url"] not in {x["url"] for x in local_exhibits}]
-                report["leads"]=leads
-                report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
-                project.save()
-                checkpoint()
-                for index,lead in enumerate(leads,1):
-                    progress(f"Acquiring public research source {index}/{len(leads)} · "+lead["title"][:100])
+                    path=Path(candidate["path"]);info=probe_video(path)
+                    row={**candidate,"duration":info["duration"],"has_audio":info.get("has_audio"),"sha256":file_hash(path)}
+                    progress("Reusing existing case footage · "+path.name)
+                    row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
+                    report["media"].append(row);checkpoint()
+                except Exception as exc:report["errors"].append("Local footage: "+str(exc)[:300])
+            local_only=bool(project.case_info.get("local_only"))
+            use_local=bool(report["media"])
+            if local_only or (use_local and not fresh_assignment):
+                leads=[];records=local_exhibits
+                progress("Local-first pass · skipping new footage downloads.")
+                # For normal studio builds, fill a missing text record without
+                # re-downloading video that is already present. Batch --local-only
+                # never performs this lookup.
+                if use_local and not local_only and not local_sources:
+                    with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3") as engine:
+                        from diamond_case_inputs import case_match
+                        known={r["url"]:r for r in project.sources}
+                        for row in list(project.sources)[:12]:
+                            url=row["url"]
+                            if urlsplit(url).hostname in {"youtube.com","www.youtube.com","youtu.be","vimeo.com"} or urlsplit(url).path.lower().endswith(VIDEO_SUFFIXES):continue
+                            try:
+                                src=engine.fetch(url)
+                                if not src.content.strip() or not (case_match(subject,src.title) or case_match(subject,src.content)):continue
+                                row["title"]=src.title
+                                row["publisher"]=src.publisher
+                                local_sources.append(src)
+                                records.append({"url":url,"title":src.title,"publisher":src.publisher,"content":src.content[:18000],"image_leads":[],"evidence_kind":evidence_kind(src)})
+                            except Exception as exc:report["errors"].append("Blueprint record: "+str(exc)[:250])
+                            if len(local_sources)>=3:break
+                        if not local_sources:
+                            found=asyncio.run(search_evidence(engine,subject,expanded=False,rows=2,progress=progress))
+                            for src in found.sources:
+                                if not src.content.strip() or not (case_match(subject,src.title) or case_match(subject,src.content)):continue
+                                if src.url not in known:
+                                    known[src.url]=project.add_source(src.title,src.url,publisher=src.publisher,source_type=src.source_type,notes="Candidate missing case record.")
+                                local_sources.append(src)
+                                records.append({"url":src.url,"title":src.title,"publisher":src.publisher,"content":src.content[:18000],"image_leads":[],"evidence_kind":evidence_kind(src)})
+                                if len(local_sources)>=3:break
+                        project.save()
+            else:
+                with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3", cache_ttl_seconds=0 if fresh_assignment else 86400) as engine:
+                    # Selected-case public API evidence only; separate attachments from
+                    # claims and preserve bytes/checksums without granting release rights.
                     try:
-                        if shutil.disk_usage(work).free<15_000_000_000+MAX_BYTES:
-                            raise RuntimeError("15 GB disk reserve; new media download deferred.")
-                        path,info=acquired_clip(lead,cache,runtime,engine)
-                        row={**lead,"path":str(path),"duration":info["duration"],"has_audio":info.get("has_audio"),"sha256":file_hash(path)}
-                        report["media"].append(row);checkpoint()
-                        progress("Transcribing retrieved source · "+path.name)
-                        row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
-                        checkpoint()
+                        from released_evidence import collect
+                        report["released_evidence"]=collect(project,subject_name(project),relevant_title,engine,work,progress)
+                        report["errors"].extend(report["released_evidence"]["errors"])
                     except Exception as exc:
-                        report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
+                        report["errors"].append("Public API evidence: "+str(exc)[:350])
+                    checkpoint()
+                    leads,records=(fast_discovery if fast_mode and not fresh_assignment else discovery)(project,agent,engine,progress)
+                    if fresh_assignment:
+                        from crushd_source_freshness import capture,write_new
+                        snapshot=capture(subject,records,report["errors"])
+                        snapshot_path=work/"fresh_source_snapshot.json"
+                        write_new(snapshot_path,snapshot)
+                        report["source_snapshot"]=str(snapshot_path)
+                        report["case_status_verified"]=False
+                    records=local_exhibits+[r for r in records if r["url"] not in {x["url"] for x in local_exhibits}]
+                    report["leads"]=leads
+                    report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
+                    project.save()
+                    checkpoint()
+                    for index,lead in enumerate(leads,1):
+                        progress(f"Acquiring public research source {index}/{len(leads)} · "+lead["title"][:100])
+                        try:
+                            if shutil.disk_usage(work).free<15_000_000_000+MAX_BYTES:
+                                raise RuntimeError("15 GB disk reserve; new media download deferred.")
+                            path,info=acquired_clip(lead,cache,runtime,engine)
+                            row={**lead,"path":str(path),"duration":info["duration"],"has_audio":info.get("has_audio"),"sha256":file_hash(path)}
+                            report["media"].append(row);checkpoint()
+                            progress("Transcribing retrieved source · "+path.name)
+                            row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
+                            checkpoint()
+                        except Exception as exc:
+                            report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
         from crushd_evidence_inventory import inventory
         evidence_inventory=inventory(report["media"])
         inventory_path=work/"evidence_inventory.json"

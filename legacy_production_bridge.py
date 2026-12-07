@@ -1040,9 +1040,14 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             for scene in scenes:
                 urls=scene["source_urls"]
                 if not urls or any(u not in known for u in urls):continue
-                project.add_scene(scene["title"],scene["duration"],dialogue=scene["dialogue"],
+                saved=project.add_scene(scene["title"],scene["duration"],dialogue=scene["dialogue"],
                     source_ids=[known[u] for u in urls],cue=scene.get("cue",""),notes=scene.get("notes",""),
                     section_type=scene["section_type"])
+                saved["direction"]=scene["direction"]
+            from crushd_show_direction import episode_direction_audit
+            direction_audit=episode_direction_audit(project.scenes)
+            save_json(work/"show_direction.json",{"audit":direction_audit,"scenes":[{"scene_id":scene["id"],"direction":scene.get("direction")} for scene in project.scenes]})
+            report["show_direction"]=str(work/"show_direction.json")
             project.script="\n\n".join("\n".join(t["speaker"].title()+": "+t["text"] for t in scene["dialogue"]) for scene in project.scenes)
             project.save()
             if not project.scenes:raise ValueError("No source-bound scenes generated.")

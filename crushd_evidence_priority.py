@@ -1,0 +1,50 @@
+"""Classify research leads conservatively; never treat a title as verified evidence."""
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+PATTERNS={
+    "bodycam":r"\b(?:body[ -]?(?:cam(?:era)?|worn)|bwc)\b",
+    "dashcam":r"\b(?:dash[ -]?cam(?:era)?|in.car camera)\b",
+    "surveillance":r"\b(?:surveillance|cctv|booking(?: room)? (?:video|footage|camera)|security camera)\b",
+    "witness":r"\b(?:bystander|witness video|citizen recording|cell[ -]?phone video|civilian recording)\b",
+    "emergency":r"\b(?:9[ -]?1[ -]?1|emergency call|dispatch audio|radio traffic|dispatch recording)\b",
+    "interview":r"\b(?:interrogation|recorded interview|police interview)\b",
+    "court":r"\b(?:court hearing|trial recording|court recording|courtroom footage|sentencing hearing)\b",
+    "record":r"\b(?:court transcript|court order|judgment|complaint|affidavit|incident report|use.of.force report|docket|motion|plea agreement|court filing)\b",
+}
+PRIMARY=tuple(k for k in PATTERNS if k!="record")
+EDITED=re.compile(r"\b(?:news report|news at |compilation|reaction|commentary|podcast|highlights|explained|recap|news package)\b",re.I)
+PRESS=re.compile(r"\b(?:press conference|news conference|media briefing|press briefing|official video statement)\b",re.I)
+def category(row):
+    label=str(row.get("title",""))+" "+Path(str(row.get("path",""))).name
+    if EDITED.search(label):return "edited_context"
+    if PRESS.search(label):return "press_context"
+    for key,pattern in PATTERNS.items():
+        if re.search(pattern,label,re.I):return key
+    return "unclassified"
+
+def repository_rank(row):
+    host=(urlsplit(str(row.get("parent_source") or row.get("url",""))).hostname or "").lower()
+    for i,domain in enumerate(("muckrock.com","archive.org","documentcloud.org")):
+        if host==domain or host.endswith("."+domain):return i
+    if host.endswith((".gov",".mil")):return 3
+    return 4
+
+def media_leads(rows,limit=12):
+    """Reserve slots across primary categories; no automatic press/news downloads."""
+    buckets={k:[] for k in PRIMARY}
+    for row in sorted(rows,key=repository_rank):
+        kind=category(row)
+        if kind in buckets:buckets[kind].append(row)
+    out=[]
+    while any(buckets.values()) and len(out)<limit:
+        for kind in PRIMARY:
+            if buckets[kind] and len(out)<limit:
+                out.append(buckets[kind].pop(0))
+    return out
+
+def coverage(media,records):
+    rows=list(media)+list(records)
+    return {kind:{"status":"candidate_found" if any(category(r)==kind for r in rows) else "not_found_or_not_released",
+                  "verified":False} for kind in PATTERNS}

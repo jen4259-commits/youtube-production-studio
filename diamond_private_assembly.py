@@ -26,8 +26,8 @@ def assemble(source, original, host, dest, scene_packet=None):
     evidence=Project.load(str(source));parent=Project.load(str(original))
     if not all(evidence.case_info.get(k) is True for k in ("source_first_edit","private_review_only","publication_hold")):
         raise ValueError("Expected private source edit.")
-    if not all(parent.case_info.get(k) is True for k in ("local_only","private_review_only","publication_hold","local_first_batch")):
-        raise ValueError("Expected original private workspace.")
+    if not all(parent.case_info.get(k) is True for k in ("private_review_only","publication_hold","local_first_batch")) or not (parent.case_info.get("local_only") is True or parent.case_info.get("fresh_assignment") is True):
+        raise ValueError("Expected original private workspace or fresh assignment.")
     for k in ("episode","case_name"):
         if not evidence.case_info.get(k) or evidence.case_info[k]!=parent.case_info.get(k):raise ValueError("Case identity mismatch.")
     ffmpeg=shutil.which("ffmpeg")
@@ -67,7 +67,7 @@ def assemble(source, original, host, dest, scene_packet=None):
         raise ValueError("Editorial insert cannot duplicate original evidence or opening.")
     if dest.exists():raise FileExistsError(dest)
     review=Project(evidence.name+"_private_assembly",str(dest),target_duration=TARGET_SECONDS)
-    review.case_info={**evidence.case_info,"local_only":True,"publication_hold":True,"private_review_only":True,"partial_private_review":True,"signature_split_opening":True,"captions_reviewed":False}
+    review.case_info={**evidence.case_info,"local_only":parent.case_info.get("local_only") is True,"publication_hold":True,"private_review_only":True,"partial_private_review":True,"signature_split_opening":True,"captions_reviewed":False}
     review.sources=evidence.sources
     cursor=0.;cues=[]
     def host_clip(path,start,end,transcript=(),warning=False,fade=0.):

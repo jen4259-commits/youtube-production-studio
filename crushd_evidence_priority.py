@@ -48,3 +48,22 @@ def coverage(media,records):
     rows=list(media)+list(records)
     return {kind:{"status":"candidate_found" if any(category(r)==kind for r in rows) else "not_found_or_not_released",
                   "verified":False} for kind in PATTERNS}
+
+def audit_selected_cuts(cuts, media):
+    """Hold a press-conference-led cut; never claim footage type is verified."""
+    from math import isfinite
+    rows={str(Path(r["path"]).resolve()):r for r in media}
+    seconds={}
+    for cut in cuts:
+        duration=float(cut["duration"])
+        if not isfinite(duration) or duration<=0:
+            raise ValueError("Invalid selected evidence duration")
+        row=rows.get(str(Path(cut["path"]).resolve()),cut)
+        kind=category(row)
+        seconds[kind]=seconds.get(kind,0.)+duration
+    total=sum(seconds.values())
+    press=seconds.get("press_context",0.)
+    return {"status":"press_context_dominates" if total and press>total/2 else "requires_editorial_review",
+            "seconds_by_candidate_category":seconds,"total_seconds":total,
+            "press_context_seconds":press,"verified":False,
+            "publication_approved":False}

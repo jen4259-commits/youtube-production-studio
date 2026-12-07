@@ -1128,6 +1128,14 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 project.save()
             progress(f"Editorial polish · {len(changes)} explicit spoken labels corrected; unchanged voice parts reusable.")
             checkpoint()
+        report["stage"]="legal_integrity_review";checkpoint()
+        from crushd_legal_desk import audit as legal_audit
+        legal=legal_audit(project,records)
+        save_json(work/"legal_integrity_review.json",legal)
+        report["legal_integrity"]={"path":str(work/"legal_integrity_review.json"),
+            "editorial_clearance":False,"publication_approved":False,
+            "review_lanes":len(legal["checks"]),"segment_candidates":legal["segments"]}
+        checkpoint()
         report["stage"]="narration";checkpoint()
         if shutil.disk_usage(work).free<15_000_000_000:
             raise RuntimeError("15 GB reserve reached before voice generation; no files deleted.")

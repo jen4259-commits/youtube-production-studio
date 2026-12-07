@@ -20,6 +20,13 @@ from crushd_wardrobe import digest
 API="https://api.ltx.io"
 MODEL="ltx-2-3-pro"
 RATES={"1280x720":.06,"1920x1080":.10}
+CLOUD_RESERVE=10_000_000_000
+MAX_OUTPUT=500_000_000
+
+def check_cloud_space(path, incoming=MAX_OUTPUT):
+    free=shutil.disk_usage(path).free
+    if free < CLOUD_RESERVE+incoming:
+        raise RuntimeError(f"Cloud animation needs 10 GB reserve plus output space; {free/1e9:.2f} GB available. No new submission if checked before upload.")
 DEFAULT="Create a fresh cinematic performance of this character, preserving its exact design, proportions, costume and visual style. Natural expressive body language, gestures and facial acting in sync with the supplied audio. No extra dialogue, text or music."
 def prepare(image,audio,direction,resolution):
     image,audio=Path(image).resolve(),Path(audio).resolve()
@@ -73,7 +80,7 @@ class RenderWorker(QThread):
         j=self.job;receipt=self.root/"job.json"
         try:
             if not j["external_upload_authorized"]:raise ValueError("No upload authorization.")
-            if shutil.disk_usage(self.root).free<15_000_000_000:raise RuntimeError("15 GB free-space reserve.")
+            check_cloud_space(self.root)
             if digest(j["image"])!=j["image_sha256"] or digest(j["audio"])!=j["audio_sha256"]:
                 raise ValueError("Input changed after approval.")
             self.status.emit("Uploading approved inputs…")
@@ -100,7 +107,8 @@ class RenderWorker(QThread):
                         with temp.open("xb") as f:
                             for chunk in response.iter_content(1024*1024):
                                 total+=len(chunk)
-                                if total>500_000_000:raise RuntimeError("Output exceeds 500 MB safety limit.")
+                                if total>MAX_OUTPUT:raise RuntimeError("Output exceeds 500 MB safety limit.")
+                                check_cloud_space(self.root,len(chunk))
                                 f.write(chunk)
                     info=measure(temp)
                     if not info["video"] or not info["audio"] or abs(info["duration"]-j["duration"])>1:
@@ -111,7 +119,7 @@ class RenderWorker(QThread):
                 time.sleep(5)
             raise RuntimeError("Polling timed out; provider job may still exist. Do not resubmit blindly. Check job receipt.")
         except Exception as exc:
-            j["status"]="review_required_after_error";j["error_type"]=type(exc).__name__
+            j["last_stage"]=j["status"];j["status"]="review_required_after_error";j["error_type"]=type(exc).__name__
             save_receipt(receipt,j)
             # Network exceptions can contain signed URLs, so never display their raw text.
             self.failure.emit(str(exc) if isinstance(exc,(RuntimeError,ValueError)) and not isinstance(exc,requests.RequestException) else "Generation or media validation failed. Check the local job receipt before retrying.")
@@ -156,6 +164,7 @@ class Studio(QWidget):
             j=prepare(self.image,self.audio,self.direction.toPlainText(),self.res.currentText())
             key=self.key.text().strip() or os.environ.get("LTX_API_KEY","")
             if paid:
+                check_cloud_space(Path.home())
                 if not key:raise ValueError("Enter an LTX API key locally. No paid generation has started.")
                 answer=QMessageBox.question(self,"Authorize one cloud generation",
                     f"Upload the selected character and recording to LTX and submit one {j['duration']:.2f}s video? Estimated cost: USD ${j['estimate_usd']:.2f} at documented rates, subject to provider billing. No automatic retries.",

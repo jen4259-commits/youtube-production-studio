@@ -228,6 +228,11 @@ def discovery(project, agent, source_engine, progress):
                     add(lead.get("url",""),lead["title"],lane=lane)
         except Exception as exc:
             progress("Video search failed for this provider: "+str(exc)[:160])
+    if fresh:
+        from crushd_evidence_priority import media_leads
+        selected=media_leads(list(leads.values()),limit=12)
+        progress(f"Primary recording candidates selected: {len(selected)}; press and edited context excluded from automatic media acquisition.")
+        return selected,records
     # Reserve acquisition slots for each available discovery lane so a page
     # with many embeds cannot crowd out primary recordings or auditor leads.
     buckets={}
@@ -961,6 +966,10 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                             checkpoint()
                         except Exception as exc:
                             report["errors"].append({"url":lead["url"],"error":str(exc)[:500]});checkpoint()
+        if fresh_assignment:
+            from crushd_evidence_priority import coverage
+            report["primary_evidence_coverage"]=coverage(report["media"],records)
+            checkpoint()
         from crushd_evidence_inventory import inventory
         evidence_inventory=inventory(report["media"])
         inventory_path=work/"evidence_inventory.json"

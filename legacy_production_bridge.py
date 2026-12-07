@@ -1040,8 +1040,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 return report
             if fresh_assignment and not source_plan["selected_cuts"]:
                 raise RuntimeError("No newly acquired original-recording candidates with usable transcripts. Historical footage is not a substitute; private assignment held.")
-            if source_plan["selected_cuts"] and not edit:
-                raise RuntimeError("Source-first plan could not be converted into an editable sequence.")
+            if not edit:
+                raise RuntimeError("No viable evidence-first sequence. Preserve research and recover a reviewed cut list; never fall back to narration-first assembly.")
         if (redraft or not project.scenes) and (project.case_info.get("local_first_batch") or local_sources or use_local):
             report["stage"]="case_documentary_draft";checkpoint()
             from source_research import ResearchSource

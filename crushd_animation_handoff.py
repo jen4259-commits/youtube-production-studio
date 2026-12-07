@@ -207,16 +207,32 @@ def main():
     parser.add_argument("--engine", required=True, type=Path)
     parser.add_argument("--preset", required=True, type=Path)
     parser.add_argument("--fps", required=True, type=float)
+    parser.add_argument("--max-jobs", type=int, default=1, help="Bounded sequential queue batch; no paid providers.")
     args = parser.parse_args()
+    if not 1 <= args.max_jobs <= 100:
+        parser.error("--max-jobs must be between 1 and 100")
+    attempted = 0
+    results = []
     for job in sorted((args.shared_root / "Director_Queue").glob("*/job.json")):
         if job.parent.name.startswith(".") or (job.parent / "render.lock").exists():
             continue
         if (job.parent / "result.json").exists():
             continue
-        result = run_job(job.parent, args.engine, args.preset, args.fps)
-        print(json.dumps(result, indent=2))
-        return
-    print("No pending shots.")
+        attempted += 1
+        try:
+            result = run_job(job.parent, args.engine, args.preset, args.fps)
+            results.append(result)
+        except Exception as exc:
+            # Preserve all source inputs; do not silently overwrite failed logs
+            # or loop indefinitely on the same GPU failure.
+            results.append({"job_id":job.parent.name,"status":"blocked","error":str(exc)[:400]})
+            print(json.dumps(results,indent=2),flush=True)
+            return 2
+        print(json.dumps(result, indent=2),flush=True)
+        if attempted >= args.max_jobs:
+            break
+    print(json.dumps({"attempted":attempted,"results":results,"publication_approved":False},indent=2),flush=True)
+    return 0
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

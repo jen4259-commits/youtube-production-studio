@@ -1046,9 +1046,10 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 model=next((m for m in ("qwen3:1.7b","qwen3:0.6b",preferred) if m in installed),None)
                 if model is None:
                     raise RuntimeError("No compatible installed writing model found. No model downloaded. Installed: "+", ".join(sorted(installed)))
-                client=OllamaClient(model=model,timeout=300,num_ctx=4096,num_predict=768)
+                from staged_documentary import DRAFT_SCHEMA
+                client=OllamaClient(model=model,timeout=300,num_ctx=6144,num_predict=1024,response_format=DRAFT_SCHEMA)
                 if client.fallback_model not in installed:client.fallback_model=""
-                report["writer_profile"]={"model":model,"context":4096,"output_tokens":768,"timeout_seconds":300,"local_only":True}
+                report["writer_profile"]={"model":model,"context":6144,"output_tokens":1024,"timeout_seconds":300,"local_only":True}
                 progress("Local writer · "+model+" · bounded low-memory sections")
                 def draft_checkpoint(rows,issues):
                     save_json(work/"draft_checkpoint.json",{"scenes":rows,"issues":issues,"private_only":True})

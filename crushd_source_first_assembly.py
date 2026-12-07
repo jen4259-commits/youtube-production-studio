@@ -41,7 +41,7 @@ def scene_anchors(scenes, sources, evidence_urls):
         anchors.setdefault(index,[]).append(scene)
     return anchors
 
-def build(project, config, source_edit, parts, work, progress=print, *, render_allowed=True):
+def build(project, config, source_edit, parts, work, progress=print, *, render_allowed=True, records=()):
     from project_manager import Project
     from diamond_private_assembly import assemble
     from jinxd_production import HOST_MEDIA_RELATIVE
@@ -57,6 +57,7 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
     base,receipt=assemble(source,project.root,Path(config["library"])/HOST_MEDIA_RELATIVE,
                           root/"evidence_assembly")
     report["evidence_assembly"]=receipt
+    report["illustrations"]=[]
     report["opening_seconds"]=receipt["opening_seconds"]
     report["evidence_playback_seconds"]=receipt["source_seconds"]
     selected=(project.case_info.get("wardrobe") or {}).get("selected_set")
@@ -103,6 +104,21 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
             return
         timing=bind_scene_timing(scene,rows,cursor)
         timings.append(timing)
+        # Only one brief, explicitly directed, source-linked illustration per
+        # scene. A failed or unsupported illustration retains the host still.
+        from crushd_illustration_fallback import choose,generate
+        illustration_request=choose(scene,project.sources,records,evidence_urls,rows)
+        illustration_asset=None
+        if illustration_request and render_allowed:
+            try:
+                result=generate(root,str(project.case_info.get("episode") or project.name),illustration_request)
+                illustration_asset=draft.add_asset("video",result["output"],duration=result["measured_duration"],
+                    source_url=result["source_url"],rights_status="owned",copy_to_project=False,
+                    rights_notes="Generated neutral illustration; not actual footage or verified event reconstruction.")
+                illustration_asset.update(sha256=result["sha256"],never_primary_evidence=True)
+                report["illustrations"].append(result)
+            except Exception as exc:
+                report["errors"].append("Illustration deferred: "+str(exc)[:250])
         for p in rows:
             role=p["speaker"];ref=selected["assets"][role]
             if role not in references:
@@ -116,9 +132,16 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
             a=draft.add_asset("audio",p["path"],duration=duration,rights_status="owned",
                               speaker_role=role,copy_to_project=False)
             a["sha256"]=file_hash(p["path"])
-            draft.timeline.append({"asset_id":references[role],"role":"video","scene_id":scene["id"],
+            use_illustration=bool(illustration_asset and
+                (p["turn"],p["part"])==(illustration_request["turn"],illustration_request["part"]))
+            visual={"asset_id":references[role],"role":"video","scene_id":scene["id"],
                 "start":cursor,"duration":duration,"source_start":0,"mute_source":True,
-                "hud":{"title":"HOST ANIMATION PENDING","text":"Private dialogue review · "+role.title()}})
+                "hud":{"title":"HOST ANIMATION PENDING","text":"Private dialogue review · "+role.title()}}
+            if use_illustration:
+                visual.update(asset_id=illustration_asset["id"],illustration_only=True,
+                              never_primary_evidence=True)
+                visual.pop("hud",None)  # The label is already burned into every frame.
+            draft.timeline.append(visual)
             draft.timeline.append({"asset_id":a["id"],"role":"narration","scene_id":scene["id"],
                 "start":cursor,"duration":duration,"source_start":0,"speaker_role":role,
                 "turn_number":p["turn"],"part_number":p["part"],"script_sha256":p["script_sha256"]})

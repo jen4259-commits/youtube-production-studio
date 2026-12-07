@@ -10,10 +10,25 @@ import subprocess
 import sys
 import time
 
+def regression_environment():
+    """Use the native Qt backend on macOS, headless offscreen on Linux."""
+    env={**os.environ,"QT_QPA_PLATFORM":"cocoa" if sys.platform=="darwin" else "offscreen",
+         "PYTHONUNBUFFERED":"1"}
+    if sys.platform=="darwin":
+        from importlib.util import find_spec
+        spec=find_spec("PyQt6")
+        if spec and spec.submodule_search_locations:
+            for location in spec.submodule_search_locations:
+                plugins=Path(location)/"Qt6"/"plugins"/"platforms"
+                if (plugins/"libqcocoa.dylib").is_file():
+                    env["QT_QPA_PLATFORM_PLUGIN_PATH"]=str(plugins)
+                    break
+    return env
+
 def validate_code(root, output):
     root=Path(root).resolve(); output=Path(output)
     output.parent.mkdir(parents=True,exist_ok=True)
-    env={**os.environ,"QT_QPA_PLATFORM":"offscreen","PYTHONUNBUFFERED":"1"}
+    env=regression_environment()
     # Run every local unit test, once per production request. Use the same
     # interpreter and installed dependencies as the actual application.
     with output.open("w",encoding="utf-8") as log:
@@ -24,7 +39,8 @@ def validate_code(root, output):
         # local log (which may include machine-specific paths).
         lines=output.read_text(encoding="utf-8",errors="replace").splitlines()
         failed=[line for line in lines if line.startswith(("FAIL: ","ERROR: ","FAILED ("))]
-        raise RuntimeError("Automatic unit validation failed. "+"; ".join(failed[-12:])+" Full results: "+str(output))
+        detail="; ".join(failed[-12:]) or "\n".join(lines[-8:])
+        raise RuntimeError(f"Automatic unit validation failed (exit {result.returncode}, Qt {env['QT_QPA_PLATFORM']}). "+detail+" Full results: "+str(output))
     return {"status":"passed","log":str(output)}
 
 def validate_render(path, expected_seconds, *, notice_seconds=6):

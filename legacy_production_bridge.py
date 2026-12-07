@@ -745,7 +745,11 @@ def build_private(project, config, media, records, voice_parts, work, progress):
             save_json(work/"render_plan.json",report)
             progress("Skipping unchanged narration-only render; original evidence planning must succeed first.")
             return report
+    from crushd_cue_timing import bind_scene_timing
+    directed_timing=[]
     for index,(scene,row) in enumerate(pairs):
+        if scene.get("direction") and scene.get("dialogue"):
+            directed_timing.append(bind_scene_timing(scene,voice_parts,cursor,sum(seg["duration"] for seg in row["evidence_playback"])))
         current=cursor
         for seg in row["segments"]:
             a=review.add_asset(seg["type"],seg["path"],rights_status="unverified",source_url=seg["url"],
@@ -780,6 +784,9 @@ def build_private(project, config, media, records, voice_parts, work, progress):
                         "duration":cue["end"]-cue["start"],"text":cue["text"]})
             cursor+=seg["duration"]
     for p in closing:host_segment(p)
+    if directed_timing:
+        save_json(work/"measured_show_cues.json",{"private_only":True,"publication_approved":False,"scenes":directed_timing})
+        report["measured_show_cues"]=str(work/"measured_show_cues.json")
     review.save()
     build_subtitles(sorted(captions,key=lambda c:c["timeline_start"]),str(review.root))
     output=work/("PARTIAL_PRIVATE_REVIEW.mp4" if incomplete else "PRIVATE_RESEARCH_REVIEW.mp4")

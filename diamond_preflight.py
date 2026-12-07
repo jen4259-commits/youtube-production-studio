@@ -34,9 +34,9 @@ def audit(library=None):
     tracker=root/"07_Neon_Case_Tracker_WebApp"
     output["tracker"]={"directory":tracker.is_dir(),"builder":(tracker/"build_tracker_data.py").is_file(),
                        "firebase_config":(tracker/"firebase.json").is_file()}
-    source=root/"01_Episodes_Master_EP01-EP100"
+    sources=[root/"01_Episodes_Master_EP01-EP100",root/"01_Episodes_Master_EP101-EP200"]
     import re
-    for p in sorted(source.glob("EP-*")):
+    for p in sorted(p for source in sources for p in source.glob("EP-*")):
         m=re.match(r"EP-(\d{1,3})(?:_|$)",p.name)
         if not p.is_dir() or not m:
             continue

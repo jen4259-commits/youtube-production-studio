@@ -19,6 +19,17 @@ import uuid
 
 HOSTS = {"karma", "anon", "justice"}
 EXCHANGES = {"host_exchange", "competing_perspectives"}
+DOCUMENTARY_SHOT_MAX_SECONDS = 30.0
+
+def documentary_shot_requested(scene, seconds):
+    """Only bounded, directed host exchanges use the optional animation queue."""
+    direction = scene.get("direction") or {}
+    mode = direction.get("presentation")
+    if mode == "voiceover":
+        return False
+    return bool(direction and (mode == "animated_host" or scene.get("section_type") in EXCHANGES)
+                and duration_allowed(seconds, DOCUMENTARY_SHOT_MAX_SECONDS))
+
 def duration_allowed(seconds, max_seconds=None):
     seconds = float(seconds)
     return math.isfinite(seconds) and seconds > 0 and (
@@ -66,7 +77,7 @@ def export_jobs(project, parts, shared_root):
     expected = expected_voice_parts(project)
     episode = str(project.case_info.get("catalog_episode_id") or project.case_info.get("episode") or project.name)
     scene_map = {s["id"]: s for s in project.scenes
-                 if s.get("direction") and (project.case_info.get("local_first_batch") or s.get("section_type") in EXCHANGES)}
+                 if s.get("direction") and (s.get("section_type") in EXCHANGES or s["direction"].get("presentation") == "animated_host")}
     for part in parts:
         scene = scene_map.get(part["scene_id"])
         if not scene:
@@ -81,9 +92,9 @@ def export_jobs(project, parts, shared_root):
         if expected.get((scene["id"], turn, int(part["part"]), role)) != part["script_sha256"]:
             raise ValueError("Voice part does not match the current script")
         duration = float(part["duration"])
-        if not duration_allowed(duration):
+        if not documentary_shot_requested(scene, duration):
             report["skipped"].append({"scene": scene["id"], "turn": turn,
-                "part": part["part"], "reason": "Invalid measured audio duration; no audio truncated"})
+                "part": part["part"], "reason": "Not a bounded directed host shot; retain exact audio as voiceover, never truncate"})
             continue
         asset = selected["assets"][role]
         ref = Path(asset["path"])

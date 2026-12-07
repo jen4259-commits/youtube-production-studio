@@ -49,7 +49,7 @@ def refresh(snapshot, fetch):
                             "before":row["content_sha256"],"after":actual,"fetched_at":src.fetched_at})
         except Exception as exc:
             results.append({"url":row["url"],"status":"unavailable","error":str(exc)[:250]})
-    stable=bool(results) and all(r["status"]=="unchanged" for r in results)
+    stable=bool(results) and not snapshot.get("recovery_incomplete") and all(r["status"]=="unchanged" for r in results)
     return {"checked_at":now(),"case_name":snapshot.get("case_name"),"records":results,
             "status":"retrieved_text_unchanged" if stable else "hold_or_recheck",
             "authoritative_coverage_verified":False,"case_status_verified":False,

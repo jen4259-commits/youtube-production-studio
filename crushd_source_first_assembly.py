@@ -41,7 +41,7 @@ def scene_anchors(scenes, sources, evidence_urls):
         anchors.setdefault(index,[]).append(scene)
     return anchors
 
-def build(project, config, source_edit, parts, work, progress=print, *, render_allowed=True, records=()):
+def build(project, config, source_edit, parts, work, progress=print, *, render_allowed=True, records=(), allow_storyboard_render=False):
     from project_manager import Project
     from diamond_private_assembly import assemble
     from jinxd_production import HOST_MEDIA_RELATIVE
@@ -176,7 +176,8 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
         captions+=parse_srt((tmp/"captions.srt").read_text())
     ordered=sorted(captions,key=lambda c:(c["start"],c["end"]))
     srt="".join(f"{i}\n{format_time(c['start'])} --> {format_time(c['end'])}\n{c['text']}\n\n" for i,c in enumerate(ordered,1))
-    if srt:parse_srt(srt)
+    if not srt:raise ValueError("No source or host captions were assembled.")
+    parse_srt(srt)
     (draft.root/"captions.srt").write_text(srt,encoding="utf-8")
     draft.save()
     (root/"measured_show_cues.json").write_text(json.dumps({"private_only":True,"scenes":timings},indent=2))
@@ -208,8 +209,13 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
     if not render_allowed:
         report["errors"].append("Live source recheck requires review; editable sequence preserved without rendering stale dialogue.")
         return report
+    if remaining and not allow_storyboard_render:
+        report["status"]="awaiting_reviewed_host_animation"
+        report["errors"].append("Speaking animation incomplete: editable timeline saved. No full video rendered with frozen host faces.")
+        progress(f"Awaiting {remaining} speaking shots; resume the saved edit after animation review.")
+        return report
     if remaining:
-        progress("Rendering a clearly labeled private rough cut; missing animation does not block evidence production.")
+        progress("Explicit storyboard-only render; frozen host references are not speaking footage.")
     if shutil.disk_usage(root).free<18_000_000_000:
         report["errors"].append("18 GB reserve required for full private render.")
         return report

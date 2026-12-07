@@ -1147,6 +1147,12 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             "editorial_clearance":False,"publication_approved":False,
             "review_lanes":len(legal["checks"]),"segment_candidates":legal["segments"]}
         checkpoint()
+        report["stage"]="pre_narration_editorial_gate";checkpoint()
+        from crushd_script_gate import checkpoint as script_checkpoint
+        report["script_editorial_gate"]=script_checkpoint(project,work)
+        checkpoint()
+        if report["script_editorial_gate"]["status"]!="review_record_complete":
+            raise RuntimeError("Editorial hold before voice or animation: independent source-linked script review required. Saved evidence and dialogue preserved.")
         report["stage"]="narration";checkpoint()
         if shutil.disk_usage(work).free<15_000_000_000:
             raise RuntimeError("15 GB reserve reached before voice generation; no files deleted.")

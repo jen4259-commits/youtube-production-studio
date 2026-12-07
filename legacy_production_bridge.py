@@ -1188,11 +1188,12 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             write_new(work/"pre_render_source_recheck.json",recheck)
             report["pre_render_source_recheck"]=recheck
             if recheck["status"]!="retrieved_text_unchanged":
-                report["errors"].append("Live retrieved text changed or is unavailable; this is a private review, not release clearance.")
+                report["errors"].append("Live retrieved text changed or is unavailable; preserve edit and defer render.")
             checkpoint()
         if edit:
             from crushd_source_first_assembly import build as build_source_first
-            result=build_source_first(project,config,edit,parts,work,progress)
+            render_allowed=not fresh_assignment or report.get("pre_render_source_recheck",{}).get("status")=="retrieved_text_unchanged"
+            result=build_source_first(project,config,edit,parts,work,progress,render_allowed=render_allowed)
             report["directed_source_first_edit"]=result
         else:
             result=build_private(project,config,report["media"],records,parts,work,progress)

@@ -626,6 +626,8 @@ def render_project(project, output_path: str, width: int = 1920, height: int = 1
                 )
                 image = ImageClip(np.array(resized)).set_duration(duration)
             image = image.set_start(start).set_position(("center", "center"))
+            if item.get("hud", {}).get("title") == "HOST ANIMATION PENDING":
+                image = _with_glass_hud(image, item["hud"])
             video_clips.append(image)
 
         elif asset_type == "audio":

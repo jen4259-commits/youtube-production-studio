@@ -30,6 +30,15 @@ class ReturnTests(unittest.TestCase):
         result=replace_window([a,b],2,6,"scene_1","host")
         self.assertEqual([interval(x) for x in result],[(0,2),(2,6),(6,8)])
         self.assertEqual(result[-1]["source_start"],13)
+    def test_voiceover_only_visual_is_protected(self):
+        with self.assertRaises(ValueError):
+            replace_window([clip(0,5,animation_requested=False)],1,3,"scene_1","host")
+    def test_explicit_animation_can_fill_private_gap(self):
+        gap=dict(role="placeholder",scene_id="scene_1",start=0,duration=5,source_start=0,
+                 mute_source=True,animation_requested=True,voiceover_visual_gap=True)
+        result=replace_window([gap],0,5,"scene_1","host")
+        self.assertEqual(result[0]["asset_id"],"host")
+        self.assertFalse(result[0].get("voiceover_visual_gap",False))
     def test_reject_unmuted_evidence(self):
         a=clip(0,5);a["mute_source"]=False
         with self.assertRaises(ValueError):

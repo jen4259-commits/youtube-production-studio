@@ -29,6 +29,32 @@ def animator_cli():
         if path.is_file():return str(path)
     raise FileNotFoundError("Install the isolated talkinghead CLI first.")
 
+def animator_python(cli):
+    # Use the existing isolated uv tool environment; do not install in the engine venv.
+    uv=shutil.which("uv")
+    candidates=[Path(cli).resolve().parent/"python"]
+    if uv:
+        p=subprocess.run([uv,"tool","dir"],capture_output=True,text=True,check=True,timeout=30)
+        candidates.append(Path(p.stdout.strip())/"ampixa-talkinghead"/"bin"/"python")
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    raise FileNotFoundError("Cannot locate installed talkinghead Python environment.")
+
+def expressive_worker(image,wav,output,dest,cli):
+    worker=Path(dest)/"expressive_worker.py"
+    worker.write_text(
+        'from ampixa_talkinghead import Avatar\n'
+        'import sys, inspect\n'
+        'if __name__ == "__main__":\n'
+        '    required = {"emotion", "head_motion", "gestures"}\n'
+        '    if not required.issubset(inspect.signature(Avatar.speak).parameters):\n'
+        '        raise RuntimeError("Installed API lacks expressive controls")\n'
+        '    avatar = Avatar(sys.argv[1])\n'
+        '    avatar.speak(sys.argv[2], sys.argv[3], emotion="neutral", head_motion=1.5, gestures="auto")\n',
+        encoding="utf-8")
+    run([animator_python(cli),worker,image,wav,output])
+
 def measure(path):
     ffprobe=shutil.which("ffprobe")
     if not ffprobe:raise FileNotFoundError("FFprobe missing.")
@@ -50,7 +76,7 @@ def approved_image(wardrobe,role):
         raise ValueError("Animation requires an approved still image.")
     return image
 
-def animate(wardrobe,role,audio,dest):
+def animate(wardrobe,role,audio,dest,*,expressive=False):
     image=approved_image(wardrobe,role)
     audio=Path(audio).expanduser().resolve()
     if not audio.is_file():raise FileNotFoundError("Host audio missing: "+str(audio))
@@ -69,10 +95,14 @@ def animate(wardrobe,role,audio,dest):
     receipt={"role":role,"wardrobe":wardrobe["selected_set"]["id"],"image_sha256":digest(image),
              "audio_sha256":digest(audio),"source_audio":str(audio),"private_only":True,
              "publication_approved":False,"visual_review_required":True,"lip_sync_review_required":True,
-             "status":"started"}
+             "status":"started","animation_mode":"expressive_api" if expressive else "basic_cli",
+             "expressive_settings":{"emotion":"neutral","head_motion":1.5,"gestures":"auto"} if expressive else None}
     try:
         run([ffmpeg,"-nostdin","-v","error","-n","-i",audio,"-vn","-ac","1","-ar","16000","-c:a","pcm_s16le",wav])
-        run([cli,image,wav,"-o",output])
+        if expressive:
+            expressive_worker(image,wav,output,dest,cli)
+        else:
+            run([cli,image,wav,"-o",output])
         result=measure(output)
         if not result["video"] or not result["audio"] or abs(result["duration"]-source["duration"])>.35:
             raise ValueError("Animation output stream/duration check failed.")
@@ -90,6 +120,7 @@ def main():
     p.add_argument("--episode",default="EP-01")
     p.add_argument("--role",choices=ROLES,required=True)
     p.add_argument("--audio",type=Path,required=True)
+    p.add_argument("--expressive",action="store_true",help="Test the installed Python API with neutral expression and speech-driven head gestures.")
     a=p.parse_args()
     root=Path.home()/"JiNXd_Diamond_Diagnostics/Launcher/reports"
     root.mkdir(parents=True,exist_ok=True)
@@ -97,7 +128,7 @@ def main():
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise SystemExit("Production active; animation deferred.")
         out=Path.home()/"Desktop"/("CrUsH-3d_Animation_"+uuid4().hex[:8])
-        result=animate(choose(a.episode),a.role,a.audio,out)
+        result=animate(choose(a.episode),a.role,a.audio,out,expressive=a.expressive)
         print(json.dumps(result,indent=2),flush=True)
         subprocess.run(["open",result["output"]],check=False)
 if __name__=="__main__":main()

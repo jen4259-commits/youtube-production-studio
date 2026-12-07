@@ -220,4 +220,9 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
                   render_validation=inspect_master(output,draft.total_duration(),
                                                   notice_seconds=receipt["opening_seconds"]),
                   status="source_first_private_review_rendered")
+    from crushd_private_finishing import private_package
+    try:
+        report["finishing"]=private_package(draft,output,report["render_validation"],root/"finishing")
+    except Exception as exc:
+        report["errors"].append("Private finishing package: "+str(exc)[:500])
     return report

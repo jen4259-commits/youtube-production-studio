@@ -202,13 +202,38 @@ def assemble(source, shared_root, destination):
     (edited.root/"animation_import_receipt.json").write_text(json.dumps(report,indent=2))
     return report
 
+def approve(folder):
+    """Explicit private visual sign-off after watching the actual shot."""
+    folder=Path(folder).expanduser().resolve()
+    job=json.loads((folder/"job.json").read_text())
+    result=json.loads((folder/"result.json").read_text())
+    if job.get("job_id")!=folder.name or result.get("job_id")!=folder.name or key(job)!=key(result):
+        raise ValueError("Job or receipt mismatch")
+    if result.get("video")!="animation.mp4" or result.get("status")!="rendered_pending_review":
+        raise ValueError("Not a completed private shot")
+    video=folder/"animation.mp4"
+    if video.is_symlink() or digest(video)!=result["video_sha256"]:
+        raise ValueError("Changed animation")
+    review={"job_id":folder.name,"video_sha256":result["video_sha256"],
+            "approved_for_private_edit":True,"identity":True,"wardrobe":True,
+            "eyeline":True,"lip_sync":True,"publication_approved":False}
+    with (folder/"visual_review.json").open("x") as f:
+        json.dump(review,f,indent=2)
+    return review
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("source",type=Path)
-    p.add_argument("shared_root",type=Path)
-    p.add_argument("destination",type=Path)
+    sub=p.add_subparsers(dest="command",required=True)
+    q=sub.add_parser("assemble")
+    q.add_argument("source",type=Path)
+    q.add_argument("shared_root",type=Path)
+    q.add_argument("destination",type=Path)
+    q=sub.add_parser("approve")
+    q.add_argument("folder",type=Path)
+    q.add_argument("--watched-and-verified",action="store_true",required=True)
     args=p.parse_args()
-    print(json.dumps(assemble(args.source,args.shared_root,args.destination),indent=2))
+    result=approve(args.folder) if args.command=="approve" else assemble(args.source,args.shared_root,args.destination)
+    print(json.dumps(result,indent=2))
 
 if __name__=="__main__":
     main()

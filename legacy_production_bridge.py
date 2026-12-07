@@ -1023,6 +1023,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             report["source_first_timeline"]=str(plan_path)
             report["planned_source_seconds"]=source_plan["planned_source_seconds"]
             report["known_audio_source_seconds"]=source_plan["known_audio_source_seconds"]
+            from crushd_evidence_priority import audit_selected_cuts
+            report["source_mix_audit"]=audit_selected_cuts(source_plan["selected_cuts"],report["media"])
             from diamond_source_edit import prepare_source_edit
             edit=prepare_source_edit(project,source_plan,report["media"],work/"source_edit")
             if edit:
@@ -1038,6 +1040,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 report["errors"].append("Planning only: no narration generated or render started. Source visual and editorial checks remain.")
                 checkpoint()
                 return report
+            if report["source_mix_audit"]["status"]=="press_context_dominates":
+                raise RuntimeError("Press-conference candidate footage dominates the evidence timeline. Preserve the plan for review; acquire and select original evidence before rendering.")
             if fresh_assignment and not source_plan["selected_cuts"]:
                 raise RuntimeError("No newly acquired original-recording candidates with usable transcripts. Historical footage is not a substitute; private assignment held.")
             if not edit:

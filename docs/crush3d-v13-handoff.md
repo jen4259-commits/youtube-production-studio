@@ -61,3 +61,25 @@ safeguard or substitute the rejected narration-first format. Connecting the
 source-first evidence chapters to fresh source-grounded host bridges is a
 separate required production milestone. No full episode has been rendered
 or published by this integration.
+
+## Source-linked visual fallback
+
+The director now supports a bounded generic illustration request (silhouette,
+courtroom, corridor, interview, records, street). The private source-first
+assembler checks the scene's cited URLs and retrieved text, gives corresponding
+original evidence precedence, and may use one 3–12 second illustrative cutaway
+under an existing measured narration part. The Pillow/FFmpeg renderer burns
+ILLUSTRATION - NOT ACTUAL FOOTAGE into the image before animating the camera,
+outputs silent video, decodes it and records its hash. No witness dialogue,
+incident-specific action or identity is synthesized by this fallback. The
+animation return path protects these intentional cutaways. An unsupported
+request or render failure retains the private host visual and is reported.
+
+This is generic moving illustration, not a verified literal reenactment.
+Specific reenactments require documented actions, independent editorial review,
+a labeled depiction and a tested non-host generative worker. The host-speaking
+Colab worker is not yet that worker. These requirements remain open.
+
+A local isolated FFmpeg smoke test of the same neutral silhouette and zoompan
+settings produced a silent 1920x1080, 30 fps, 90-frame, 3-second MP4 and decoded
+successfully. That is not a Mac/Colab integration test or a full episode test.

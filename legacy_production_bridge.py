@@ -1247,7 +1247,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             result=build_private(project,config,report["media"],records,parts,work,progress)
         report.update(status=result["status"],evidence_playback_seconds=result.get("evidence_playback_seconds"),untranscribed_visual_candidates=result.get("untranscribed_visual_candidates",[]),signature_opening_plan=result.get("signature_opening_plan"),scenes=result["scenes"],omitted_scene_ids=result.get("omitted_scene_ids",[]),render_validation=result.get("render_validation"),opening_pair_id=result.get("opening_pair_id"),opening_seconds=result.get("opening_seconds"))
         report["errors"].extend(result["errors"])
-        for key in ("finishing","pending_host_visuals","illustrations"):
+        for key in ("finishing","pending_host_visuals","illustrations","voiceover_visual_gaps","voiceover_visuals","caption_visibility"):
             if key in result:report[key]=result[key]
         if result.get("output"):
             caption_path=Path(result.get("project") or work/"review")/"captions.srt"

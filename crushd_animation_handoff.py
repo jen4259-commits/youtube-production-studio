@@ -53,8 +53,10 @@ def export_jobs(project, parts, shared_root):
         report["status"] = "awaiting_approved_references"
         return report
     from crushd_wardrobe import verify_set
+    from production_fulfillment import voice_parts as expected_voice_parts
     verify_set(selected)
-    episode = str(project.case_info.get("episode") or "unassigned")
+    expected = expected_voice_parts(project)
+    episode = str(project.case_info.get("catalog_episode_id") or project.case_info.get("episode") or project.name)
     scene_map = {s["id"]: s for s in project.scenes
                  if s.get("section_type") in EXCHANGES and s.get("direction")}
     for part in parts:
@@ -68,6 +70,8 @@ def export_jobs(project, parts, shared_root):
         dialogue = scene.get("dialogue", [])
         if turn < 1 or turn > len(dialogue) or dialogue[turn-1]["speaker"] != role:
             raise ValueError("Voice and directed dialogue do not match")
+        if expected.get((scene["id"], turn, int(part["part"]), role)) != part["script_sha256"]:
+            raise ValueError("Voice part does not match the current script")
         duration = float(part["duration"])
         if not math.isfinite(duration) or not 0.0 < duration <= MAX_SECONDS:
             report["skipped"].append({"scene": scene["id"], "turn": turn,
@@ -205,6 +209,8 @@ def main():
     parser.add_argument("--fps", required=True, type=float)
     args = parser.parse_args()
     for job in sorted((args.shared_root / "Director_Queue").glob("*/job.json")):
+        if job.parent.name.startswith(".") or (job.parent / "render.lock").exists():
+            continue
         if (job.parent / "result.json").exists():
             continue
         result = run_job(job.parent, args.engine, args.preset, args.fps)

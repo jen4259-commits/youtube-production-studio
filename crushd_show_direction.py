@@ -12,6 +12,8 @@ DIRECTION_PROMPT = (
     "Separate spoken text from production cues. Add a direction object per scene with "
     'hud_title (short label), hud_text (source-grounded label), focus (specific object or passage to locate), '
     'breakin ("none", "evidence", "host", or "verified_update"), sfx ("none", "glass_tick", "transition", or "update_sting"). '
+    'illustration ("none", "silhouette", "courtroom", "corridor", "interview", "records", or "street") only when a cited record supports the setting and actual footage is unavailable; otherwise none. '
+    "These are generic illustrative settings, not literal depictions of a person, crime, testimony, or event. Never reconstruct an action from an unverified claim. "
     "These are requests only, not actual clip IDs or timings. Never invent a location, quote, arrow coordinate or update. "
     "Protect uninterrupted evidence audio. Do not use dramatic stings to imply guilt."
 )
@@ -42,8 +44,12 @@ def direction_for_scene(kind, dialogue, draft, source_urls):
     if s == "update_sting" and b != "verified_update":
         s = "none"
     title, body, focus = label("hud_title",60), label("hud_text",140), label("focus",200)
+    illustration=d.get("illustration")
+    if not isinstance(illustration,str) or illustration not in {"silhouette","courtroom","corridor","interview","records","street"}:
+        illustration="none"
     return {"schema_version":1,"status":"draft_unbound","private_only":True,
             "turns":turns,"source_urls":list(source_urls),
+            "illustration":{"preset":illustration,"kind":"generic_non_evidentiary","requires_source_review":True},
             "hud":{"style":"clear_glass","title":title,"text":body,"anchor":"after_last_turn",
                    "requires_source_verification":True},
             "pointer":{"target_description":focus,"coordinates":None,"requires_visual_verification":True},

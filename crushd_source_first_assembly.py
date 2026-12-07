@@ -13,7 +13,7 @@ from pathlib import Path
 import shutil
 
 from crushd_cue_timing import bind_scene_timing
-from crushd_animation_handoff import digest as file_hash
+from crushd_animation_handoff import digest as file_hash, documentary_shot_requested
 from production_fulfillment import voice_parts, probe
 from crushd_wardrobe import verify_set
 from subtitles import build_subtitles, parse_srt, format_time
@@ -61,10 +61,12 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
     report["opening_seconds"]=receipt["opening_seconds"]
     report["evidence_playback_seconds"]=receipt["source_seconds"]
     selected=(project.case_info.get("wardrobe") or {}).get("selected_set")
-    if not selected:
-        report["errors"].append("Approved host reference set missing; evidence edit saved.")
-        return report
-    verify_set(selected)
+    # Wardrobe is needed only for actual on-camera performance, never voiceover.
+    if allow_storyboard_render:
+        if not selected:
+            report["errors"].append("Approved host reference set missing; evidence edit saved.")
+            return report
+        verify_set(selected)
     expected=voice_parts(project)
     by_scene={}
     seen=set()
@@ -91,11 +93,35 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
                   scenes=copy.deepcopy(project.scenes),script=project.script,
                   target_duration=project.target_duration)
     draft.case_info.update(private_review_only=True,publication_hold=True,publication_approved=False,
-                           partial_private_review=True,host_reference_standins=True,
+                           partial_private_review=True,host_reference_standins=allow_storyboard_render,
                            captions_reviewed=False,finalized=False)
     base_srt=base.root/"captions.srt"
     original_cues=parse_srt(base_srt.read_text()) if base_srt.is_file() and base_srt.stat().st_size else []
     captions=[];host_captions=[];cursor=0.;index=0;placed=set();timings=[];references={}
+    report["voiceover_visual_gaps"]=[]
+    report["voiceover_visuals"]=[]
+    used_broll=set()
+    def voiceover_visual(scene,p,duration):
+        # Prefer existing topic-matched B-roll, not a frozen speaker.
+        # Never loop a short clip or invent an evidentiary visual.
+        from jinxd_production import BROLL_RELATIVE, _match_scene_broll, _scene_text, probe_video
+        from moviepy.video.io.ffmpeg_reader import ffmpeg_parse_infos
+        try:
+            match=_match_scene_broll(_scene_text(scene,project.case_info),Path(config["library"])/BROLL_RELATIVE,len(report["voiceover_visuals"]))
+            if match and match["path"] not in used_broll:
+                path=match["path"]
+                length=min(float(probe_video(path)["duration"]),float(ffmpeg_parse_infos(path)["duration"]))
+                if length>=duration:
+                    asset=draft.add_asset("video",path,duration=length,rights_status="unverified",copy_to_project=False,
+                        rights_notes="Topic-matched illustrative B-roll; not actual case footage; private review required.")
+                    asset["sha256"]=file_hash(path)
+                    used_broll.add(path)
+                    return {"asset_id":asset["id"],"hud":{"title":"ILLUSTRATIVE B-ROLL","text":"Host commentary · "+p["speaker"].title()}}
+        except (OSError,ValueError,KeyError,RuntimeError) as exc:
+            report["errors"].append("Voiceover B-roll unavailable: "+str(exc)[:200])
+        # No invented images or unlabeled evidence. A missing visual is an
+        # editable gap, not permission to render a full episode with filler.
+        return None
     def host_scene(scene):
         nonlocal cursor
         rows=sorted(by_scene.get(scene["id"],[]),key=lambda p:(p["turn"],p["part"]))
@@ -120,8 +146,9 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
             except Exception as exc:
                 report["errors"].append("Illustration deferred: "+str(exc)[:250])
         for p in rows:
-            role=p["speaker"];ref=selected["assets"][role]
-            if role not in references:
+            role=p["speaker"]
+            if allow_storyboard_render and role not in references:
+                ref=selected["assets"][role]
                 path=Path(ref["path"])
                 if path.suffix.lower() not in {".png",".jpg",".jpeg",".webp"}:
                     raise ValueError("Approved still reference required for private storyboard")
@@ -134,13 +161,25 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
             a["sha256"]=file_hash(p["path"])
             use_illustration=bool(illustration_asset and
                 (p["turn"],p["part"])==(illustration_request["turn"],illustration_request["part"]))
-            visual={"asset_id":references[role],"role":"video","scene_id":scene["id"],
-                "start":cursor,"duration":duration,"source_start":0,"mute_source":True,
-                "hud":{"title":"HOST ANIMATION PENDING","text":"Private dialogue review · "+role.title()}}
+            visual={"role":"video","scene_id":scene["id"],
+                "start":cursor,"duration":duration,"source_start":0,"mute_source":True}
+            if allow_storyboard_render:
+                visual.update(asset_id=references[role],
+                    hud={"title":"HOST ANIMATION PENDING","text":"Private dialogue review · "+role.title()})
+            elif not use_illustration:
+                match=voiceover_visual(scene,p,duration)
+                if match:
+                    visual.update(match,voiceover_visual=True)
+                    report["voiceover_visuals"].append({"scene_id":scene["id"],"turn":p["turn"],"part":p["part"],"kind":"illustrative_broll"})
+                else:
+                    visual.update(role="placeholder",hud={"title":"VOICEOVER VISUAL REQUIRED","text":"Private editable gap"})
+                    report["voiceover_visual_gaps"].append({"scene_id":scene["id"],"turn":p["turn"],"part":p["part"]})
+            visual["animation_requested"]=documentary_shot_requested(scene,duration)
             if use_illustration:
                 visual.update(asset_id=illustration_asset["id"],illustration_only=True,
                               never_primary_evidence=True)
                 visual.pop("hud",None)  # The label is already burned into every frame.
+                visual["animation_requested"]=False
             draft.timeline.append(visual)
             draft.timeline.append({"asset_id":a["id"],"role":"narration","scene_id":scene["id"],
                 "start":cursor,"duration":duration,"source_start":0,"speaker_role":role,
@@ -151,7 +190,7 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
         placed.add(scene["id"])
         report["scenes"].append({"scene_id":scene["id"],"title":scene["title"],
                                   "measured_narration":timing["voice_end"]-timing["start"],
-                                  "animation":"pending_private_reference"})
+                                  "animation":"optional"})
     def insert_at(n):
         for scene in anchors.get(n,[]):
             if scene["id"] not in placed:host_scene(scene)
@@ -184,7 +223,9 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
     report["project"]=str(draft.root)
     report["status"]="source_first_private_edit_ready"
     report["timeline_seconds"]=draft.total_duration()
-    report["errors"].append("Approved stills are temporary private stand-ins; animation, source verification, editorial review and complete captions remain required.")
+    if allow_storyboard_render:
+        report["errors"].append("Approved stills are temporary private stand-ins; not speaking footage.")
+    report["errors"].append("Source verification, editorial review and complete captions remain required.")
     report["errors"].append("Opening/outro captions are not independently verified.")
     if draft.total_duration()<1740:
         report["errors"].append("Short of target; acquire substantive material, never pad.")
@@ -208,6 +249,11 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
         return report
     if not render_allowed:
         report["errors"].append("Live source recheck requires review; editable sequence preserved without rendering stale dialogue.")
+        return report
+    if report["voiceover_visual_gaps"]:
+        report["status"]="voiceover_visuals_required"
+        report["errors"].append("Source-linked visuals or appropriate B-roll needed for uncovered voiceover windows; animation is not required.")
+        progress("Editable documentary saved; narration visual gaps require review.")
         return report
     if remaining and not allow_storyboard_render:
         report["status"]="awaiting_reviewed_host_animation"

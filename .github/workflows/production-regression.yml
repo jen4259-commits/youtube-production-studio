@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [fix/production-render-quality, integration/crush3d-v13-handoff]
+    branches: [fix/production-render-quality, integration/crush3d-v13-handoff, fix/v136-evidence-first-routing]
   workflow_dispatch:
 permissions:
   contents: read

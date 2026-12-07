@@ -7,8 +7,7 @@ import re
 from pathlib import Path
 from diamond_source_map import source_blocks
 
-ORIGINAL_HINT = re.compile(r"body[ -]?(?:cam(?:era)?|worn)|dash[ -]?cam|surveillance|interrogation|court (?:hearing|trial|recording)|(?:full|raw|unedited|original) (?:video|footage|recording)|press conference|booking (?:video|cctv)",re.I)
-EDITED_HINT = re.compile(r"news report|news at |compilation|reaction|commentary|podcast|highlights|explained|recap",re.I)
+from crushd_evidence_priority import category, PRIMARY, repository_rank
 
 def plan_fresh(project, media):
     """Use newly acquired candidate recordings, not inherited historical ranges.
@@ -16,26 +15,38 @@ def plan_fresh(project, media):
     """
     cap=max(0,min(1620,float(project.target_duration or 1800)-180))
     selected=[];catalog=[];seen=set();seconds=0.
+    eligible=[]
     for row in media:
         path=Path(row["path"]).resolve()
         sha=row.get("sha256")
-        title=str(row.get("title",""))
-        label=title+" "+path.name
+        kind=category(row)
         # Local candidates lack this acquisition metadata; retain in inventory only.
         candidate=bool(row.get("discovery_lane") and row.get("url") and sha and
-                       row.get("has_audio") is True and ORIGINAL_HINT.search(label)
-                       and not EDITED_HINT.search(label))
+                       row.get("has_audio") is True and kind in PRIMARY)
         blocks=source_blocks(row)
         catalog.append({"path":str(path),"sha256":sha,"candidate":candidate,
-                        "blocks":blocks,"visual_review_required":True})
-        if not candidate or sha in seen:continue
-        seen.add(sha)
+                        "blocks":blocks,"category":kind,"visual_review_required":True})
+        if candidate:eligible.append((row,path,sha,kind,blocks))
+    # Round-robin across distinct recordings, rather than fill the whole
+    # documentary with the first long source. All candidates remain cataloged.
+    ordered=[]
+    buckets={k:[] for k in PRIMARY}
+    for entry in sorted(eligible,key=lambda e:repository_rank(e[0])):
+        if entry[2] not in seen:
+            seen.add(entry[2]);buckets[entry[3]].append(entry)
+    while any(buckets.values()):
+        for kind in PRIMARY:
+            if buckets[kind]:ordered.append(buckets[kind].pop(0))
+    for row,path,sha,kind,blocks in ordered:
+        # A first pass gives each distinct recording a fair share of the budget.
+        per_source=cap/max(1,len(ordered))
+        source_seconds=0.
         end_previous=0.
         for block in blocks:
             start=max(end_previous,float(block["source_start"]))
             end=float(block["source_end"])
             if not math.isfinite(start+end) or end-start<5:continue
-            if end-start>cap-seconds:continue
+            if end-start>cap-seconds or end-start>per_source-source_seconds:continue
             # Keep entire transcript blocks and surrounding context; no arbitrary
             # partial sentence just to fill a target. Order within each source is preserved.
             cues=[c for c in block["cues"] if start<=c["start"]<c["end"]<=end]
@@ -43,8 +54,8 @@ def plan_fresh(project, media):
             selected.append({"path":str(path),"sha256":sha,"source_start":start,
                              "source_end":end,"duration":end-start,"transcript_cues":cues,
                              "source_audio_available":True,"requires_visual_review":True,
-                             "publication_approved":False,"origin":"fresh_candidate_transcript_block"})
-            seconds+=end-start;end_previous=end
+                             "publication_approved":False,"origin":"fresh_candidate_transcript_block","category":kind})
+            seconds+=end-start;source_seconds+=end-start;end_previous=end
             if cap-seconds<5:break
         if cap-seconds<5:break
     result={"status":"fresh_candidates_planned" if selected else "source_catalog_only",
@@ -53,7 +64,7 @@ def plan_fresh(project, media):
             "planned_source_seconds":seconds,"known_audio_source_seconds":seconds,
             "source_catalog":catalog,"requires_editorial_review":True,
             "limitations":["Recording type and incident identity are unverified.",
-                           "Source ordering is acquisition order, not a claimed event chronology.",
+                           "Primary source categories are prioritized; order is not a verified event chronology. Press conferences and edited news excluded.",
                            "Machine transcripts and rights require review; no release clearance."]}
     result["plan_sha256"]=hashlib.sha256(json.dumps(result,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     return result

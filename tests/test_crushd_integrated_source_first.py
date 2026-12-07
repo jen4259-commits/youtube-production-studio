@@ -56,7 +56,7 @@ class IntegratedSourceFirstTests(unittest.TestCase):
             base.save()
             (base.root/"captions.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nSynthetic evidence.\n\n")
             with patch("diamond_private_assembly.assemble",return_value=(base,{"opening_seconds":1,"source_seconds":1})),patch.dict(os.environ,{"CRUSH3D_SHARED_ROOT":""}),patch("crushd_source_first_assembly.shutil.disk_usage",return_value=shutil._ntuple_diskusage(40_000_000_000,0,40_000_000_000)):
-                report=build(parent,{"library":str(root)},{"project":str(edit.root)},parts,work,lambda _:None)
+                report=build(parent,{"library":str(root)},{"project":str(edit.root)},parts,work,lambda _:None,allow_storyboard_render=True)
             self.assertEqual(report["status"],"source_first_private_review_rendered")
             self.assertEqual(report["pending_host_visuals"],3)
             self.assertAlmostEqual(report["timeline_seconds"],5,places=2)

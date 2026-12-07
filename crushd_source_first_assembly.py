@@ -41,7 +41,7 @@ def scene_anchors(scenes, sources, evidence_urls):
         anchors.setdefault(index,[]).append(scene)
     return anchors
 
-def build(project, config, source_edit, parts, work, progress=print):
+def build(project, config, source_edit, parts, work, progress=print, *, render_allowed=True):
     from project_manager import Project
     from diamond_private_assembly import assemble
     from jinxd_production import HOST_MEDIA_RELATIVE
@@ -181,6 +181,9 @@ def build(project, config, source_edit, parts, work, progress=print):
     report["project"]=str(draft.root)
     if not placed:
         progress("Source-first evidence edit saved; no sourced host bridges available.")
+        return report
+    if not render_allowed:
+        report["errors"].append("Live source recheck requires review; editable sequence preserved without rendering stale dialogue.")
         return report
     if remaining:
         progress("Rendering a clearly labeled private rough cut; missing animation does not block evidence production.")

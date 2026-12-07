@@ -89,7 +89,7 @@ def replace_window(timeline, start, end, scene_id, asset_id):
         a,b = interval(item)
         if not overlaps(a,b,start,end):
             continue
-        if (item.get("role") != "video" or item.get("scene_id") != scene_id or
+        if ((item.get("role") != "video" and not (item.get("role") == "placeholder" and item.get("animation_requested") is True)) or item.get("animation_requested") is False or item.get("scene_id") != scene_id or
             item.get("mute_source") is not True or item.get("illustration_only") or item.get("never_primary_evidence") or item.get("video_fade_out") or
             item.get("video_fade_in")):
             raise ValueError("Protected visual or original audio overlaps narration")

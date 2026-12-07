@@ -1,8 +1,17 @@
 import unittest
-from crushd_animation_handoff import duration_allowed,frame_count
+from crushd_animation_handoff import duration_allowed,frame_count,documentary_shot_requested
 from crushd_standalone_animation import requested_duration
 
 class DurationTests(unittest.TestCase):
+    def test_documentary_animation_is_optional_and_bounded(self):
+        bridge={"section_type":"legal_analysis","direction":{"focus":"record"}}
+        exchange={"section_type":"host_exchange","direction":{"focus":"record"}}
+        self.assertFalse(documentary_shot_requested(bridge,8))
+        self.assertTrue(documentary_shot_requested(exchange,8))
+        self.assertFalse(documentary_shot_requested(exchange,31))
+        self.assertFalse(documentary_shot_requested(dict(exchange,direction={"presentation":"voiceover"}),8))
+        self.assertTrue(documentary_shot_requested(dict(bridge,direction={"presentation":"animated_host"}),8))
+        self.assertTrue(duration_allowed(120))
     def test_full_recording_not_capped(self):
         for seconds in (31.45,120,3600):
             self.assertEqual(requested_duration(seconds),seconds)

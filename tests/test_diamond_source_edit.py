@@ -13,7 +13,7 @@ class SourceEditTests(unittest.TestCase):
             project=Project("case",str(root/"original"))
             media=[{"path":str(p),"duration":100,"sha256":"fixture","url":""}]
             a={"path":str(p),"sha256":"fixture","source_start":10,"duration":20,
-               "transcript_cues":[{"start":12,"end":14,"text":"Example evidence."}]}
+               "transcript_cues":[{"start":12,"end":14,"text":"Example evidence."},{"start":29,"end":32,"text":"Boundary caption."}]}
             b={**a,"source_start":40,"duration":25,"transcript_cues":[]}
             plan={"private_only":True,"publication_approved":False,"selected_cuts":[a,b]}
             receipt=prepare_source_edit(project,plan,media,root/"edit")
@@ -27,6 +27,8 @@ class SourceEditTests(unittest.TestCase):
             cue=parse_srt((root/"edit"/"captions.srt").read_text())[0]
             self.assertEqual(cue["start"],2)
             self.assertEqual(cue["end"],4)
+            edge=parse_srt((root/"edit"/"captions.srt").read_text())[1]
+            self.assertEqual((edge["start"],edge["end"],edge["text"]),(19,20,"Boundary caption."))
             self.assertFalse(project.timeline)
             with self.assertRaises(ValueError):
                 prepare_source_edit(project,{**plan,"selected_cuts":[a,a]},media,root/"bad")

@@ -226,6 +226,16 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
                   render_validation=inspect_master(output,draft.total_duration(),
                                                   notice_seconds=receipt["opening_seconds"]),
                   status="source_first_private_review_rendered")
+    from crushd_caption_qc import verify as verify_captions
+    try:
+        report["caption_visibility"]=verify_captions(output,draft.root/"captions.srt",960,540,
+                                                      notice_end=receipt["opening_seconds"])
+    except Exception as exc:
+        report["caption_visibility"]={"status":"caption_visibility_hold","error":str(exc)[:250]}
+    if report["caption_visibility"]["status"]!="sampled_visible":
+        report["status"]="caption_visibility_hold"
+        report["errors"].append("Burned captions failed decoded-frame visibility check. Private render held.")
+        return report
     from crushd_private_finishing import private_package
     try:
         report["finishing"]=private_package(draft,output,report["render_validation"],root/"finishing")

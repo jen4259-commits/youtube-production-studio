@@ -13,6 +13,7 @@ def main():
     p=sub.add_parser("capture-idea", help="Capture a private typed or dictated creative idea");p.add_argument("--show",default="");p.add_argument("--text")
     p=sub.add_parser("list-ideas", help="List recent local creative ideas");p.add_argument("--limit",type=int,default=20)
     sub.add_parser("capabilities", help="Probe local tools and synthetic FFmpeg pipelines")
+    p=sub.add_parser("studio-acceptance",help="Check the current Mac checkout, runtime and native launcher sources");p.add_argument("--tests",action="store_true");p.add_argument("--native-source",type=Path)
     p=sub.add_parser("media-qc", help="Decode and measure a master without modifying it");p.add_argument("video");p.add_argument("--expected-seconds",type=float,required=True);p.add_argument("--notice-seconds",type=float,default=6)
     p=sub.add_parser("status");p.add_argument("project")
     p=sub.add_parser("tracker");p.add_argument("--output",required=True);p.add_argument("projects",nargs="+")
@@ -42,6 +43,9 @@ def main():
     elif args.command=="identity":
         from crushd_brand import identity
         result=identity()
+    elif args.command=="studio-acceptance":
+        from crushd_studio_acceptance import audit,NATIVE
+        result=audit(args.native_source or NATIVE,args.tests)
     elif args.command=="capabilities":
         from diamond_capability_audit import audit
         result=audit()

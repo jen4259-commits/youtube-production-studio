@@ -174,14 +174,16 @@ def build(project, config, source_edit, parts, work, progress=print):
                 draft=Project.load(imported["project"])
         except Exception as exc:
             report["errors"].append("Animation return: "+str(exc)[:300])
-    # A private edit is always saved first. Avoid expensive full-length still
-    # renders while animation is missing; evidence production remains usable.
+    # Save the editable sequence first. Missing animation must not stop a
+    # private evidence-first rough cut, but it must remain clearly labeled.
     remaining=sum(1 for item in draft.timeline if item.get("hud",{}).get("title")=="HOST ANIMATION PENDING")
     report["pending_host_visuals"]=remaining
     report["project"]=str(draft.root)
-    if remaining or not placed:
-        progress("Source-first edit saved with original audio and measured host bridges; animation review pending.")
+    if not placed:
+        progress("Source-first evidence edit saved; no sourced host bridges available.")
         return report
+    if remaining:
+        progress("Rendering a clearly labeled private rough cut; missing animation does not block evidence production.")
     if shutil.disk_usage(root).free<18_000_000_000:
         report["errors"].append("18 GB reserve required for full private render.")
         return report

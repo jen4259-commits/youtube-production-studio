@@ -1,0 +1,195 @@
+"""Connect the existing evidence-first edit to measured host dialogue.
+
+This is a private editorial assembly, never an unattended release. Approved
+reference stills are temporary visual stand-ins for missing animated shots;
+they are explicitly flagged and cannot establish a completed episode.
+"""
+from __future__ import annotations
+import copy
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+
+from crushd_cue_timing import bind_scene_timing
+from crushd_animation_handoff import digest as file_hash
+from production_fulfillment import voice_parts, probe
+from crushd_wardrobe import verify_set
+from subtitles import build_subtitles, parse_srt, format_time
+
+HOSTS={"karma","anon","justice"}
+
+def scene_anchors(scenes, sources, evidence_urls):
+    """Match source IDs to evidence in its existing order, never infer chronology."""
+    urls={s["id"]:s["url"] for s in sources}
+    anchors={}
+    for scene in scenes:
+        cited={urls[i] for i in scene.get("source_ids",[]) if i in urls}
+        if not cited or any(i not in urls for i in scene.get("source_ids",[])):
+            continue
+        kind=scene.get("section_type")
+        if kind=="why_watch_hook":
+            index=0
+        elif kind=="closing_resources":
+            index=len(evidence_urls)
+        else:
+            index=next((i for i,url in enumerate(evidence_urls) if url and url in cited),None)
+            # Documentary commentary about records not shown as video is kept
+            # separate from the recordings, not falsely attributed to a clip.
+            if index is None:index=len(evidence_urls)
+        anchors.setdefault(index,[]).append(scene)
+    return anchors
+
+def build(project, config, source_edit, parts, work, progress=print):
+    from project_manager import Project
+    from diamond_private_assembly import assemble
+    from jinxd_production import HOST_MEDIA_RELATIVE
+    from delivery_tools import media_info
+    from production_validation import inspect_master
+
+    root=Path(work)
+    report={"status":"incomplete","errors":[],"scenes":[],"omitted_scene_ids":[],
+            "private_only":True,"publication_approved":False}
+    source=Path(source_edit["project"])
+    if not source.is_relative_to(root):
+        raise ValueError("Source edit is not part of this build")
+    base,receipt=assemble(source,project.root,Path(config["library"])/HOST_MEDIA_RELATIVE,
+                          root/"evidence_assembly")
+    report["evidence_assembly"]=receipt
+    report["opening_seconds"]=receipt["opening_seconds"]
+    report["evidence_playback_seconds"]=receipt["source_seconds"]
+    selected=(project.case_info.get("wardrobe") or {}).get("selected_set")
+    if not selected:
+        report["errors"].append("Approved host reference set missing; evidence edit saved.")
+        return report
+    verify_set(selected)
+    expected=voice_parts(project)
+    by_scene={}
+    seen=set()
+    for p in parts:
+        k=(p["scene_id"],p["turn"],p["part"],p["speaker"])
+        if k in seen or expected.get(k)!=p["script_sha256"] or p["speaker"] not in HOSTS:
+            raise ValueError("Duplicate or mismatched voice part")
+        seen.add(k)
+        duration=float(p["duration"])
+        if not math.isfinite(duration) or duration<=0 or abs(probe(p["path"],"audio")-duration)>.05:
+            raise ValueError("Invalid voice duration")
+        by_scene.setdefault(p["scene_id"],[]).append(p)
+    if set(expected)!=seen:
+        raise ValueError("Missing exact voice parts")
+    evidence=[i for i in base.timeline if i.get("role")=="video" and i.get("mute_source") is False]
+    if not evidence:
+        raise ValueError("No source evidence in approved assembly")
+    evidence_urls=[base.get_asset_by_id(i["asset_id"]).get("source_url","") for i in evidence]
+    anchors=scene_anchors(project.scenes,project.sources,evidence_urls)
+    included={s["id"] for group in anchors.values() for s in group}
+    report["omitted_scene_ids"]=[s["id"] for s in project.scenes if s["id"] not in included]
+    draft=Project(base.name+"_directed",str(root/"review"),assets=copy.deepcopy(base.assets),
+                  case_info=copy.deepcopy(base.case_info),sources=copy.deepcopy(project.sources),
+                  scenes=copy.deepcopy(project.scenes),script=project.script,
+                  target_duration=project.target_duration)
+    draft.case_info.update(private_review_only=True,publication_hold=True,publication_approved=False,
+                           partial_private_review=True,host_reference_standins=True,
+                           captions_reviewed=False,finalized=False)
+    base_srt=base.root/"captions.srt"
+    original_cues=parse_srt(base_srt.read_text()) if base_srt.is_file() and base_srt.stat().st_size else []
+    captions=[];host_captions=[];cursor=0.;index=0;placed=set();timings=[];references={}
+    def host_scene(scene):
+        nonlocal cursor
+        rows=sorted(by_scene.get(scene["id"],[]),key=lambda p:(p["turn"],p["part"]))
+        if not rows:
+            report["omitted_scene_ids"].append(scene["id"])
+            return
+        timing=bind_scene_timing(scene,rows,cursor)
+        timings.append(timing)
+        for p in rows:
+            role=p["speaker"];ref=selected["assets"][role]
+            if role not in references:
+                path=Path(ref["path"])
+                if path.suffix.lower() not in {".png",".jpg",".jpeg",".webp"}:
+                    raise ValueError("Approved still reference required for private storyboard")
+                asset=draft.add_asset("image",str(path),rights_status="owned",copy_to_project=False,
+                                      rights_notes="Temporary approved character reference, not a completed performance")
+                asset["sha256"]=ref["sha256"];references[role]=asset["id"]
+            duration=float(p["duration"])
+            a=draft.add_asset("audio",p["path"],duration=duration,rights_status="owned",
+                              speaker_role=role,copy_to_project=False)
+            a["sha256"]=file_hash(p["path"])
+            draft.timeline.append({"asset_id":references[role],"role":"video","scene_id":scene["id"],
+                "start":cursor,"duration":duration,"source_start":0,"mute_source":True,
+                "hud":{"title":"HOST ANIMATION PENDING","text":"Private dialogue review · "+role.title()}})
+            draft.timeline.append({"asset_id":a["id"],"role":"narration","scene_id":scene["id"],
+                "start":cursor,"duration":duration,"source_start":0,"speaker_role":role,
+                "turn_number":p["turn"],"part_number":p["part"],"script_sha256":p["script_sha256"]})
+            host_captions.append({"timeline_start":cursor,"duration":duration,
+                                 "dialogue":[{"speaker":role,"text":p["text"]}]})
+            cursor+=duration
+        placed.add(scene["id"])
+        report["scenes"].append({"scene_id":scene["id"],"title":scene["title"],
+                                  "measured_narration":timing["voice_end"]-timing["start"],
+                                  "animation":"pending_private_reference"})
+    def insert_at(n):
+        for scene in anchors.get(n,[]):
+            if scene["id"] not in placed:host_scene(scene)
+    for i,item in enumerate(base.timeline):
+        # First item is immutable opening. Other interstitial is approved outro.
+        if item.get("role")=="video" and item.get("mute_source") is False:
+            insert_at(index);index+=1
+        elif i>0 and index==len(evidence):
+            insert_at(index)
+        a=float(item["start"]);b=a+float(item["duration"])
+        draft.timeline.append(dict(item,start=cursor))
+        for cue in original_cues:
+            # Preserve source caption text and timing relative to source cut.
+            left=max(a,cue["start"]);right=min(b,cue["end"])
+            if right-left>.001:
+                captions.append({"start":cursor+left-a,"end":cursor+right-a,"text":cue["text"]})
+        cursor+=b-a
+    insert_at(len(evidence))
+    if host_captions:
+        tmp=root/"host_captions";tmp.mkdir()
+        build_subtitles(host_captions,str(tmp))
+        captions+=parse_srt((tmp/"captions.srt").read_text())
+    ordered=sorted(captions,key=lambda c:(c["start"],c["end"]))
+    srt="".join(f"{i}\n{format_time(c['start'])} --> {format_time(c['end'])}\n{c['text']}\n\n" for i,c in enumerate(ordered,1))
+    if srt:parse_srt(srt)
+    (draft.root/"captions.srt").write_text(srt,encoding="utf-8")
+    draft.save()
+    (root/"measured_show_cues.json").write_text(json.dumps({"private_only":True,"scenes":timings},indent=2))
+    report["project"]=str(draft.root)
+    report["status"]="source_first_private_edit_ready"
+    report["timeline_seconds"]=draft.total_duration()
+    report["errors"].append("Approved stills are temporary private stand-ins; animation, source verification, editorial review and complete captions remain required.")
+    report["errors"].append("Opening/outro captions are not independently verified.")
+    if draft.total_duration()<1740:
+        report["errors"].append("Short of target; acquire substantive material, never pad.")
+    shared=os.environ.get("CRUSH3D_SHARED_ROOT")
+    if shared:
+        from crushd_animation_return import assemble as import_animation
+        try:
+            imported=import_animation(draft.root,shared,root/"animated_review")
+            report["animation_return"]=imported
+            if imported.get("placed"):
+                draft=Project.load(imported["project"])
+        except Exception as exc:
+            report["errors"].append("Animation return: "+str(exc)[:300])
+    # A private edit is always saved first. Avoid expensive full-length still
+    # renders while animation is missing; evidence production remains usable.
+    remaining=sum(1 for item in draft.timeline if item.get("hud",{}).get("title")=="HOST ANIMATION PENDING")
+    report["pending_host_visuals"]=remaining
+    report["project"]=str(draft.root)
+    if remaining or not placed:
+        progress("Source-first edit saved with original audio and measured host bridges; animation review pending.")
+        return report
+    if shutil.disk_usage(root).free<18_000_000_000:
+        report["errors"].append("18 GB reserve required for full private render.")
+        return report
+    from render import render_project
+    output=root/"PRIVATE_SOURCE_FIRST_REVIEW.mp4"
+    render_project(draft,str(output),width=960,height=540,fps=24)
+    report.update(output=str(output),measured_media=media_info(output),
+                  render_validation=inspect_master(output,draft.total_duration(),
+                                                  notice_seconds=receipt["opening_seconds"]),
+                  status="source_first_private_review_rendered")
+    return report

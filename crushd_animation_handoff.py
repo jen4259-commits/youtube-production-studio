@@ -58,7 +58,7 @@ def export_jobs(project, parts, shared_root):
     expected = expected_voice_parts(project)
     episode = str(project.case_info.get("catalog_episode_id") or project.case_info.get("episode") or project.name)
     scene_map = {s["id"]: s for s in project.scenes
-                 if s.get("section_type") in EXCHANGES and s.get("direction")}
+                 if s.get("direction") and (project.case_info.get("local_first_batch") or s.get("section_type") in EXCHANGES)}
     for part in parts:
         scene = scene_map.get(part["scene_id"])
         if not scene:

@@ -1,6 +1,6 @@
 """Optional Drive-backed handoff from V13.6 to Crush 3D.
 
-Only directed host exchanges are queued. Existing evidence and production
+Directed host shots are queued. Existing evidence and production
 timelines are never modified by this module. No publishing or paid services.
 """
 from __future__ import annotations
@@ -19,7 +19,15 @@ import uuid
 
 HOSTS = {"karma", "anon", "justice"}
 EXCHANGES = {"host_exchange", "competing_perspectives"}
-MAX_SECONDS = 12.0
+def duration_allowed(seconds, max_seconds=None):
+    seconds = float(seconds)
+    return math.isfinite(seconds) and seconds > 0 and (
+        max_seconds is None or seconds <= max_seconds)
+
+def frame_count(duration, fps):
+    if not duration_allowed(duration) or not math.isfinite(fps) or not 1 <= fps <= 60:
+        raise ValueError("Invalid measured duration or FPS")
+    return 4 * math.ceil(duration * fps / 4) + 1
 
 def digest(path):
     h = hashlib.sha256()
@@ -73,9 +81,9 @@ def export_jobs(project, parts, shared_root):
         if expected.get((scene["id"], turn, int(part["part"]), role)) != part["script_sha256"]:
             raise ValueError("Voice part does not match the current script")
         duration = float(part["duration"])
-        if not math.isfinite(duration) or not 0.0 < duration <= MAX_SECONDS:
+        if not duration_allowed(duration):
             report["skipped"].append({"scene": scene["id"], "turn": turn,
-                "part": part["part"], "reason": "Requires a timed short-shot split; no audio truncated"})
+                "part": part["part"], "reason": "Invalid measured audio duration; no audio truncated"})
             continue
         asset = selected["assets"][role]
         ref = Path(asset["path"])
@@ -122,8 +130,8 @@ def export_jobs(project, parts, shared_root):
         report["status"] = "partially_queued"
     return report
 
-def run_job(folder, engine, preset, fps):
-    """Colab worker: render one queued short shot with the approved fast preset.
+def run_job(folder, engine, preset, fps, *, max_seconds=None):
+    """Colab worker: render one queued shot with the approved fast preset.
     Do not substitute a different model, trim narration or overwrite a receipt.
     """
     folder, engine, preset = map(lambda p: Path(p).resolve(), (folder, engine, preset))
@@ -132,8 +140,9 @@ def run_job(folder, engine, preset, fps):
         raise ValueError("Invalid job")
     if (folder / "result.json").exists():
         return json.loads((folder / "result.json").read_text())
-    if job["speaker"] not in HOSTS or not 0 < float(job["duration"]) <= MAX_SECONDS:
-        raise ValueError("Unsupported shot")
+    standalone = job.get("kind") == "standalone_animation"
+    if (job["speaker"] not in HOSTS and not (standalone and job["speaker"] == "standalone")) or not duration_allowed(job["duration"], max_seconds):
+        raise ValueError("Unsupported shot or selected runtime limit exceeded")
     if not 1 <= fps <= 60:
         raise ValueError("Use the measured FPS of an approved reference animation")
     def checked_input(key, hash_key):
@@ -161,9 +170,9 @@ def run_job(folder, engine, preset, fps):
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(audio),
                             "-ar", "16000", "-ac", "1", str(wav)], check=True)
             duration = float(probe(wav)["format"]["duration"])
-            if abs(duration - float(job["duration"])) > 0.15 or duration > MAX_SECONDS + 0.02:
+            if abs(duration - float(job["duration"])) > 0.15 or not duration_allowed(duration, None if max_seconds is None else max_seconds + .02):
                 raise ValueError("Measured audio differs from queued timing")
-            frames = 4 * math.ceil((duration * fps - 1) / 4) + 1
+            frames = frame_count(duration, fps)
             config.update(image_start=str(image), image_refs=str(image), audio_guide=str(wav),
                           video_length=frames, sliding_window_size=81, prompt=job["prompt"])
             settings = work / "animation.json"
@@ -181,7 +190,7 @@ def run_job(folder, engine, preset, fps):
             if not any(s["codec_type"] == "video" for s in info["streams"]):
                 raise ValueError("No video stream")
             actual = float(info["format"]["duration"])
-            if actual < duration - 0.10 or actual > duration + 0.5:
+            if actual < duration or actual > duration + 0.75:
                 raise ValueError("Rendered duration does not match dialogue")
             # Keep the original voice in V13; mute duplicate audio during editing.
             dest = folder / "animation.mp4"
@@ -208,7 +217,10 @@ def main():
     parser.add_argument("--preset", required=True, type=Path)
     parser.add_argument("--fps", required=True, type=float)
     parser.add_argument("--max-jobs", type=int, default=1, help="Bounded sequential queue batch; no paid providers.")
+    parser.add_argument("--max-seconds",type=float,help="Optional operator-selected runtime safety bound; no default duration cap.")
     args = parser.parse_args()
+    if args.max_seconds is not None and not duration_allowed(args.max_seconds):
+        parser.error("--max-seconds must be finite and positive")
     if not 1 <= args.max_jobs <= 100:
         parser.error("--max-jobs must be between 1 and 100")
     attempted = 0
@@ -220,7 +232,7 @@ def main():
             continue
         attempted += 1
         try:
-            result = run_job(job.parent, args.engine, args.preset, args.fps)
+            result = run_job(job.parent, args.engine, args.preset, args.fps,max_seconds=args.max_seconds)
             results.append(result)
         except Exception as exc:
             # Preserve all source inputs; do not silently overwrite failed logs

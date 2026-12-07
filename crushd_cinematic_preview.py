@@ -75,15 +75,13 @@ def preview(path, seconds=60):
             for i,c in enumerate(cues,1):
                 f.write(f"{i}\n{format_time(c['start'])} --> {format_time(c['end'])}\n{c['text']}\n\n")
     edit.save()
-    output=destination/"CINEMATIC_PREVIEW_NOT_FOR_PUBLICATION.mp4"
+    from crushd_preview_fallback import render_with_fallback
     print("Rendering approved opening + original-audio evidence; draft captions.",flush=True)
-    render_project(edit,str(output),width=960,height=540,fps=24)
-    measured=probe_video(output)
-    if not measured["has_audio"] or abs(measured["duration"]-edit.total_duration())>1:
-        raise ValueError("Preview duration or audio stream validation failed.")
+    output,measured,attempts=render_with_fallback(edit,destination,render_project,probe_video)
     receipt={"status":"private_preview_rendered","publication_approved":False,
              "opening_id":APPROVED_EPISODE_OPENING_ID,"opening_seconds":length,
              "evidence_seconds":used,"caption_cues":len(cues),"measured":measured,
+             "render_attempts":attempts,"fallback_used":len(attempts)>1,
              "host_bridges":"not_inserted","captions_verified":False,"output":str(output)}
     (destination/"preview_receipt.json").write_text(json.dumps(receipt,indent=2),encoding="utf-8")
     print(json.dumps(receipt,indent=2),flush=True)

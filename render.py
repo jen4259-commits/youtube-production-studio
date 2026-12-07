@@ -425,7 +425,7 @@ def _glass_hud_frame(frame, title: str, text: str, pointer=None):
             length = max(10, round(34 * scale))
             start = (tip[0] - length, tip[1] - length)
             line_width = max(1, round(2.5 * scale))
-            draw.line([start, tip], fill=(255, 255, 255, 245), width=line_width)
+            draw.line([start, tip], fill=(255, 255, 255, 255), width=line_width)
             wing = max(4, round(10 * scale))
             draw.line([(tip[0] - wing, tip[1]), tip, (tip[0], tip[1] - wing)],
                       fill=(255, 255, 255, 245), width=line_width)
@@ -460,6 +460,7 @@ def _caption_overlay(frame, time_seconds: float, cues: list[dict]):
         "/Library/Fonts/Arial Bold.ttf",
         "Arial Bold.ttf",
         "Arial.ttf",
+        "DejaVuSans-Bold.ttf",
     ):
         try:
             font = ImageFont.truetype(font_path, font_size)
@@ -490,8 +491,16 @@ def _caption_overlay(frame, time_seconds: float, cues: list[dict]):
                 lines.append(current)
 
     line_height = max(font_size + round(8 * scale), round(44 * scale))
-    top = round(height * 0.83) - len(lines) * line_height // 2
+    if not lines:return frame
+    top = max(round(height*.08),round(height*.90)-len(lines)*line_height)
     stroke_width = max(1, round(2 * scale))
+    pad=max(5,round(height*.012))
+    if top+len(lines)*line_height+pad>height:
+        raise ValueError("Caption text exceeds safe frame area.")
+    panel_width=min(width-2*pad,max(draw.textbbox((0,0),line,font=font,stroke_width=stroke_width)[2] for line in lines)+4*pad)
+    left=(width-panel_width)//2
+    draw.rounded_rectangle((left,top-pad,left+panel_width,top+len(lines)*line_height+pad),
+                           radius=pad,fill=(0,0,0,255))
     for line in lines:
         bounds = draw.textbbox((0, 0), line, font=font, stroke_width=stroke_width)
         x = max(0, (width - (bounds[2] - bounds[0])) // 2)

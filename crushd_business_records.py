@@ -73,3 +73,22 @@ def outreach_draft(path,id):
     return {"subject":"JiN-Xd Productions — potential collaboration",
             "body":f"Hello {r[0]} team,\n\nJiN-Xd Productions develops evidence-led documentaries exploring due process and competing legal perspectives. We'd welcome a conversation about a possible collaboration, with editorial independence protected. May we send additional information?\n\nJiN-Xd Productions",
             "status":"draft_only","outreach_sent":False,"terms_committed":False}
+
+def main():
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--db",type=Path,default=Path.home()/"Library/Application Support/CrUsH-3d/operations/business.sqlite3")
+    sub=p.add_subparsers(dest="cmd",required=True)
+    sub.add_parser("totals")
+    for cmd in ("import-ledger","save-lead"):
+        q=sub.add_parser(cmd);q.add_argument("json_file",type=Path)
+    q=sub.add_parser("outreach-draft");q.add_argument("id")
+    a=p.parse_args()
+    if a.cmd=="totals":result=totals(a.db)
+    elif a.cmd=="outreach-draft":result=outreach_draft(a.db,a.id)
+    else:
+        data=json.loads(a.json_file.read_text())
+        result=import_ledger(a.db,data) if a.cmd=="import-ledger" else save_lead(a.db,data)
+    print(json.dumps(result,indent=2,ensure_ascii=False))
+
+if __name__=="__main__":main()

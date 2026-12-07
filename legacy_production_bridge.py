@@ -119,6 +119,8 @@ def discovery(project, agent, source_engine, progress):
     subject=subject_name(project)
     leads={}
     records=[]
+    fresh=project.case_info.get("fresh_assignment") is True
+    from crushd_source_freshness import text_hash
     def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
         # Same-page navigation anchors are not separate downloadable recordings.
         if not url: return
@@ -162,12 +164,14 @@ def discovery(project, agent, source_engine, progress):
         candidates=list(source.get("media_candidates",[]))
         metadata=dict(source.get("public_metadata",{}))
         try:
-            fetched=source_engine.fetch(url)
+            fetched=source_engine.fetch(url,force=True) if fresh else source_engine.fetch(url)
             candidates += fetched.metadata.get("media_candidates",[])
             metadata.update(fetched.metadata)
             source["media_candidates"]=list(dict.fromkeys(candidates))
             records.append({"url":url,"title":fetched.title,"publisher":fetched.publisher,
                             "content":fetched.content[:18000],
+                            "fetched_at":fetched.fetched_at,"published_at":fetched.published_at,
+                            "content_sha256":text_hash(fetched.content),
                             "image_leads":fetched.metadata.get("image_leads",[]),
                             "evidence_kind":evidence_kind(fetched),
                             "discovery_lanes":source.get("discovery_lanes",[])})
@@ -193,7 +197,7 @@ def discovery(project, agent, source_engine, progress):
     for parent,url in document_leads[:12]:
         if url in known:continue
         try:
-            fetched=source_engine.fetch(url)
+            fetched=source_engine.fetch(url,force=True) if fresh else source_engine.fetch(url)
             if fetched.metadata.get("format")!="pdf" or not fetched.content.strip():continue
             child=project.add_source(title=parent["title"]+" — released PDF",url=url,
                 publisher=parent.get("publisher",""),source_type="released_document",
@@ -201,7 +205,9 @@ def discovery(project, agent, source_engine, progress):
             child["parent_source_url"]=parent["url"]
             child["evidence_kind"]="record_attachment"
             records.append({"url":url,"title":child["title"],"publisher":child["publisher"],
-                "content":fetched.content[:18000],"image_leads":[],"evidence_kind":"record_attachment",
+                "content":fetched.content[:18000],"fetched_at":fetched.fetched_at,
+                            "published_at":fetched.published_at,"content_sha256":text_hash(fetched.content),
+                            "image_leads":[],"evidence_kind":"record_attachment",
                 "parent_source_url":parent["url"]})
             known.add(url)
         except Exception as exc:
@@ -920,6 +926,13 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                     report["errors"].append("Public API evidence: "+str(exc)[:350])
                 checkpoint()
                 leads,records=(fast_discovery if fast_mode and not fresh_assignment else discovery)(project,agent,engine,progress)
+                if fresh_assignment:
+                    from crushd_source_freshness import capture,write_new
+                    snapshot=capture(subject,records,report["errors"])
+                    snapshot_path=work/"fresh_source_snapshot.json"
+                    write_new(snapshot_path,snapshot)
+                    report["source_snapshot"]=str(snapshot_path)
+                    report["case_status_verified"]=False
                 records=local_exhibits+[r for r in records if r["url"] not in {x["url"] for x in local_exhibits}]
                 report["leads"]=leads
                 report["supplementary_source_records"]=[{k:v for k,v in record.items() if k!="content"} for record in records]
@@ -1167,6 +1180,16 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             if row["duration"]-row["render_duration"]>.001:
                 progress("Aligning clip boundary to renderer duration · "+Path(row["path"]).name)
         checkpoint()
+        if fresh_assignment and report.get("source_snapshot"):
+            from crushd_source_freshness import refresh,write_new
+            snapshot=json.loads(Path(report["source_snapshot"]).read_text())
+            with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3",cache_ttl_seconds=0) as engine:
+                recheck=refresh(snapshot,engine.fetch)
+            write_new(work/"pre_render_source_recheck.json",recheck)
+            report["pre_render_source_recheck"]=recheck
+            if recheck["status"]!="retrieved_text_unchanged":
+                report["errors"].append("Live retrieved text changed or is unavailable; this is a private review, not release clearance.")
+            checkpoint()
         if edit:
             from crushd_source_first_assembly import build as build_source_first
             result=build_source_first(project,config,edit,parts,work,progress)

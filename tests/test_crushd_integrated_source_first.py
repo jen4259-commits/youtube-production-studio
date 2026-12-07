@@ -65,5 +65,22 @@ class IntegratedSourceFirstTests(unittest.TestCase):
             self.assertTrue(saved.public_release_blockers())
             self.assertTrue(any(x.get("mute_source") is False and x["role"]=="video" for x in saved.timeline))
             self.assertTrue(Path(report["output"]).is_file())
+            # Normal documentary mode works without wardrobe or a Colab queue.
+            # Existing topical B-roll is used under voice, never frozen hosts.
+            work2=root/"voiceover_work";work2.mkdir()
+            source2=work2/"source_edit";source2.mkdir()
+            parent.case_info.pop("wardrobe",None)
+            clips=[]
+            for i in range(3):
+                p=root/f"broll_{i}.mp4";shutil.copyfile(footage,p)
+                clips.append({"path":str(p)})
+            with patch("diamond_private_assembly.assemble",return_value=(base,{"opening_seconds":1,"source_seconds":1})),patch.dict(os.environ,{"CRUSH3D_SHARED_ROOT":""}),patch("jinxd_production._match_scene_broll",side_effect=clips),patch("crushd_source_first_assembly.shutil.disk_usage",return_value=shutil._ntuple_diskusage(40_000_000_000,0,40_000_000_000)):
+                normal=build(parent,{"library":str(root)},{"project":str(source2)},parts,work2,lambda _:None)
+            self.assertEqual(normal["status"],"source_first_private_review_rendered",normal["errors"])
+            self.assertEqual(normal["pending_host_visuals"],0)
+            self.assertEqual(normal["voiceover_visual_gaps"],[])
+            self.assertEqual(len(normal["voiceover_visuals"]),3)
+            self.assertEqual(normal["caption_visibility"]["status"],"sampled_visible")
+            self.assertTrue(Path(normal["output"]).is_file())
 
 if __name__=="__main__":unittest.main()

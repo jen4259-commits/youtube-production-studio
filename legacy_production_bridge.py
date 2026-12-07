@@ -991,6 +991,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 report["errors"].append("Planning only: no narration generated or render started. Source visual and editorial checks remain.")
                 checkpoint()
                 return report
+            if fresh_assignment and not source_plan["selected_cuts"]:
+                raise RuntimeError("No newly acquired original-recording candidates with usable transcripts. Historical footage is not a substitute; private assignment held.")
             if source_plan["selected_cuts"]:
                 # Until the source-first assembly consumes this exact plan,
                 # never silently fall back to the rejected narration-first cut.

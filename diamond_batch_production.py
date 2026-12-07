@@ -83,6 +83,10 @@ def main():
                      automatic_build_requested=True,publication_hold=True,managed_newsroom=True,
                      private_review_only=True,captions_reviewed=False)
                 project.save()
+            from crushd_wardrobe import pin_for_episode
+            wardrobe=pin_for_episode(project.case_info,args.episode)
+            project.save()
+            print("Wardrobe continuity: "+wardrobe["status"],flush=True)
             print("PRIVATE 30-MINUTE TARGET: "+str(path),flush=True)
             built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish,redraft=args.redraft,plan_only=args.plan_only)
             technical=assess(built) and built.get("caption_validation",{}).get("status")=="parsed"

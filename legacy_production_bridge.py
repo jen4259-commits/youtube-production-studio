@@ -966,7 +966,11 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             from moviepy.video.io.ffmpeg_reader import ffmpeg_parse_infos
             for row in report["media"]:
                 row["render_duration"]=min(float(row["duration"]),float(ffmpeg_parse_infos(row["path"])["duration"]))
-            source_plan=plan(project,report["media"],folder)
+            if fresh_assignment:
+                from crushd_fresh_source_plan import plan_fresh
+                source_plan=plan_fresh(project,report["media"])
+            else:
+                source_plan=plan(project,report["media"],folder)
             plan_path=work/"source_first_timeline.json"
             save_json(plan_path,source_plan)
             report["source_first_timeline"]=str(plan_path)
@@ -978,7 +982,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 report["source_edit"]=edit
                 progress(f"Editable evidence timeline saved · {edit['source_seconds']/60:.2f} min · original source audio enabled.")
 
-            progress(f"Recovered source timeline · {source_plan['planned_source_seconds']/60:.2f} min of distinct historical cut candidates, {len(source_plan['selected_cuts'])} segments.")
+            progress(f"Source-first timeline · {source_plan['planned_source_seconds']/60:.2f} min of distinct candidate recordings, {len(source_plan['selected_cuts'])} segments.")
             progress("Source plan: "+str(plan_path))
             checkpoint()
             if plan_only:

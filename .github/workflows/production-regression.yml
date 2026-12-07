@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [fix/production-render-quality]
+    branches: [fix/production-render-quality, integration/crush3d-v13-handoff]
   workflow_dispatch:
 permissions:
   contents: read

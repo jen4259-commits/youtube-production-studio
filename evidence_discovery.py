@@ -12,11 +12,14 @@ from google_query import SearchQuery
 REGISTRIES=("documentcloud","muckrock","internet_archive","archive_media","library_of_congress","wikimedia_commons")
 SOURCE_LANES=("public_records","official_release","auditor_footage","news_context")
 VIDEO_SEARCH_SUFFIXES=(
-    " official police body camera full release",
-    " public records police bodycam dashcam CCTV original footage",
+    " official police body camera full original release",
+    " full dashcam original recording",
+    " full booking surveillance CCTV original recording",
+    " original bystander witness cell phone video",
+    " original 911 call dispatch audio recording",
+    " full interrogation recorded interview",
     " full court hearing public record",
     " first amendment auditor original recording public records",
-    " official video statement",
 )
 
 def evidence_kind(source):
@@ -67,6 +70,28 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
     by_url={}
     lanes=lanes_for(query,expanded)
     if legal:
+        # Fresh documentary assignments use explicit sequential provider phases.
+        # Keep the older general discovery path unchanged for other callers.
+        from public_collections import optional_provider_status
+        status=optional_provider_status()
+        registry=rule.registry_text() or query
+        lanes=[
+            ("muckrock_deep",registry,("muckrock",)),
+            ("archive_deep",registry,("internet_archive","archive_media")),
+            ("record_repositories",registry,("documentcloud","library_of_congress")+(("national_archives",) if status.get("national_archives") else ())),
+        ]
+        for lane,term in (
+            ("bodycam","body camera bodycam full original release"),
+            ("dashcam","dash camera original recording"),
+            ("surveillance","CCTV booking surveillance original recording"),
+            ("emergency_calls","911 emergency call dispatch audio radio recording"),
+            ("witness_recording","bystander witness cell phone original video"),
+            ("interview","interrogation recorded interview"),
+            ("court_transcript","court transcript docket plea judgment order"),
+            ("incident_records","incident report use of force report complaint affidavit"),
+        ):
+            lanes.append((lane,query+" "+term,("muckrock","documentcloud","recent_news")))
+        lanes.append(("official_release",f"({query}) site:gov",("recent_news",)))
         from public_collections import optional_provider_status
         enabled=optional_provider_status()
         legal_providers=("documentcloud","recent_news")+(("courtlistener",) if enabled.get("courtlistener") else ())
@@ -75,6 +100,7 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("prosecution_records",query+" prosecution response court ruling",legal_providers),
             ("legal_status",query+" judgment sentence appeal latest ruling",legal_providers),
         ])
+        lanes.append(("news_context",query,("recent_news",)))
     for lane,term,providers in lanes:
         if progress:progress(f"Searching {lane.replace('_',' ')} · {query}")
         try:

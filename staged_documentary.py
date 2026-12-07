@@ -17,7 +17,7 @@ STAGES = (
     ("case_breakdown", "Establish the documented event, background, location and chronology. Attribute allegations and distinguish separate incidents."),
     ("host_exchange", "Examine specific recorded statements, contradictions and what each source actually establishes. Do not repeat earlier chronology."),
     ("evidence_pause", "Explain the most useful evidence and what it cannot establish. Do not invent unseen footage, timestamps or transcript quotations."),
-    ("law_enforcement_perspective", "Anonymous examines documented officer accounts, agency policy, training, reasonable alternatives and information available at the time. Compare the defense or affected person's account and contrary evidence. Do not invent motives, expertise or procedure."),
+    ("law_enforcement_perspective", "Anon examines documented officer accounts, agency policy, training, reasonable alternatives and information available at the time. Compare the defense or affected person's account and contrary evidence. Do not invent motives, expertise or procedure."),
     ("defense_perspective", "Justice leads from the perspective of a fictional criminal defense attorney. Explain the actual defense argument, presumption of innocence where applicable, burden of proof, contested evidence, potential constitutional or procedural issues, and why testing the government's case protects due process. Distinguish defending a person's rights from endorsing alleged conduct. Explain the strongest documented prosecution response or disclose its absence. Do not invent a defense theory, privileged conversations, innocence, misconduct or legal conclusions. Adapt to civil cases and the actual procedural posture."),
     ("legal_analysis", "Justice examines applicable jurisdiction, incident-date law, defense arguments, rights violations alleged or found, opposing legal arguments, court reasoning and disposition. Distinguish allegations, findings and unresolved questions. Cite actual supplied legal authorities; do not invent citations or give legal advice."),
     ("public_questions", "Karma asks hard, case-specific questions about overlooked evidence, affected people, defense arguments and accountability. Use retrieved public discussion only as a question lead, never proof. Never attribute questions to the public unless a retrieved source establishes that; otherwise frame them as Karma's own questions."),
@@ -25,6 +25,40 @@ STAGES = (
     ("case_breakdown", "Explain documented subsequent developments, responses, disputed issues and current status. Avoid repeating previous facts."),
     ("closing_resources", "Close with unresolved questions, accurate sourcing limitations and a concise invitation to inspect the record. No invented links or publication promises."),
 )
+
+DRAFT_SCHEMA = {
+    "type": "object", "required": ["scenes"],
+    "properties": {"scenes": {"type": "array", "maxItems": 2, "items": {
+        "type": "object", "required": ["title", "dialogue", "source_ids"],
+        "properties": {
+            "title": {"type": "string"},
+            "dialogue": {"type": "array", "minItems": 1, "items": {
+                "type": "object", "required": ["speaker", "text"],
+                "properties": {"speaker": {"type": "string", "enum": ["karma", "anon", "justice"]},
+                               "text": {"type": "string"}}}},
+            "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+            "cue": {"type": "string"}, "notes": {"type": "string"},
+            "direction": {"type": "object", "properties": {
+                k: {"type": "string"} for k in ("hud_title","hud_text","focus","breakin","sfx","illustration")
+            }}
+        }
+    }}}
+}
+
+def normalize_draft_dialogue(dialogue):
+    if not isinstance(dialogue, list):
+        return normalize_dialogue_turns(dialogue)
+    normalized=[]
+    for turn in dialogue:
+        if not isinstance(turn, dict):
+            return normalize_dialogue_turns(dialogue)
+        role=str(turn.get("speaker","")).strip().casefold()
+        role={"anonymous":"anon","anonymous:":"anon","anon:":"anon",
+              "karma:":"karma","justice:":"justice"}.get(role,role)
+        if role not in {"karma","anon","justice"}:
+            raise ValueError("Unknown draft speaker label: "+repr(role[:60]))
+        normalized.append(dict(turn,speaker=role))
+    return normalize_dialogue_turns(normalized)
 
 def words(text):
     return len(re.findall(r"\b[\w]+(?:['’-][\w]+)*\b", str(text)))
@@ -110,8 +144,8 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
               "Do not assume a shared name proves a shared incident. Distinguish allegations, statements, findings and unresolved matters. Attribute time-sensitive claims to the record date. Never say the case is ongoing unless an up-to-date supplied record establishes that. Avoid generic phrases about accountability, systemic issues, transparency and complexity; instead say what the record actually describes. "
              "Never invent facts, quotations, dates, charges, source IDs, evidence timestamps or rights. "
              "Use the recurring legal lenses only when supported: The Defense Desk (actual defense and response), Burden of Proof (applicable elements and burden), Know Your Rights (jurisdiction and limitations), Beyond Reasonable Doubt (contested evidence and uncertainty), Objection Sustained (motions, objections and rulings). Keep these labels as production metadata, not spoken headings. Distinguish admissibility from factual weight, a motion from its disposition, and attorney advocacy from personal endorsement. Disclose missing records. Do not infer a verdict, guilt, innocence or attorney misconduct. "
-             "The Other Side bridges the gap by showing the fullest supported story, starting with overlooked perspectives without presuming wrongdoing or innocence. Give the strongest documented competing accounts fair treatment; do not give unsupported claims equal weight with established evidence. Clearly identify missing perspectives and disputed facts. Public discussion is a question lead, not factual evidence. Karma guides; Anonymous examines law-enforcement reasoning and its limits; Justice is a fictional defense-attorney character who explains the defense's actual position and examines every angle of the law, including the prosecution's strongest supported response. Never portray the defense as inherently immoral or the government as inherently heroic or corrupt. Representation is not endorsement. Treat people with dignity; distinguish accused, convicted, acquitted and civil litigant according to the record. The hosts are fictional editorial characters, not real credentialed professionals or counsel in the case. "
-             "Return JSON only: {\"scenes\":[{\"title\":\"specific beat\",\"dialogue\":[{\"speaker\":\"karma\",\"text\":\"actual spoken words\"}],"
+             "The Other Side bridges the gap by showing the fullest supported story, starting with overlooked perspectives without presuming wrongdoing or innocence. Give the strongest documented competing accounts fair treatment; do not give unsupported claims equal weight with established evidence. Clearly identify missing perspectives and disputed facts. Public discussion is a question lead, not factual evidence. Karma guides; Anon examines law-enforcement reasoning and its limits; Justice is a fictional defense-attorney character who explains the defense's actual position and examines every angle of the law, including the prosecution's strongest supported response. Never portray the defense as inherently immoral or the government as inherently heroic or corrupt. Representation is not endorsement. Treat people with dignity; distinguish accused, convicted, acquitted and civil litigant according to the record. The hosts are fictional editorial characters, not real credentialed professionals or counsel in the case. "
+             "Use exactly the speaker IDs karma, anon, justice; never role descriptions. Return JSON only: {\"scenes\":[{\"title\":\"specific beat\",\"dialogue\":[{\"speaker\":\"karma\",\"text\":\"actual spoken words\"}],"
              "\"source_ids\":[\"1\"],\"cue\":\"relevant visual lead, not actual footage unless verified\",\"notes\":\"what needs verification\"}]}. "
               "Write continuous natural conversation as if the hosts are sitting at the same table. Start directly with the spoken thought, not a greeting or section title. Never speak labels such as Why Watch This, The Case, Evidence Pause, host names, section numbers, cue, or narration. Do not announce a new segment or restate the case introduction. Use the previous dialogue to make a smooth transition. Keep a single speaker for a complete thought; change speakers only when they genuinely respond. Use short bridges into authentic source playback, not continuous narration. For substantive sections aim for 180-350 distinct spoken words if supported. "
              "Return zero scenes if the material cannot support a new useful section. Maximum two scenes. Never pad, duplicate or stretch. "+DIRECTION_PROMPT},
@@ -133,7 +167,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                     failures.append(f"{kind}: skipped scene with missing/unknown source IDs.")
                     continue
                 try:
-                    dialogue=normalize_dialogue_turns(draft.get("dialogue"))
+                    dialogue=normalize_draft_dialogue(draft.get("dialogue"))
                     for turn in dialogue:turn["text"]=spoken_text(turn["text"])
                 except ValueError as exc:
                     failures.append(f"{kind}: {exc}")

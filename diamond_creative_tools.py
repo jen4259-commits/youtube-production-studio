@@ -17,7 +17,7 @@ TOPICS={
 "07_Case_Specific_CCTV_And_Home":("residential","house","home"),
 "08_Rural_Forest_And_Water_Cases":("forest","river","rural","lake"),
 }
-PRESETS=("courtroom","corridor","interview","records","street")
+PRESETS=("courtroom","corridor","interview","records","street","silhouette")
 VIDEO={".mp4",".mov",".mkv",".webm",".m4v"}
 def read(p):return json.loads(Path(p).read_text(encoding="utf-8"))
 def local(p):
@@ -89,6 +89,10 @@ def make_image(preset):
             d.ellipse((x-65,360,x+65,490),fill="#080a10")
             d.rounded_rectangle((x-120,495,x+120,830),radius=65,fill="#080a10",outline="#30384c",width=4)
         rect((420,760,1500,850))
+    elif preset=="silhouette":
+        # Deliberately anonymous, neutral pose; no incident action or likeness.
+        d.ellipse((865,285,1055,475),fill="#080a10",outline="#36445c",width=3)
+        d.rounded_rectangle((765,490,1155,1040),radius=150,fill="#080a10",outline="#36445c",width=3)
     elif preset=="records":
         rect((180,240,1740,920),"#121621")
         for x,y in ((540,360),(990,430)):

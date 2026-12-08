@@ -58,7 +58,7 @@ def private_workspace(episode):
 
 class Studio:
     def __init__(self):
-        self.proc=None;self.folder=None;self.label="";self.log=None
+        self.proc=None;self.folder=None;self.label="";self.log=None;self.announced=False
     def status(self):
         if self.proc is None:
             p,row=recent_batch()
@@ -77,7 +77,7 @@ class Studio:
         self.folder=JOBS/(time.strftime("%Y%m%d-%H%M%S")+"-"+uuid.uuid4().hex[:8])
         self.folder.mkdir(mode=0o700)
         self.log=(self.folder/"job.log").open("wb")
-        self.label=label
+        self.label=label;self.announced=False
         env=os.environ.copy()
         env.update(PYTHONUNBUFFERED="1",JINXD_TTS_PROVIDER="local")
         try:
@@ -85,6 +85,11 @@ class Studio:
         except Exception:
             self.log.close();raise
         return label+" started. You can keep talking to me and ask for job status. Publication remains off."
+    def completion(self):
+        if self.proc is not None and self.proc.poll() is not None and not self.announced:
+            self.announced=True
+            return self.status()
+        return None
     def cancel(self):
         if self.proc is None or self.proc.poll() is not None:return "There is no running voice-started job to stop."
         os.killpg(self.proc.pid,signal.SIGTERM)
@@ -126,6 +131,8 @@ class Studio:
                 from crushd_legal_desk import REQUIREMENTS,SEGMENTS
                 report=read_json(Path(row.get("engine_report") or "/nonexistent"))
                 legal=report.get("legal_desk") or report.get("legal_integrity") or {}
+                if isinstance(legal,dict) and legal.get("path"):
+                    legal=read_json(Path(legal["path"]))
                 if not isinstance(legal,dict):legal={}
                 if not legal:return f"The legal desk has {len(REQUIREMENTS)} review categories and {len(SEGMENTS)} recurring segments. I could not locate a review result in this batch report."
                 checks=legal.get("checks",{})

@@ -12,6 +12,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case",default="Karen Garner")
     parser.add_argument("--episode",default="EP-01")
+    parser.add_argument("--new-case",action="store_true",help="Allocate a private uncatalogued episode ID beyond the reserved 1–200 catalog.")
     parser.add_argument("--request-id",default="")
     parser.add_argument("--resume",type=Path,help="Resume an existing private batch workspace, preserving its transcript cache.")
     parser.add_argument("--resume-acquisition",type=Path,help="Reuse a prior fresh build acquisition report in its own workspace.")
@@ -22,6 +23,9 @@ def main():
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
     parser.add_argument("--fresh-assignment",action="store_true",help="Start a new private assignment with current public-source discovery, even if local media exists.")
     args=parser.parse_args()
+    if args.new_case:
+        if args.resume or args.polish or args.redraft or args.resume_acquisition:parser.error("New case must start a fresh workspace.")
+        args.fresh_assignment=True
     if args.fresh_assignment and (args.resume or args.polish or args.redraft or args.roundtable):parser.error("Fresh assignments require a new workspace; use the existing edit mode for resumes.")
     if args.resume_acquisition and (not args.resume or args.polish or args.plan_only or not args.allow_new_media):parser.error("Resume acquisition requires the original fresh private workspace and --allow-new-media.")
     if args.fresh_assignment:args.allow_new_media=True
@@ -44,6 +48,19 @@ def main():
     with (root/"studio_job.lock").open("a") as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise SystemExit("A Diamond job is active. No duplicate job started.")
+        if args.new_case:
+            from diamond_case_inputs import normalized
+            used=set(range(1,201))
+            for manifest in (root/"workspaces").glob("case_batch_*/project.json"):
+                try:
+                    info=json.loads(manifest.read_text()).get("case_info",{})
+                    if normalized(info.get("case_name",""))==normalized(subject):
+                        raise SystemExit("Matching private case already exists: "+str(info.get("episode"))+". Use its existing workspace; no duplicate started.")
+                    ep=str(info.get("episode",""))
+                    if ep.startswith("EP-") and ep[3:].isdigit():used.add(int(ep[3:]))
+                except (OSError,ValueError,TypeError):continue
+            args.episode="EP-"+str(max(used)+1)
+            print("New private case assignment: "+args.episode+" — "+subject,flush=True)
         result={"case":subject,"episode":args.episode,"checked_at":datetime.now(timezone.utc).isoformat(),
                 "publication_approved":False,"paid_services":False,"new_media_allowed":args.allow_new_media,"fresh_assignment":args.fresh_assignment}
         report=root/("batch_"+uuid4().hex[:12]+".json")
@@ -79,7 +96,7 @@ def main():
                 path.mkdir(parents=True,exist_ok=False)
                 project=Project(path.name,str(path),target_duration=1800)
                 project.case_info.update(case_name=subject,episode_name=subject,episode=args.episode,
-                     catalog_episode_id=args.episode,recovery_request_id=args.request_id,
+                     catalog_episode_id="" if args.new_case else args.episode,recovery_request_id=args.request_id,
                      production_mode="deep",local_first_batch=True,local_only=not args.allow_new_media,
                      fresh_assignment=args.fresh_assignment,
                      automatic_build_requested=True,publication_hold=True,managed_newsroom=True,

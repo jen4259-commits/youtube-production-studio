@@ -155,11 +155,15 @@ def discovery(project, agent, source_engine, progress):
         leads[url]={"url":url,"title":title,"parent_source":parent,"direct":direct,
                     "discovery_lane":lane,"case_match_reviewed":False,"rights_reviewed":False,
                     "source_metadata":{k:v for k,v in (metadata or {}).items() if k.startswith("reported_") or k in {"collection_id","collection_url","metadata_api"}}}
+    if fresh and scope:
+        for url,title in scope.get("video_leads",()):
+            add(url,title,lane="case_specific_exhibit_lead")
     # Search additional public registries for the selected case, not the
     # general keyword slate. Keep only explicit title matches as unverified leads.
     progress("Searching public records and media registries for "+subject)
     try:
-        report=asyncio.run(search_evidence(source_engine,subject,expanded=True,rows=3,progress=progress,legal=fresh,profile=profile))
+        research_query=(subject+" "+scope["incident"]) if fresh and scope else subject
+        report=asyncio.run(search_evidence(source_engine,research_query,expanded=True,rows=3,progress=progress,legal=fresh,profile=profile))
         for name,error in report.provider_errors.items():
             progress("Research provider "+name+": "+str(error)[:150])
         known={x["url"] for x in project.sources}

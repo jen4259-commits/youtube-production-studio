@@ -194,6 +194,19 @@ def recovery_inputs(output,subject,request_id=""):
 
 def register(project,library,output,subject,episode_id="",request_id=""):
     plans,links,raw,issues=blueprint_inventory(library,subject,episode_id)
+    # A matching canonical blueprint provides navigation leads even when the
+    # local folder is missing or misnamed. Never import its claims as evidence.
+    if re.fullmatch(r"EP-\d{2,3}",str(episode_id)):
+        canonical=Path(__file__).resolve().parent/"data"/"episodes"/episode_id/"episode_blueprint.md"
+        if canonical.is_file() and not canonical.is_symlink() and canonical.stat().st_size<=1_000_000:
+            data=canonical.read_text(encoding="utf-8")
+            if data.splitlines() and case_match(subject,data.splitlines()[0]):
+                plans.append({"path":str(canonical),"sha256":file_hash(canonical),"text":data[:16000]})
+                for candidate in re.findall(r'https?://[^\s<>\]"\']+',data):
+                    url=candidate.rstrip(".,;)")
+                    u=urlsplit(url)
+                    if u.hostname and not u.username and not u.password and url not in links:links.append(url)
+                links=links[:30]
     docs,media,errors=recovery_inputs(output,subject,request_id)
     # Plans are navigation hints only. They are never added as evidence text.
     project.case_info["local_blueprints"]=[{k:v for k,v in p.items() if k!="text"} for p in plans]

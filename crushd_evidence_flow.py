@@ -59,6 +59,36 @@ def flow_tasks(plan,media,*,target_seconds=1800):
     tasks.append(("closing_resources",goals["closing_resources"]));contexts.append(None)
     return tasks,contexts
 
+def hook_candidates(plan,media,limit=5):
+    """Shortlist source-grounded moments for review, not automatic sensational edits."""
+    import re
+    by_path={str(Path(r["path"]).resolve()):r for r in media}
+    candidates=[]
+    terms=re.compile(r"\b(?:inconsisten\w*|contradict\w*|denied|changed|statement|recording|evidence|testif\w*|court|question|remember)\b",re.I)
+    for index,cut in enumerate(plan.get("selected_cuts",[]),1):
+        row=by_path.get(str(Path(cut["path"]).resolve()),{})
+        if not row.get("url"):continue
+        start=float(cut["source_start"]);end=start+float(cut["duration"])
+        cues=[c for c in cut.get("transcript_cues",[]) if start<=float(c["start"])<float(c["end"])<=end]
+        for i,cue in enumerate(cues):
+            window=[c for c in cues[i:] if float(c["end"])-float(cue["start"])<=30]
+            if not window:continue
+            a=float(window[0]["start"]);z=float(window[-1]["end"])
+            if z-a<8:continue
+            text=" ".join(str(c["text"]) for c in window)
+            score=len(set(m.group(0).casefold() for m in terms.finditer(text)))+min(2,text.count("?"))
+            if score:
+                candidates.append({"source_url":row["url"],"source_sha256":cut["sha256"],
+                    "cut_index":index,"source_start":a,"source_end":z,"candidate_transcript":text[:1400],
+                    "navigation_score":score,"visual_context_rights_review_required":True,
+                    "publication_approved":False})
+    selected=[]
+    for c in sorted(candidates,key=lambda c:-c["navigation_score"]):
+        if any(c["source_sha256"]==x["source_sha256"] and c["source_start"]<x["source_end"] and c["source_end"]>x["source_start"] for x in selected):continue
+        selected.append(c)
+        if len(selected)>=limit:break
+    return selected
+
 def anchor_index(anchor,windows):
     """Exact verified identity, no fuzzy timestamp or first-URL fallback."""
     if not isinstance(anchor,dict):return None

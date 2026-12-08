@@ -1,6 +1,8 @@
 """Structured directing plans for The Other Side. Draft cues are never render clearance."""
 from __future__ import annotations
 
+from crushd_production_standards import DIRECTOR_STANDARD
+
 HOSTS = ("karma", "anon", "justice")
 EXCHANGE_STAGES = {"host_exchange", "competing_perspectives"}
 DIRECTION_PROMPT = (
@@ -17,6 +19,7 @@ DIRECTION_PROMPT = (
     "These are requests only, not actual clip IDs or timings. Never invent a location, quote, arrow coordinate or update. "
     "Protect uninterrupted evidence audio. Do not use dramatic stings to imply guilt."
 )
+DIRECTION_PROMPT += " " + DIRECTOR_STANDARD
 SFX = {"none", "glass_tick", "transition", "update_sting"}
 BREAKINS = {"none", "evidence", "host", "verified_update"}
 

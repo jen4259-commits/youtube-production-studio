@@ -90,6 +90,11 @@ def private_package(project,master,validation,root):
     save("dependencies.json",dependencies)
     save("privacy_review.json",privacy_leads(cues))
     save("technical_qc.json",validation)
+    from crushd_retention import timeline_map
+    retention=timeline_map(project)
+    retention["master_sha256"]=actual
+    retention["edit_identity_review_required"]=True
+    save("retention_edit_map.json",retention)
     meta=build_metadata(project)
     meta.update(reviewed=False,publication_approved=False)
     save("metadata_draft.json",meta)

@@ -15,11 +15,12 @@ PATTERNS={
 }
 PRIMARY=tuple(k for k in PATTERNS if k!="record")
 EDITED=re.compile(r"\b(?:news report|news at |compilation|reaction|commentary|podcast|highlights|explained|recap|news package)\b",re.I)
-PRESS=re.compile(r"\b(?:press conference|news conference|media briefing|press briefing|official video statement)\b",re.I)
+PRESS=re.compile(r"\b(?:press conference|news conference|media briefing|press briefing|official video statement|media availability|press availability|news briefing|media conference|press conference remarks|press statement|media statement|media update|news media update)\b",re.I)
 def category(row):
-    label=str(row.get("title",""))+" "+Path(str(row.get("path",""))).name
-    if EDITED.search(label):return "edited_context"
+    label=re.sub(r"[_-]+"," ",str(row.get("title",""))+" "+Path(str(row.get("path",""))).name)
+    # Explicit press labels take precedence over mentions of bodycam evidence.
     if PRESS.search(label):return "press_context"
+    if EDITED.search(label):return "edited_context"
     for key,pattern in PATTERNS.items():
         if re.search(pattern,label,re.I):return key
     return "unclassified"

@@ -276,6 +276,13 @@ def discovery(project, agent, source_engine, progress):
         project.case_info["supplementary_video_leads"]=[dict(r,candidate_category=category(r),
             requires_segment_context_and_rights_review=True,publication_approved=False)
             for r in leads.values() if r["url"] not in chosen][:100]
+        try:
+            from crushd_case_inbox import queue as inbox_queue
+            if inbox.is_dir():
+                q=inbox_queue(inbox)
+                progress(f"Case discovery inbox: {len(q['leads'])} unverified title leads retained for future triage.")
+        except (OSError,ValueError,TypeError) as exc:
+            progress("Case inbox queue warning: "+str(exc)[:150])
         progress(f"Primary recording candidates selected: {len(selected)}; press and edited context excluded from automatic media acquisition.")
         return selected,records
     # Reserve acquisition slots for each available discovery lane so a page

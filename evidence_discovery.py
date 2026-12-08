@@ -104,6 +104,7 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("victim_impact",query+" victim impact statement family statement sentencing",legal_providers),
             ("victim_life",query+" family remembrance community memorial obituary victim biography",("recent_news","documentcloud")),
             ("aftermath",query+" family community aftermath public statement impact",("recent_news","documentcloud")),
+            ("ripple_effect",query+" public statements community impact family impact institutional response",("recent_news","documentcloud")),
             ("noncourt_status",query+" investigation findings administrative review charging decision disciplinary action",legal_providers),
             ("overlooked_record",query+" exhibits transcripts disputed evidence excluded evidence correction",legal_providers),
             ("independent_review",query+" independent investigation oversight complaint inspector general findings",legal_providers),

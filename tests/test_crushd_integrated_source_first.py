@@ -16,6 +16,13 @@ from crushd_source_first_assembly import build
 class IntegratedSourceFirstTests(unittest.TestCase):
     def test_all_draft_stages_are_supported_by_project(self):
         self.assertTrue({kind for kind,_ in STAGES}<=SCENE_SECTION_TYPES)
+        from crushd_evidence_flow import flow_tasks
+        media=[{"path":"/tmp/fixture.mp4","url":"https://example.invalid/interview"}]
+        cuts=[{"path":"/tmp/fixture.mp4","sha256":"a"*64,"source_start":i*100.,"duration":100.,
+               "transcript_cues":[]} for i in range(4)]
+        tasks,_=flow_tasks({"selected_cuts":cuts},media)
+        self.assertIn("evidence_exchange",{kind for kind,_ in tasks})
+        self.assertTrue({kind for kind,_ in tasks}<=SCENE_SECTION_TYPES)
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"Media tools required")
     def test_real_private_assembly_with_three_voices_and_original_audio(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -1113,12 +1113,20 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 # Unprovenance catalog footage can be used as a candidate visual,
                 # but it must not create a fictional public source or citation.
                 if fresh_assignment and not row.get("discovery_lane"):continue
-                if not row.get("url") or not row.get("cues") or row["url"] in seen:continue
+                if not row.get("url") or not row.get("cues"):continue
                 if row["url"] not in known:
                     known[row["url"]]=project.add_source(row["title"],row["url"],source_type="machine_transcript",notes="Unverified candidate recording.")["id"]
-                src=ResearchSource.from_search_result({"url":row["url"],"title":row["title"],"source_type":"machine_transcript"})
-                src.content="Unverified machine transcript: "+" ".join(c["text"] for c in row["cues"])
-                sources.append(src);seen.add(src.url)
+                transcript="UNVERIFIED machine transcript; timestamps refer to this candidate recording, not verified original evidence.\n"+"\n".join(f"[{c['start']:.2f}–{c['end']:.2f} seconds] {c['text']}" for c in row["cues"])
+                existing=next((src for src in sources if src.url==row["url"]),None)
+                if existing is not None:
+                    # Page metadata must not hide actual candidate spoken material.
+                    # This composite is a writer-only input, not the public page
+                    # freshness snapshot or a verified transcript.
+                    existing.content=transcript+"\n\nRetrieved page context (not proof):\n"+str(existing.content)[:3500]
+                else:
+                    src=ResearchSource.from_search_result({"url":row["url"],"title":row["title"],"source_type":"machine_transcript"})
+                    src.content=transcript
+                    sources.append(src);seen.add(src.url)
             if not sources:raise ValueError("No case-bound source text available. Recover a record or provide an original recording URL.")
             # Blueprint hints are acquisition/navigation metadata only. Do not send
             # raw tracker headings, selection rationale or blueprint notes to TTS drafting.

@@ -34,6 +34,14 @@ def parse(text):
     if m:
         numbers="one two three four five six seven eight nine ten".split()
         return m[1].lower(),numbers.index(m[2].lower())+1,m[3].strip()
+    # A standalone episode identifier is the producer's shorthand for
+    # private production. Never treat a mismatched title as authorization.
+    m=re.fullmatch(r"(?:episode\s+|ep[\s-]*)(\d{1,3})(?!\d)(?:\s*[:,;-]\s*|\s+)?(.*)",t,re.I)
+    if m:return "produce",int(m[1]),m[2].strip()
+    m=re.fullmatch(r"(?:episode|ep)\s+(one|two|three|four|five|six|seven|eight|nine|ten)\b(?:\s*[:,;-]\s*|\s+)?(.*)",t,re.I)
+    if m:
+        numbers="one two three four five six seven eight nine ten".split()
+        return "produce",numbers.index(m[1].lower())+1,m[2].strip()
     # Explicit episode requests by title/name must not fall through to chat.
     m=re.fullmatch(r"(research|plan|produce|build|start|resume)\s+(?:the\s+)?(?:episode|ep)\s*(.*)",t,re.I)
     if m:return m[1].lower(),None,m[2].strip(" ,:-")

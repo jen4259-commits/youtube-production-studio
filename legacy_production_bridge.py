@@ -1181,6 +1181,9 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             "editorial_clearance":False,"publication_approved":False,
             "review_lanes":len(legal["checks"]),"segment_candidates":legal["segments"]}
         checkpoint()
+        from crushd_production_standards import audit as standards_audit
+        report["department_standards"]=standards_audit(project,work)
+        progress("Department standards audit saved; independent review still required.")
         report["stage"]="pre_narration_editorial_gate";checkpoint()
         from crushd_script_gate import checkpoint as script_checkpoint
         report["script_editorial_gate"]=script_checkpoint(project,work)

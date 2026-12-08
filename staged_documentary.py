@@ -122,6 +122,65 @@ def records_for(sources, cap=4, excerpt_limit=3000):
             "url":source.url,"excerpt":content})
     return records
 
+# Candidate search lanes, not independent legal findings.
+RESEARCH_LENSES = {
+    "defense": ("defense counsel", "defendant argues", "defendant contends", "motion to suppress", "defense brief", "defence counsel", "defense argument", "defendant's motion"),
+    "prosecution": ("prosecution", "prosecutor", "government argues", "state argues", "state's response", "district attorney"),
+    "police_policy": ("department policy", "agency policy", "officer account", "incident report", "training", "use of force", "dispatch"),
+    "law_and_rulings": ("court held", "court found", "court order", "statute", "constitutional", "due process", "motion denied", "motion granted", "judgment", "appeal"),
+    "evidence": ("body camera", "bodycam", "surveillance", "transcript", "admitted into evidence", "excluded evidence", "testified", "exhibit"),
+    "affected_people": ("victim", "family statement", "plaintiff", "witness"),
+}
+STAGE_LENSES = {
+    "defense_perspective": ("defense", "prosecution", "law_and_rulings"),
+    "legal_analysis": ("law_and_rulings", "defense", "prosecution", "evidence"),
+    "law_enforcement_perspective": ("police_policy", "defense", "evidence"),
+    "host_exchange": ("evidence", "defense", "police_policy", "law_and_rulings"),
+    "competing_perspectives": ("defense", "prosecution", "affected_people", "police_policy"),
+    "evidence_pause": ("evidence", "law_and_rulings"),
+    "public_questions": ("affected_people", "defense", "evidence"),
+}
+
+def research_brief(sources, kind, *, cap=4, excerpt_limit=1100):
+    """Reserve source slots for competing lanes and expose exact text windows.
+    Keyword hits and retrieval labels are navigation leads only, not verified positions.
+    Offsets refer to the retrieved text, not the original document page.
+    """
+    import hashlib
+    lenses=STAGE_LENSES.get(kind, ())
+    ranked=sources_for_stage(sources, kind)
+    chosen=[]
+    coverage={}
+    for lens in lenses:
+        matches=[]
+        for source in ranked:
+            body=str(source.content)
+            pattern=r"\\b(?:"+"|".join(re.escape(t) for t in RESEARCH_LENSES[lens])+r")\\b"
+            match=re.search(pattern,body,re.I)
+            if match:
+                matches.append((source,match.start(),match.end()))
+        coverage[lens]="candidate_passage_found" if matches else "not_found_in_retrieved_text"
+        if matches and len(chosen)<cap:
+            # Preserve competing slots even where different passages share a document.
+            best=next((m for m in matches if all(m[0].url!=x[0].url for x in chosen)),matches[0])
+            if not any(best[0].url==x[0].url and best[1]==x[1] for x in chosen):
+                chosen.append((*best,lens))
+    for source in ranked:
+        if len(chosen)>=cap:break
+        if str(source.content).strip() and all(source.url!=x[0].url for x in chosen):
+            chosen.append((source,0,0,"general_record"))
+    rows=[]
+    for i,(source,a,b,lens) in enumerate(chosen,1):
+        body=str(source.content)
+        left=max(0,min(a-excerpt_limit//3,len(body)-excerpt_limit))
+        right=min(len(body),left+excerpt_limit)
+        rows.append({"id":str(i),"title":source.title[:240],"publisher":source.publisher[:120],
+                     "date":source.published_at,"url":source.url,"excerpt":body[left:right],
+                     "candidate_lens":lens,"retrieved_text_offsets":[left,right],
+                     "retrieved_text_sha256":hashlib.sha256(body.encode()).hexdigest(),
+                     "verified":False})
+    return rows,coverage
+
 def draft_sections(client, project, instruction, sources, progress=None, *, stages=STAGES, compact=False, checkpoint=None):
     progress=progress or (lambda text: None)
     rows=records_for(sources,cap=4,excerpt_limit=1100 if compact else 3000)
@@ -135,7 +194,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
     budget= max(1, float(getattr(project,"target_duration",1800) or 1800))
     timeout_streak=0
     for index,(kind,goal) in enumerate(stages,1):
-        rows=records_for(sources_for_stage(sources,kind),cap=4,excerpt_limit=1100 if compact else 3000)
+        rows,coverage=research_brief(sources,kind,cap=4,excerpt_limit=1100 if compact else 3000)
         allowed={r["id"]:r["url"] for r in rows}
         progress(f"Writing section {index}/{len(stages)} · {goal.split('.')[0]}")
         previous=[" ".join(t["speaker"]+": "+t["text"] for t in s["dialogue"])[-480:] for s in scenes[-3:]]
@@ -145,12 +204,12 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
              "Never invent facts, quotations, dates, charges, source IDs, evidence timestamps or rights. "
              "Use the recurring legal lenses only when supported: The Defense Desk (actual defense and response), Burden of Proof (applicable elements and burden), Know Your Rights (jurisdiction and limitations), Beyond Reasonable Doubt (contested evidence and uncertainty), Objection Sustained (motions, objections and rulings). Keep these labels as production metadata, not spoken headings. Distinguish admissibility from factual weight, a motion from its disposition, and attorney advocacy from personal endorsement. Disclose missing records. Do not infer a verdict, guilt, innocence or attorney misconduct. "
              "The Other Side bridges the gap by showing the fullest supported story, starting with overlooked perspectives without presuming wrongdoing or innocence. Give the strongest documented competing accounts fair treatment; do not give unsupported claims equal weight with established evidence. Clearly identify missing perspectives and disputed facts. Public discussion is a question lead, not factual evidence. Karma guides; Anon examines law-enforcement reasoning and its limits; Justice is a fictional defense-attorney character who explains the defense's actual position and examines every angle of the law, including the prosecution's strongest supported response. Never portray the defense as inherently immoral or the government as inherently heroic or corrupt. Representation is not endorsement. Treat people with dignity; distinguish accused, convicted, acquitted and civil litigant according to the record. The hosts are fictional editorial characters, not real credentialed professionals or counsel in the case. "
-             "Use exactly the speaker IDs karma, anon, justice; never role descriptions. Return JSON only: {\"scenes\":[{\"title\":\"specific beat\",\"dialogue\":[{\"speaker\":\"karma\",\"text\":\"actual spoken words\"}],"
+             "Research lane labels are unverified candidate leads, not factual findings; inspect the excerpt, disclose material missing lanes, and do not invent a position. A source mentioning defense or police is not proof of their actual position. Use exactly the speaker IDs karma, anon, justice; never role descriptions. Return JSON only: {\"scenes\":[{\"title\":\"specific beat\",\"dialogue\":[{\"speaker\":\"karma\",\"text\":\"actual spoken words\"}],"
              "\"source_ids\":[\"1\"],\"cue\":\"relevant visual lead, not actual footage unless verified\",\"notes\":\"what needs verification\"}]}. "
               "Write continuous natural conversation as if the hosts are sitting at the same table. Start directly with the spoken thought, not a greeting or section title. Never speak labels such as Why Watch This, The Case, Evidence Pause, host names, section numbers, cue, or narration. Do not announce a new segment or restate the case introduction. Use the previous dialogue to make a smooth transition. Keep a single speaker for a complete thought; change speakers only when they genuinely respond. Use short bridges into authentic source playback, not continuous narration. For substantive sections aim for 180-350 distinct spoken words if supported. "
              "Return zero scenes if the material cannot support a new useful section. Maximum two scenes. Never pad, duplicate or stretch. "+DIRECTION_PROMPT},
             {"role":"user","content":json.dumps({"case":case,"instruction":instruction[:1400],"goal":goal,
-              "previous_sections":previous,"records":rows,"remaining_target_seconds":max(0,round(budget-sum(s["duration"] for s in scenes)))},ensure_ascii=False)}
+              "previous_sections":previous,"records":rows,"research_lane_coverage":coverage,"remaining_target_seconds":max(0,round(budget-sum(s["duration"] for s in scenes)))},ensure_ascii=False)}
         ]
         if compact:
             msg[0]["content"]+=" For this low-memory pass return at most one scene, 35–75 spoken words, with one to three complete turns; use three distinct host turns in host_exchange and competing_perspectives when supported. One specific new factual beat, one short bridge into actual evidence. No repeated lead-in. Keep JSON concise."
@@ -190,6 +249,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                     "notes":"Unverified AI draft; check each assertion and incident relationship. "+str(draft.get("notes",""))[:1000],
                     "asset_id":None,
                     "direction":direction_for_scene(kind,dialogue,draft.get("direction"),list(dict.fromkeys(allowed[str(i)] for i in ids)))})
+                scenes[-1]["direction"]["research_handoff"]={"lane_coverage":coverage,"records":[{k:v for k,v in row.items() if k!="excerpt"} for row in rows],"verified":False}
         except (ResearchServiceError, ValueError, TypeError, KeyError) as exc:
             failures.append(f"{kind}: {exc}")
             progress(f"Section {index} incomplete: {str(exc)[:180]}")

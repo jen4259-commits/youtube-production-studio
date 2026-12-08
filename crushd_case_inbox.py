@@ -80,7 +80,36 @@ def seed(root):
                reason="Previously skipped title; may be truncated; linked URL independently located where supplied",priority=r.get("priority",False))
         if r.get("additional_source"):
             record(root,r["title"],publisher="Global News",url=r["additional_source"],query="Follow-up source discovery",reason="Related reporting; case and rights review required",priority=r.get("priority",False))
+    title="11-Year-Old Boy Shoots Intruder | NBC News"
+    for publisher,url in (
+        ("WVTM 13 News","https://www.youtube.com/watch?v=clW2jtv6qFc"),
+        ("Associated Press via KSL","https://www.ksl.com/article/39559201"),
+    ):
+        record(root,title,publisher=publisher,url=url,query="Talladega Alabama April 2016",
+               reason="Related reporting; primary records and case status not yet verified",priority=True)
     return len(rows)
+
+def queue(root):
+    """Priority overlay only; never edit the master catalog or assign EP IDs."""
+    root=Path(root);rows=[]
+    for p in sorted(root.glob("*/research_lead.json")):
+        try:
+            lead=json.loads(p.read_text(encoding="utf-8"))
+            rows.append({"lead_id":lead["lead_id"],"title":lead["title_as_discovered"],
+                         "folder":p.parent.name,"producer_priority":bool(lead["priority"]),
+                         "catalog_match":lead.get("catalog_match","not_checked"),
+                         "status":lead.get("status","unverified_research_lead"),
+                         "known_source_links":len({o["url"] for o in lead["observations"] if o.get("url")}),
+                         "production_ready":False})
+        except (OSError,ValueError,KeyError,TypeError):continue
+    rows.sort(key=lambda r:(not r["producer_priority"],-r["known_source_links"],r["title"].casefold()))
+    result={"private_only":True,"publication_approved":False,"catalog_modified":False,
+            "ordering":"Producer priorities first; remaining items are research triage only, not verified production rank.",
+            "leads":rows}
+    tmp=root/"research_queue.tmp"
+    tmp.write_text(json.dumps(result,indent=2,ensure_ascii=False),encoding="utf-8")
+    tmp.replace(root/"research_queue.json")
+    return result
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -91,5 +120,6 @@ def main():
     if args.import_log:
         for line in args.import_log.read_text(encoding="utf-8",errors="replace").splitlines():
             capture_line(args.root,line)
-    print(f"Imported {count} historical lead entries. Research inbox: {args.root}")
+    result=queue(args.root)
+    print(f"Imported {count} historical lead entries. {len(result['leads'])} unique title leads in research inbox: {args.root}")
 if __name__=="__main__":main()

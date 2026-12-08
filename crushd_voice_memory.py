@@ -42,6 +42,7 @@ def context(history,studio):
     rows=history[-10:]
     return {"recent_turns":rows,"active_job":getattr(studio,"label","") or "",
             "selected_episode":getattr(studio,"selected_episode","") or "",
+            "selected_title":getattr(studio,"selected_title","") or "",
             "job_running":bool(studio.proc is not None and studio.proc.poll() is None)}
 def propose(text,history,studio,model):
     """Route natural language to a typed action; never execute arbitrary model output."""

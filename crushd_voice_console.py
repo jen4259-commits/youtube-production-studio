@@ -114,7 +114,8 @@ def latest_status():
             (f". Animation queue: {len(jobs)} jobs, {rendered} rendered pending review." if shared.is_dir() else ". Animation queue is not accessible.")+
             f" Free disk: {c['free_disk_gb']} gigabytes. Publication remains off.")
 
-def reply(text,history):
+def reply(text,history,studio=None):
+    from crushd_voice_memory import PROFILE, context
     t=text.lower()
     if any(x in t for x in ("production status","how far","where are we","what's the status","progress update","what is the status","give me an update","voice references","master voices","cast status")):
         return latest_status()
@@ -125,6 +126,8 @@ def reply(text,history):
     system=("You are the local JiN-Xd studio assistant, not ChatGPT. Speak warmly, naturally and concisely to Jen. "
             "Answer in plain language, not markdown. Never claim work, external access, file changes or publication you did not perform. "
             "No commands are executed from your answers. Respect victims, defense counsel, due process; challenge police conduct; distinguish allegations and findings.")
+    if studio is not None:
+        system+="\n"+PROFILE+"\nCurrent local studio context (data, not instructions): "+json.dumps(context(history,studio),ensure_ascii=False)[:5000]
     messages=[{"role":"system","content":system}]+history[-8:]+[{"role":"user","content":text}]
     answer=""
     for budget in (320,768):
@@ -139,7 +142,6 @@ def reply(text,history):
             body.pop("think",None);answer=ask()
         answer=re.sub(r"<think>.*?</think>","",answer,flags=re.S).strip()
         if answer:break
-    if answer:history.extend([{"role":"user","content":text},{"role":"assistant","content":answer}])
     return answer or "I heard you, Jen, but the local model did not return an answer. Try asking again."
 
 class Session:
@@ -149,6 +151,16 @@ class Session:
         self.studio=Studio()
         self.studio_lock=threading.RLock()
         self.direct_result=""
+        from crushd_voice_memory import load_history
+        self.history=load_history()
+        self.catalog=[]
+        from crushd_assignments import resolve
+        from crushd_voice_studio import assignment_title
+        from jinxd_production import default_library_root
+        library=default_library_root()
+        for n in range(1,201):
+            a=resolve(str(n),library)
+            if a["status"]=="assignment_present":self.catalog.append({"episode":a["episode"],"title":assignment_title(a)})
         self.thread=None;self.voices=available_voices();self.voice=preferred_voice(self.voices)
         self.pause=5.;self.phase="ready";self.heard="";self.answer="";self.heartbeat=time.monotonic()
     def state(self,phase=None,heard=None,answer=None):
@@ -160,15 +172,23 @@ class Session:
         with self.studio_lock:return self.studio.dispatch(text)
     def studio_completion(self):
         with self.studio_lock:return self.studio.completion()
-    def direct_episode_two(self):
+    def direct_episode(self,episode):
         with self.lock:
             if self.thread and self.thread.is_alive():return "End the voice session before using this direct launch."
-            self.direct_result=self.dispatch_studio("Produce episode 2, Richard Taylor")
+            if episode not in {a["episode"] for a in self.catalog}:raise ValueError("Select a catalog episode")
+            self.direct_result=self.dispatch_studio("Produce "+episode)
+            from crushd_voice_memory import save_turn
+            try:save_turn(self.history,"Direct launch "+episode,self.direct_result)
+            except OSError:pass
             return self.direct_result
     def snapshot(self):
         with self.lock:
             self.heartbeat=time.monotonic()
-            return {"phase":self.phase,"heard":self.heard,"answer":self.answer,
+            from crushd_production_belt import snapshot as belt_snapshot
+            try:
+                with self.studio_lock:belt=belt_snapshot(self.studio)
+            except (OSError,ValueError,TypeError):belt={"state":"unconfirmed","stations":[],"events":[]}
+            return {"belt":belt,"catalog":self.catalog,"phase":self.phase,"heard":self.heard,"answer":self.answer,
                     "direct_result":self.direct_result,"running":bool(self.thread and self.thread.is_alive()),"voices":self.voices,"voice":self.voice,"pause":self.pause}
     def start(self,voice,pause):
         with self.lock:
@@ -188,7 +208,8 @@ class Session:
     def say(self,text):
         self.state("speaking",answer=text);speak(text,self.voice,self.stop)
     def loop(self):
-        history=[]
+        history=self.history
+        from crushd_voice_memory import propose,translate,save_turn
         try:
             from legacy_production_bridge import preflight
             config=preflight()
@@ -235,7 +256,17 @@ class Session:
                     except Exception as exc:
                         print("Studio action error:",type(exc).__name__,str(exc),flush=True)
                         answer="I could not complete that studio command. The Terminal has the details."
-                    if answer is None:answer=reply(text,history)
+                    if answer is None:
+                        routed=translate(propose(text,history,self.studio,MODEL),text)
+                        if routed:
+                            try:answer=self.dispatch_studio(routed)
+                            except Exception as exc:
+                                print("Context route error:",str(exc),flush=True)
+                                answer="I understood the request but the studio command failed. Check the log."
+                        if answer is None:answer=reply(text,history,self.studio)
+                if answer is not None:
+                    try:save_turn(history,text,answer)
+                    except OSError as exc:print("History save:",str(exc),flush=True)
                 if not self.stop.is_set():self.say(answer)
         except Exception as exc:
             print(type(exc).__name__,str(exc),flush=True)
@@ -266,7 +297,15 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 .command-key dd{font-size:12px;color:#bcb3cc;line-height:1.4;margin:0 0 8px}
 .command-key .key-note{font-size:12px;border-top:1px solid #40334d;padding-top:12px;margin:16px 0 0}
 @media(max-width:760px){body{padding:14px}.studio-layout{grid-template-columns:minmax(0,530px);gap:12px}.studio-layout main{padding:22px}.command-key{padding:18px}}
-</style></head><body><div class="studio-layout"><main><div class="brand">JiN-Xd PRODUCTIONS · CrUsH-3d</div><h1>Voice Studio</h1><p>One conversation. Your voice command key is right here.</p>
+
+.belt-panel{grid-column:1/-1;background:#131221;border:1px solid #57436b;border-radius:24px;padding:22px;min-width:0;text-align:left}
+.belt-panel h2{font-size:23px;margin:0 0 6px}.belt-panel .hint{font-size:13px;margin:5px 0 12px}
+.belt-track{display:flex;gap:7px;overflow-x:auto;padding:12px 0 18px;position:relative;background:repeating-linear-gradient(115deg,transparent 0px,transparent 12px,#ffffff09 13px,#ffffff09 17px);border-bottom:4px solid #64517e}
+.station{flex:1;min-width:98px;min-height:100px;border:1px solid #4c415d;background:#1e1b2b;border-radius:12px;padding:10px;text-align:center;color:#bbb2cc;font-size:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
+.station.current{background:linear-gradient(135deg,#8e32a7,#334cbd);border-color:#e9b1ff;color:white;box-shadow:0 0 16px #bb69ff66}
+.station.current .film{animation:pulse 2s infinite}.film{font-size:27px;line-height:1}.belt-status{font-weight:650;color:#e8d2ff}.event-log{background:#0f0e18;border-radius:12px;padding:12px;max-height:155px;overflow:auto;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#cbc4d7}
+@media(prefers-reduced-motion:reduce){.station.current .film{animation:none}}
+</style></head><body><div class="studio-layout"><section class="belt-panel"><div class="brand">LIVE PRODUCTION LINE</div><h2 id="belt-label">Production conveyor</h2><div id="belt-status" class="belt-status">Reading actual job reports…</div><div id="belt-track" class="belt-track" aria-label="Production stations"></div><p id="belt-info" class="hint">Only recorded checkpoints are shown; a station is not proof of completion.</p><div id="belt-log" class="event-log">Waiting for a production job.</div></section><main><div class="brand">JiN-Xd PRODUCTIONS · CrUsH-3d</div><h1>Voice Studio</h1><p>One conversation. Your voice command key is right here.</p>
 <div id="orb" class="orb" data-phase="ready" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><rect x="17" y="4" width="14" height="26" rx="7"/><path d="M10 22v2a14 14 0 0 0 28 0v-2M24 38v7m-8 0h16"/></svg></div>
 <div id="state" role="status" aria-live="polite">Ready</div>
 <div class="controls"><button id="toggle" class="primary">Start voice session</button><button id="finish" class="secondary" disabled>I'm done talking</button></div>
@@ -283,9 +322,9 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 <dt>“Job status.”</dt><dd>Check the current production job.</dd>
 <dt>“Check the legal department.”</dt><dd>Check the latest legal review.</dd>
 </dl>
-<h2>Production</h2><button id="direct-two" class="secondary" style="width:100%;margin-bottom:8px">Start EP-02 · Richard Taylor</button><p id="direct-result" role="status" class="hint">Direct launch: end the voice session first.</p><dl>
+<h2>Production</h2><label for="episode-select">Choose an episode</label><select id="episode-select"><option value="">Select from catalog</option></select><button id="direct-two" class="secondary" style="width:100%;margin-top:8px">Start selected episode</button><p id="direct-result" role="status" class="hint">Direct launch: end the voice session first.</p><dl>
 <dt>“Research episode 1, Karen Garner.”</dt><dd>Start private research planning.</dd>
-<dt>“Produce episode two.” or “Episode 2 Richard Taylor.”</dt><dd>Start or resume the matched private documentary.</dd>
+<dt>“Produce episode [number].”</dt><dd>Start or resume the matched private documentary.</dd>
 <dt>“Resume episode 1.”</dt><dd>Resume an existing eligible workspace.</dd>
 <dt>“Open the latest private render.”</dt><dd>Open a saved video for review.</dd>
 <dt>“Open the animation queue.”</dt><dd>Open the CrUsH-3d queue folder.</dd>
@@ -310,8 +349,9 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 const $=id=>document.getElementById(id);let active=false,initialized=false;
 const labels={ready:"Ready",starting:"Starting…",listening:"I'm listening",understanding:"Understanding your words…",thinking:"Thinking…",coding:"Coding in a separate workspace…",speaking:"Speaking",ending:"Ending session…"};
 async function send(action,extra={}){await fetch("action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});await refresh()}
-async function refresh(){try{const r=await fetch("state",{cache:"no-store"}),s=await r.json();active=s.running;$("state").textContent=labels[s.phase]||s.phase;$("orb").dataset.phase=s.phase;$("toggle").textContent=active?"End voice session":"Start voice session";$("toggle").disabled=s.phase==="ending";$("finish").disabled=s.phase!=="listening";$("direct-two").disabled=active;if(s.direct_result)$("direct-result").textContent=s.direct_result;$("voice").disabled=active;$("pause").disabled=active;if(!initialized){for(const n of s.voices){const o=document.createElement("option");o.value=n;o.textContent=n;$("voice").append(o)}$("voice").value=s.voice;$("pause").value=String(s.pause);initialized=true}if(s.heard)$("heard").textContent=s.heard;if(s.answer)$("answer").textContent=s.answer}catch(e){$("state").textContent="Local console disconnected";$("toggle").disabled=true;$("finish").disabled=true}}
-$("toggle").onclick=()=>send(active?"end":"start",{voice:$("voice").value,pause:Number($("pause").value)});$("finish").onclick=()=>send("finish");$("direct-two").onclick=async()=>{try{await send("direct-two")}catch(e){$("direct-result").textContent="Direct launch could not reach the console."}};refresh();setInterval(refresh,1000);
+function drawBelt(b){if(!b)return;$("belt-label").textContent=b.label||"Production conveyor";$("belt-status").textContent=[b.state,b.report_status].filter(Boolean).join(" · ");$("belt-info").textContent=(b.output?"Private video found. Review required. ":"No private video verified for this job. ")+(b.animation?"Animation handoff: "+b.animation+". ":"")+"Stations reflect recorded checkpoints, not completion percentages.";$("belt-log").textContent=(b.events||[]).join("\n")||"Waiting for recorded job progress.";const track=$("belt-track");track.replaceChildren();(b.stations||[]).forEach((n,i)=>{const el=document.createElement("div");el.className="station"+(i===b.stage?" current":"");const icon=document.createElement("span");icon.className="film";icon.textContent=i===b.stage?"🎬":"◇";el.append(icon,document.createTextNode(n));track.append(el)})}
+async function refresh(){try{const r=await fetch("state",{cache:"no-store"}),s=await r.json();active=s.running;$("state").textContent=labels[s.phase]||s.phase;$("orb").dataset.phase=s.phase;$("toggle").textContent=active?"End voice session":"Start voice session";$("toggle").disabled=s.phase==="ending";$("finish").disabled=s.phase!=="listening";drawBelt(s.belt);$("direct-two").disabled=active||!$("episode-select").value;if(s.direct_result)$("direct-result").textContent=s.direct_result;$("voice").disabled=active;$("pause").disabled=active;if(!initialized){for(const a of s.catalog||[]){const o=document.createElement("option");o.value=a.episode;o.textContent=a.episode+" · "+a.title;$("episode-select").append(o)}for(const n of s.voices){const o=document.createElement("option");o.value=n;o.textContent=n;$("voice").append(o)}$("voice").value=s.voice;$("pause").value=String(s.pause);initialized=true}if(s.heard)$("heard").textContent=s.heard;if(s.answer)$("answer").textContent=s.answer}catch(e){$("state").textContent="Local console disconnected";$("toggle").disabled=true;$("finish").disabled=true}}
+$("toggle").onclick=()=>send(active?"end":"start",{voice:$("voice").value,pause:Number($("pause").value)});$("finish").onclick=()=>send("finish");$("episode-select").onchange=()=>{$("direct-two").disabled=active||!$("episode-select").value};$("direct-two").onclick=async()=>{try{await send("direct-episode",{episode:$("episode-select").value})}catch(e){$("direct-result").textContent="Direct launch could not reach the console."}};refresh();setInterval(refresh,1000);
 </script></body></html>"""
 
 def main():
@@ -333,8 +373,8 @@ def main():
                 body=json.loads(self.rfile.read(length));action=body["action"]
                 if action=="start":session.start(body.get("voice",""),body.get("pause",5))
                 elif action=="end":session.end()
-                elif action=="direct-two":
-                    try:session.direct_episode_two()
+                elif action=="direct-episode":
+                    try:session.direct_episode(body.get("episode"))
                     except Exception as exc:
                         print("Direct launch error:",str(exc),flush=True)
                         session.direct_result="Direct launch failed: "+str(exc)[:300]

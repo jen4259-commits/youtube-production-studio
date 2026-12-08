@@ -108,6 +108,7 @@ def private_workspace(episode):
 class Studio:
     def __init__(self):
         self.proc=None;self.folder=None;self.label="";self.log=None;self.announced=False
+        self.selected_episode="";self.selected_title=""
     def status(self):
         if self.proc is None:
             p,row=recent_batch()
@@ -217,6 +218,7 @@ class Studio:
                 titles=[assignment_title(a),case_subject(a),*a.get("local_folders",[])]
                 if not any(" "+needle+" " in " "+normalized_title(t)+" " for t in titles):
                     return "The case name does not match "+episode+". The catalog title is "+assignment_title(a)+"."
+            self.selected_episode=episode;self.selected_title=assignment_title(a)
             if action=="resume":
                 p,c=private_workspace(episode)
                 if not p:return f"I could not find a private workspace for {episode}."

@@ -897,7 +897,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
     return report
 
-def build(project_root, progress=print, *, polish=False, redraft=False, plan_only=False, resume_acquisition=None):
+def build(project_root, progress=print, *, polish=False, redraft=False, plan_only=False, resume_acquisition=None, writer_draft=None):
     project=Project.load(str(project_root))
     fast_mode = project.case_info.get("production_mode") == "fast"
     if not project.scenes and not fast_mode and not project.case_info.get("local_first_batch"):raise ValueError("Draft the chosen case before building its media.")
@@ -1200,7 +1200,13 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             # raw tracker headings, selection rationale or blueprint notes to TTS drafting.
             instruction="Write a natural, sourced host conversation using only supplied case records. No production labels, repeated introductions, or padding. Do not repeat fictional host backstories. A machine transcript may contain third-party narration; never attribute unidentified speakers to police, witnesses or the accused without review."
             if scope:instruction+=" Incident scope: "+scope["subject"]+"; "+scope["jurisdiction"]+"; "+scope["incident"]+". Ignore same-name records from other incidents or jurisdictions."
-            if project.case_info.get("local_first_batch"):
+            if writer_draft is not None:
+                from crushd_writer_handoff import load_draft
+                scenes,gaps,receipt=load_draft(writer_draft,project,sources,source_plan if edit else {},report["media"])
+                report["writer_profile"]=receipt
+                save_json(work/"external_writer_handoff.json",receipt)
+                progress("External source-linked writer draft validated; independent editorial review still required.")
+            elif project.case_info.get("local_first_batch"):
                 from urllib.request import urlopen
                 try:
                     with urlopen("http://127.0.0.1:11434/api/tags",timeout=8) as response:

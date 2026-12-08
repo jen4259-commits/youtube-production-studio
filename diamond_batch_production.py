@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--resume-acquisition",type=Path,help="Reuse a prior fresh build acquisition report in its own workspace.")
     parser.add_argument("--polish",action="store_true",help="Make a new private editorial review while preserving the previous render.")
     parser.add_argument("--plan-only",action="store_true",help="Recover and validate source-first cut candidates without generating voices or rendering.")
+    parser.add_argument("--writer-draft",type=Path,help="Import a source-linked external draft in the private workspace; editorial review remains mandatory.")
     parser.add_argument("--redraft",action="store_true",help="Replace the flawed private script with a fresh evidence-bound draft; preserve prior project and renders.")
     parser.add_argument("--roundtable",type=Path,help="Producer-selected existing rotating roundtable video.")
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
@@ -31,6 +32,7 @@ def main():
     if args.fresh_assignment:args.allow_new_media=True
     if args.polish and (not args.resume or args.allow_new_media):parser.error("Polish requires an existing local private batch; no new media.")
     if args.redraft and not (args.polish or args.resume_acquisition):parser.error("Redraft requires --polish or a verified prior acquisition report.")
+    if args.writer_draft and not (args.resume and args.resume_acquisition and args.redraft):parser.error("External writer draft requires resume, resume-acquisition and redraft.")
     if args.roundtable and not args.polish:parser.error("Select the roundtable during a private polish pass.")
     subject=args.case.strip()
     if not subject or len(subject)>250 or "\n" in subject:parser.error("Enter a specific case title.")
@@ -107,7 +109,7 @@ def main():
             project.save()
             print("Wardrobe continuity: "+wardrobe["status"],flush=True)
             print("PRIVATE 30-MINUTE TARGET: "+str(path),flush=True)
-            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish,redraft=args.redraft,plan_only=args.plan_only,resume_acquisition=args.resume_acquisition)
+            built=build(str(path),progress=lambda msg:print(msg,flush=True),polish=args.polish,redraft=args.redraft,plan_only=args.plan_only,resume_acquisition=args.resume_acquisition,writer_draft=args.writer_draft)
             technical=assess(built) and built.get("caption_validation",{}).get("status")=="parsed"
             result.update(status="technical_full_length_private_review" if technical else "production_incomplete_or_review_required",
                           technical_full_length_passed=technical,editorial_review_required=True,project=str(path),

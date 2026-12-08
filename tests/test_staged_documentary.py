@@ -120,3 +120,11 @@ class StagedDraftTests(unittest.TestCase):
         client=SimpleNamespace(_generate_json=Mock(return_value={"scenes":[{"title":"Fixture","source_ids":["1"],"dialogue":[{"speaker":"karma","text":"The record shows 37% of the participants responded to the question in this case."}]}]}))
         with self.assertRaises(ResearchServiceError):
             draft_sections(client,SimpleNamespace(case_info={}),"Test",[source],stages=(("evidence_exchange","Review record"),))
+
+
+    def test_evidence_exchange_prefers_previously_unused_documents(self):
+        from staged_documentary import research_brief
+        a=SimpleNamespace(title="Record A",publisher="Court",published_at="",url="https://example.org/a",content="surveillance testimony and judgment. "*180)
+        b=SimpleNamespace(title="Record B",publisher="Court",published_at="",url="https://example.org/b",content="surveillance testimony and judgment. "*180)
+        rows,_=research_brief([a,b],"evidence_exchange",cap=1,excerpt_limit=180,prior_windows=[(a.url,0,180)])
+        self.assertEqual(rows[0]["url"],b.url)

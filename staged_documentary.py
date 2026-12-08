@@ -185,6 +185,9 @@ STAGE_LENSES = {
     "legal_analysis": ("law_and_rulings", "defense", "prosecution", "evidence"),
     "law_enforcement_perspective": ("police_policy", "defense", "evidence"),
     "host_exchange": ("evidence", "defense", "police_policy", "law_and_rulings"),
+    "evidence_exchange": ("evidence", "defense", "law_and_rulings"),
+    "case_breakdown": ("affected_people", "law_and_rulings"),
+    "why_watch_hook": ("affected_people", "law_and_rulings"),
     "competing_perspectives": ("defense", "prosecution", "affected_people", "police_policy"),
     "evidence_pause": ("evidence", "law_and_rulings"),
     "public_questions": ("affected_people", "defense", "evidence"),
@@ -198,6 +201,11 @@ def research_brief(sources, kind, *, cap=4, excerpt_limit=1100, prior_windows=()
     import hashlib
     lenses=STAGE_LENSES.get(kind, ())
     ranked=sources_for_stage(sources, kind)
+    # Prioritize unused documents over an endless rotation within one long
+    # report. The original retrieved text and its offsets remain intact.
+    use_counts={}
+    for u,_,_ in prior_windows:use_counts[u]=use_counts.get(u,0)+1
+    ranked=sorted(ranked,key=lambda source:use_counts.get(source.url,0))
     chosen=[]
     coverage={}
     def overlap(url,left,right):
@@ -221,7 +229,7 @@ def research_brief(sources, kind, *, cap=4, excerpt_limit=1100, prior_windows=()
         coverage[lens]="candidate_passage_found" if matches else "not_found_in_retrieved_text"
         if matches and len(chosen)<cap:
             # Preserve competing slots even where different passages share a document.
-            best=min(matches,key=lambda m:(novelty(m),any(m[0].url==x[0].url for x in chosen)))
+            best=min(matches,key=lambda m:(novelty(m),any(m[0].url==x[0].url for x in chosen),use_counts.get(m[0].url,0)))
             if not any(best[0].url==x[0].url and best[1]==x[1] for x in chosen):
                 chosen.append((*best,lens))
     for source in ranked:
@@ -230,7 +238,16 @@ def research_brief(sources, kind, *, cap=4, excerpt_limit=1100, prior_windows=()
             # Prefer a genuinely different window, even for long transcripts.
             body=str(source.content)
             positions=range(0,max(1,len(body)),max(1,excerpt_limit//2))
-            pos=min(positions,key=lambda p:overlap(source.url,*bounds(source,p)))
+            # Article extraction is intentionally conservative: avoid a URL's
+            # own navigation/header when a body passage names the case.
+            # This is selection, not alteration or verification of evidence.
+            heading_tokens=set(re.findall(r"[a-z]{5,}",str(source.title).casefold()))
+            def passage_priority(p):
+                a,z=bounds(source,p)
+                passage=body[a:z].casefold()
+                boilerplate=sum(passage.count(k) for k in ("skip to content","sign up","subscribe","latest stories","privacy policy","share this item","full menu","advertisement"))
+                return (overlap(source.url,a,z),boilerplate,-sum(k in passage for k in heading_tokens))
+            pos=min(positions,key=passage_priority)
             chosen.append((source,pos,pos,"general_record"))
     rows=[]
     for i,(source,a,b,lens) in enumerate(chosen,1):
@@ -323,6 +340,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                 "Answer the current goal, not the earlier scenes. Add a distinct sourced point; Recurring names, legal terminology, evidence references and necessary callbacks are expected. A brief repeated sentence or attributed quote is fine when it leads to a genuinely new analysis. Do not recycle the same explanation as filler. "
                 "Do not repeat fictional host biographies or introduce US law into a foreign case. Never infer missing or destroyed records from a failed search. Machine transcripts can include outside narration; do not identify an unknown speaker. Use exactly speaker IDs karma, anon, justice. In a roundtable, three hosts genuinely respond to each other. No spoken headings, greetings or filler. Consider documented ripple effects on all affected families, including uninvolved loved ones of accused people or officers, and community trust. Do not assign collective blame, imply equivalent harms, infer feelings or expose private details. "
                 "Return JSON scenes with title, dialogue, source_ids, cue, notes and direction. At most one scene and "+limit+" spoken words. "
+                "When a source is reporting rather than the original ruling, identify it as reporting. Treat page navigation, unrelated headlines and footer links as irrelevant. Each scene has one distinct purpose. If prior beats already discussed that point, return no scene instead of repeating it. "
                 "For victim recognition, tell the documented person\u0027s story, life, community and relationships, not just their injury or death. In later scenes include sourced impact and aftermath when relevant; no invented feelings or private details. "
                 "For closing, give constructive verified actions and a natural subscribe/comment invitation. Mention the public tracker only if an approved public destination is supplied. No targeting individuals or invented links. "
                 "Visual cues are requests, not verified footage; preserve source audio. "

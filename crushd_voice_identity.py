@@ -41,3 +41,18 @@ if __name__=="__main__":
     p.add_argument("--approved",action="store_true",required=True)
     a=p.parse_args()
     print(json.dumps(register(a.reference,a.transcript,approved=a.approved),indent=2))
+
+# Approved master library: one exact reference and transcript per host.
+def load_role(role):
+    if role not in {"karma","anon","justice"}:
+        raise ValueError("Unknown host role")
+    p=registry().with_name(role+".json")
+    row=json.loads(p.read_text(encoding="utf-8"))
+    ref=Path(row["reference"]).expanduser()
+    text=row["reference_text"]
+    if row.get("approved") is not True or not isinstance(text,str) or not text.strip():
+        raise ValueError("Approved reference and exact transcript required: "+role)
+    if not ref.is_file() or hash_file(ref)!=row["reference_sha256"]:
+        raise ValueError("Approved reference missing or changed: "+role)
+    ident=hashlib.sha256((row["reference_sha256"]+"\n"+text).encode()).hexdigest()
+    return ref,text,ident

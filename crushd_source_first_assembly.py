@@ -117,6 +117,8 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
     report["voiceover_visual_gaps"]=[]
     report["voiceover_visuals"]=[]
     used_broll=set()
+    pacing_resets=[]
+    next_reset=480.
     def voiceover_visual(scene,p,duration):
         # Prefer existing topic-matched B-roll, not a frozen speaker.
         # Never loop a short clip or invent an evidentiary visual.
@@ -139,13 +141,16 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
         # editable gap, not permission to render a full episode with filler.
         return None
     def host_scene(scene):
-        nonlocal cursor
+        nonlocal cursor,next_reset
         rows=sorted(by_scene.get(scene["id"],[]),key=lambda p:(p["turn"],p["part"]))
         if not rows:
             report["omitted_scene_ids"].append(scene["id"])
             return
         timing=bind_scene_timing(scene,rows,cursor)
         timings.append(timing)
+        if cursor>=next_reset and scene.get("direction",{}).get("evidence_anchor"):
+            pacing_resets.append({"scene_id":scene["id"],"timeline_seconds":cursor,"kind":"natural_evidence_to_host_boundary","source_audio_interrupted":False,"visual_change_review_required":True})
+            while next_reset<=cursor:next_reset+=480.
         # Only one brief, explicitly directed, source-linked illustration per
         # scene. A failed or unsupported illustration retains the host still.
         from crushd_illustration_fallback import choose,generate
@@ -243,8 +248,12 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
         report["errors"].append("Approved stills are temporary private stand-ins; not speaking footage.")
     report["errors"].append("Source verification, editorial review and complete captions remain required.")
     report["errors"].append("Opening/outro captions are not independently verified.")
-    if draft.total_duration()<1740:
-        report["errors"].append("Short of target; acquire substantive material, never pad.")
+    report["pacing_resets"]=pacing_resets
+    report["runtime_target"]={"target_seconds":1800,"measured_edit_seconds":draft.total_duration(),"minimum_exception_seconds":1560,"exception_requires_editorial_review":draft.total_duration()<1800}
+    if draft.total_duration()<1560:
+        report["errors"].append("Below 26-minute exception floor; acquire substantive material or combine complementary stories, never pad.")
+    elif draft.total_duration()<1800:
+        report["errors"].append("Under 30-minute target; requires explicit editorial runtime exception.")
     shared=os.environ.get("CRUSH3D_SHARED_ROOT")
     if shared:
         from crushd_animation_return import assemble as import_animation

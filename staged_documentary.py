@@ -238,14 +238,30 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
             rows,coverage=research_brief(sources,kind,cap=4,excerpt_limit=1100 if compact else 3000,prior_windows=windows)
             if flow:
                 url=flow["anchor"]["source_url"]
-                if not any(r["url"]==url for r in rows):
-                    selected=[s for s in sources if s.url==url]
-                    if selected:
-                        extra,_=research_brief(selected,kind,cap=1,excerpt_limit=1100,prior_windows=windows)
-                        rows=extra+rows[:3]
-                        for n,row in enumerate(rows,1):row["id"]=str(n)
+                selected=next((s for s in sources if s.url==url),None)
+                if selected is None:return [],coverage
+                # The exact clip's transcript is first, not an arbitrary early
+                # passage from the same upload. Keep offsets in the full input.
+                import hashlib
+                body=str(selected.content)
+                start=float(flow["anchor"]["source_start"])
+                end=start+float(flow["anchor"]["duration"])
+                hits=[m for m in re.finditer(r"(?m)^\[(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?) seconds\][^\n]*",body)
+                      if start-.02<=float(m[1])<float(m[2])<=end+.02]
+                if not hits:return [],coverage
+                left,right=hits[0].start(),hits[-1].end()
+                clip={"id":"1","title":selected.title[:240],"publisher":selected.publisher[:120],
+                      "date":selected.published_at,"url":url,"excerpt":body[left:right],
+                      "candidate_lens":"exact_clip_machine_transcript","retrieved_text_offsets":[left,right],
+                      "retrieved_text_sha256":hashlib.sha256(body.encode()).hexdigest(),"verified":False}
+                rows=[clip]+[r for r in rows if r["url"]!=url][:2]
+                for n,row in enumerate(rows,1):row["id"]=str(n)
             return rows,coverage
         rows,coverage=stage_records(prior_windows if compact else ())
+        if not rows:
+            failures.append(f"{kind}: exact clip transcript unavailable; section held rather than inventing context.")
+            if checkpoint is not None:checkpoint(scenes,failures)
+            continue
         allowed={r["id"]:r["url"] for r in rows}
         progress(f"Writing section {index}/{len(stages)} · {goal.split('.')[0]}")
         previous=[" ".join(t["speaker"]+": "+t["text"] for t in s["dialogue"])[-480:] for s in scenes[-3:]]
@@ -280,7 +296,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                 "Fictional hosts: Karma asks hard audience questions and respects victims; Anon supports the badge and ethical policing, retired in his fictional backstory after witnessing too much misconduct, explains both good police work and documented failures without inventing firsthand knowledge. Justice defends the law and due process, not necessarily the accused person's conduct, and explains documented defense and opposing legal positions, including rights of accused officers. "
                 "Respect defense counsel and due process; no predetermined conclusions. No trial, charges, verdict or sentence is required. If no case outcome is documented, give the known status and limitations, not a fabricated disposition. Distinguish editorial opinion from findings. If a perspective is missing, say so, or return empty scenes. "
                 "Answer the current goal, not the earlier scenes. Add a distinct sourced point; Recurring names, legal terminology, evidence references and necessary callbacks are expected. A brief repeated sentence or attributed quote is fine when it leads to a genuinely new analysis. Do not recycle the same explanation as filler. "
-                "Use exactly speaker IDs karma, anon, justice. In a roundtable, three hosts genuinely respond to each other. No spoken headings, greetings or filler. Consider documented ripple effects on all affected families, including uninvolved loved ones of accused people or officers, and community trust. Do not assign collective blame, imply equivalent harms, infer feelings or expose private details. "
+                "Do not repeat fictional host biographies or introduce US law into a foreign case. Never infer missing or destroyed records from a failed search. Machine transcripts can include outside narration; do not identify an unknown speaker. Use exactly speaker IDs karma, anon, justice. In a roundtable, three hosts genuinely respond to each other. No spoken headings, greetings or filler. Consider documented ripple effects on all affected families, including uninvolved loved ones of accused people or officers, and community trust. Do not assign collective blame, imply equivalent harms, infer feelings or expose private details. "
                 "Return JSON scenes with title, dialogue, source_ids, cue, notes and direction. At most one scene and "+limit+" spoken words. "
                 "For victim recognition, tell the documented person\u0027s story, life, community and relationships, not just their injury or death. In later scenes include sourced impact and aftermath when relevant; no invented feelings or private details. "
                 "For closing, give constructive verified actions and a natural subscribe/comment invitation. Mention the public tracker only if an approved public destination is supplied. No targeting individuals or invented links. "
@@ -331,6 +347,9 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                 ids=draft.get("source_ids")
                 if not isinstance(ids,list) or not ids or any(str(i) not in allowed for i in ids):
                     failures.append(f"{kind}: skipped scene with missing/unknown source IDs.")
+                    continue
+                if flow and "1" not in {str(i) for i in ids}:
+                    failures.append(f"{kind}: missing citation to actual anchored clip; section held.")
                     continue
                 try:
                     dialogue=normalize_draft_dialogue(draft.get("dialogue"))

@@ -85,21 +85,21 @@ def preflight():
     runtime=Path.home()/"Library"/"Application Support"/"JiN-Xd Studio"
     voice_python=runtime/"voice"/"bin"/"python"
     whisper_python=Path(os.getenv("JINXD_FASTER_WHISPER_PYTHON",str(runtime/"whisper"/"bin"/"python"))).expanduser()
-    samples={role:host/file for role,file in {
-        "karma":"Karma_Voice_Sample 2.wav","anon":"anon_clean.wav"}.items()}
-    justice_error=None
-    try:
-        from crushd_voice_identity import load_justice
-        samples["justice"]=load_justice()[0]
-    except (OSError,ValueError,KeyError,TypeError) as exc:
-        justice_error=str(exc)
+    # APPROVED_CAST_LOCK_V1
+    from crushd_voice_identity import load_role
+    samples={}
+    voice_errors={}
+    for role in ("karma","anon","justice"):
+        try: samples[role]=load_role(role)[0]
+        except (OSError,ValueError,KeyError,TypeError) as exc:voice_errors[role]=str(exc)
+    justice_error=voice_errors.get("justice")
     return {"scripts":str(folder),"library":str(root),"tools":tools,
             "justice_voice_reference_error":justice_error,
             "voice_python":str(voice_python),"voice_runtime_present":voice_python.is_file(),
             "whisper_python":str(whisper_python),"whisper_runtime_present":whisper_python.is_file(),
             "host_media_present":host.is_dir(),
             "voice_samples":{role:str(path) for role,path in samples.items()},
-            "voice_samples_present":{**{role:path.is_file() for role,path in samples.items()},"justice":justice_error is None},
+            "voice_samples_present":{role:role in samples for role in ("karma","anon","justice")},
             "free_disk_gb":round(shutil.disk_usage(folder).free/1e9,2),
             "legacy_sha256":{name:file_hash(folder/name) for name in REQUIRED},
             "publication":"disabled","paid_services":"disabled"}
@@ -597,13 +597,10 @@ def record_visuals(scene, records, project, engine, folder, needed, used_records
     return chosen
 
 def synthesize(project, config, voices, progress):
-    role_files={k:Path(v) for k,v in config["voice_samples"].items()}
+    from crushd_voice_identity import load_role
     needed={t["speaker"] for s in project.scenes for t in s.get("dialogue",[])}
-    justice=None
-    if "justice" in needed:
-        from crushd_voice_identity import load_justice
-        justice=load_justice()
-        role_files["justice"]=justice[0]
+    identities={role:load_role(role) for role in needed}
+    role_files={role:entry[0] for role,entry in identities.items()}
     for role in needed:
         if role not in role_files or not role_files[role].is_file():
             raise FileNotFoundError("Approved original voice sample missing: "+role)
@@ -614,8 +611,7 @@ def synthesize(project, config, voices, progress):
     # The exact local clone method never selects Runway or stock voices.
     folder=project.root/"auto_voice_cache"
     folder.mkdir(exist_ok=True)
-    sample_hashes={role:file_hash(role_files[role]) for role in needed}
-    if justice:sample_hashes["justice"]=justice[2]
+    sample_hashes={role:identities[role][2] for role in needed}
     jobs=[]; parts=[]
     for scene in project.scenes:
         for t,turn in enumerate(scene.get("dialogue",[]),1):
@@ -632,15 +628,15 @@ def synthesize(project, config, voices, progress):
     os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",JINXD_TTS_PROVIDER="local")
     resolver=getattr(voices,"_resolve_sample_and_ref",None)
     try:
-        if justice:
+        if needed:
             if not callable(resolver):raise RuntimeError("Original voice runtime has no approved-reference resolver.")
             def resolve_role(role):
-                if role=="justice":return justice[0],justice[1]
-                return resolver(role)
+                if role not in identities:raise ValueError("Unapproved host role: "+role)
+                return identities[role][0],identities[role][1]
             voices._resolve_sample_and_ref=resolve_role
         voices.generate_batch_clones(jobs)
     finally:
-        if justice and callable(resolver):voices._resolve_sample_and_ref=resolver
+        if needed and callable(resolver):voices._resolve_sample_and_ref=resolver
         for k,v in prior.items():
             if v is None:os.environ.pop(k,None)
             else:os.environ[k]=v

@@ -176,6 +176,13 @@ def discovery(project, agent, source_engine, progress):
         metadata=dict(source.get("public_metadata",{}))
         try:
             fetched=source_engine.fetch(url,force=True) if fresh else source_engine.fetch(url)
+            # A tracker link is a navigation lead, not a case identity check.
+            from diamond_case_inputs import case_match
+            if fresh and not (case_match(subject,fetched.title) or case_match(subject,fetched.content) or relevant_title(subject,fetched.title)):
+                progress("Unconfirmed case identity; keep link in inventory only: "+url[:180])
+                continue
+            if fetched.title and fetched.title!=url:
+                source["title"]=fetched.title
             candidates += fetched.metadata.get("media_candidates",[])
             metadata.update(fetched.metadata)
             source["media_candidates"]=list(dict.fromkeys(candidates))
@@ -1254,6 +1261,16 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
         report["stage"]="pre_narration_editorial_gate";checkpoint()
         from crushd_script_gate import checkpoint as script_checkpoint
         report["script_editorial_gate"]=script_checkpoint(project,work)
+        # Preserve review material beside the exact script digest, avoiding a
+        # second expensive research run just to inspect what the writer saw.
+        review_packet={"private_only":True,"publication_approved":False,"case":subject,
+            "script_sha256":report["script_editorial_gate"]["script_sha256"],
+            "sources":project.sources,"scenes":project.scenes,
+            "retrieved_records":records,"recording_candidates":report["media"],
+            "source_plan":report.get("source_first_timeline"),"review_template":report["script_editorial_gate"]["review_template"],
+            "limitations":"Retrieved text and machine transcripts are unverified. Independent review of exact claims, original media, source identity and rights remains required."}
+        save_json(work/"editorial_review_packet.json",review_packet)
+        report["editorial_review_packet"]=str(work/"editorial_review_packet.json")
         checkpoint()
         if report["script_editorial_gate"]["status"]!="review_record_complete":
             raise RuntimeError("Editorial hold before voice or animation: independent source-linked script review required. Saved evidence and dialogue preserved.")

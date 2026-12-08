@@ -155,7 +155,7 @@ def research_brief(sources, kind, *, cap=4, excerpt_limit=1100):
         matches=[]
         for source in ranked:
             body=str(source.content)
-            pattern=r"\\b(?:"+"|".join(re.escape(t) for t in RESEARCH_LENSES[lens])+r")\\b"
+            pattern=r"\b(?:"+"|".join(re.escape(t) for t in RESEARCH_LENSES[lens])+r")\b"
             match=re.search(pattern,body,re.I)
             if match:
                 matches.append((source,match.start(),match.end()))

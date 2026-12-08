@@ -70,3 +70,25 @@ class StagedDraftTests(unittest.TestCase):
         prompt=json.loads(client._generate_json.call_args.args[0][1]["content"])
         self.assertEqual(prompt["research_lane_coverage"]["prosecution"],"candidate_passage_found")
         self.assertFalse(scenes[0]["direction"]["research_handoff"]["verified"])
+
+    def test_used_window_rotates_to_new_passage(self):
+        from staged_documentary import research_brief
+        source=SimpleNamespace(title="Record",publisher="Court",published_at="",
+            url="https://example.org/record",content="A "*1200+"B "*1200+"C "*1200)
+        first,_=research_brief([source],"case_breakdown",excerpt_limit=180)
+        prior=[(source.url,*first[0]["retrieved_text_offsets"])]
+        second,_=research_brief([source],"case_breakdown",excerpt_limit=180,prior_windows=prior)
+        self.assertNotEqual(first[0]["retrieved_text_offsets"],second[0]["retrieved_text_offsets"])
+        self.assertGreaterEqual(second[0]["retrieved_text_offsets"][0],first[0]["retrieved_text_offsets"][1])
+
+    def test_compact_hook_retries_wrong_duration(self):
+        short={"scenes":[{"title":"Hook","source_ids":["1"],"dialogue":[{"speaker":"karma","text":"This record presents a question about the decision and the evidence available to the committee."}]}]}
+        long={"scenes":[{"title":"Hook","source_ids":["1"],"dialogue":[{"speaker":"karma","text":" ".join(["word"]*72)}]}]}
+        source=SimpleNamespace(title="Record",publisher="Court",published_at="",
+            url="https://example.org/record",content="A "*2000)
+        client=SimpleNamespace(_generate_json=Mock(side_effect=[short,long]))
+        scenes,gaps=draft_sections(client,SimpleNamespace(case_info={}),"Test",[source],
+            stages=(("why_watch_hook","Write a source-bound hook"),),compact=True)
+        self.assertEqual(client._generate_json.call_count,2)
+        self.assertTrue(28<=scenes[0]["duration"]<=32)
+        self.assertFalse(any("Opening hook needs" in g for g in gaps))

@@ -25,6 +25,11 @@ class CaseScopeTests(unittest.TestCase):
         self.assertTrue(plan["source_catalog"][0]["mixed_publisher_upload"])
         self.assertFalse(plan["source_catalog"][0]["candidate"])
         self.assertFalse(plan["publication_approved"])
+    def test_specific_trial_ruling_with_incident_citation_is_retained(self):
+        from crushd_case_scope import matches_scope
+        scope=scope_for("Richard Taylor","EP-02")
+        self.assertTrue(matches_scope(scope,"R. v. Taylor, 2022 ONSC 2693","Ontario Superior Court of Justice. Richard Taylor, applicant."))
+        self.assertFalse(matches_scope(scope,"Richard Taylor","Ontario criminal matter with no identified incident or matching citation."))
     def test_actual_clip_window_first(self):
         url="https://example.invalid/recording"
         source=SimpleNamespace(title="Fixture",publisher="",published_at="",url=url,

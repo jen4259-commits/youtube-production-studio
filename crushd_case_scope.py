@@ -3,6 +3,11 @@ from google_query import normalize
 from urllib.parse import urlsplit
 
 EP02_SEEDS=(
+    "https://www.minicounsel.ca/scj/2022/2693",
+    "https://www.minicounsel.ca/scj/2022/2764",
+    "https://www.minicounsel.ca/scj/2022/2838",
+    "https://globalnews.ca/news/8917797/murder-trial-rutherford-dundas-ontario-arson/",
+    "https://globalnews.ca/news/8929229/richard-taylor-guilty-murder-mother-stepfather/",
     "https://hamiltonpolice.on.ca/news/male-arrested-in-dundas-double-homicide/",
     "https://www.chch.com/chch-news/richard-taylor-murder-trial-court-hears-taylors-police-interview/",
     "https://www.chch.com/chch-news/accused-murderer-richard-taylor-testifies-in-court/",
@@ -33,6 +38,8 @@ def matches_scope(scope,title,body):
     if " richard e taylor " in text and not any(" "+a+" " in text for a in scope["anchors"]):
         return False
     strong=("carla rutherford","alan rutherford","richard scott taylor","2026 onca 565")
+    if " richard taylor " in text and any(" "+a+" " in text for a in ("2022 onsc 2693","2022 onsc 2764","2022 onsc 2838")) and " ontario " in text:
+        return True  # Specific trial ruling navigation; not claim approval.
     return any(" "+a+" " in text for a in strong) or (
         " richard taylor " in text and any(" "+a+" " in text for a in ("dundas","greening court")))
 

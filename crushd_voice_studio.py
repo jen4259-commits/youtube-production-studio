@@ -34,7 +34,42 @@ def parse(text):
     if m:
         numbers="one two three four five six seven eight nine ten".split()
         return m[1].lower(),numbers.index(m[2].lower())+1,m[3].strip()
+    # Explicit episode requests by title/name must not fall through to chat.
+    m=re.fullmatch(r"(research|plan|produce|build|start|resume)\s+(?:the\s+)?(?:episode|ep)\s*(.*)",t,re.I)
+    if m:return m[1].lower(),None,m[2].strip(" ,:-")
+    m=re.fullmatch(r"(produce|research|resume)\s+(.+)",t,re.I)
+    if m:return m[1].lower(),None,m[2].strip()
     return None
+
+def normalized_title(value):
+    return " ".join(re.findall(r"[^\W_]+",str(value).casefold()))
+
+def assignment_title(row):
+    title=row.get("blueprint_title") or ""
+    if not title and len(row.get("local_folders",[]))==1:
+        title=re.sub(r"^EP-\d+[_ -]*","",row["local_folders"][0],flags=re.I).replace("_"," ")
+    return title.replace("\\","").strip()
+
+def case_subject(row):
+    title=assignment_title(row)
+    # Use the case subject rather than the marketing hook, where the catalog
+    # explicitly supplies a subtitle. Do not infer any case facts from it.
+    subject=title.rsplit(":",1)[-1].strip()
+    subject=re.sub(r"^(?:the\s+)?(?:interrogation|arrest|trial|sentencing|hearing)\s+of\s+","",subject,flags=re.I)
+    return subject if len(normalized_title(subject).split())>=2 else title
+
+def catalog_match(query,library,repo_root=ROOT):
+    from crushd_assignments import resolve
+    needle=normalized_title(query)
+    if len(needle.split())<2:return []
+    matches=[]
+    for n in range(1,201):
+        row=resolve(str(n),library,repo_root)
+        if row["status"]=="assignment_missing":continue
+        titles=[assignment_title(row),case_subject(row),*row.get("local_folders",[])]
+        if any(" "+needle+" " in " "+normalized_title(t)+" " for t in titles):
+            matches.append(row)
+    return matches
 
 def read_json(p):
     try:
@@ -106,7 +141,7 @@ class Studio:
         action,num,case=request
         if action=="help":return ("I can run diagnostics and regression tests, check Git status, read the legal desk, list saved ideas, "
             "check storage, read supervisor priorities, open the latest private render or report, and open the animation queue. "
-            "Say research episode one using its number and case name, or produce episode one using its number and case name. "
+            "Say produce episode two, or use its case name or full title. I will match the catalog automatically. "
             "For existing private work, say resume episode followed by its number. Say job status any time, "
             "or cancel studio job. To make code changes, say Code, followed by your task.")
         if action=="supervisor":
@@ -155,7 +190,25 @@ class Studio:
         if action in {"research","plan","produce","build","start","resume"}:
             from crushd_assignments import normalize_episode,resolve,batch_arguments
             from jinxd_production import default_library_root
-            episode=normalize_episode(str(num))
+            library=default_library_root()
+            if num is None:
+                matches=catalog_match(case or "",library)
+                if not matches:return "I couldn't match that episode title to the catalog. Say its episode number or a distinctive case name."
+                if len(matches)!=1:return "That title matches more than one episode: "+", ".join(row["episode"] for row in matches)+". Say the episode number."
+                a=matches[0]
+                episode=a["episode"]
+            else:
+                try:episode=normalize_episode(str(num))
+                except ValueError as exc:return str(exc)
+                a=resolve(episode,library)
+            if a["status"]!="assignment_present":
+                return "The catalog assignment for "+episode+" is missing or ambiguous. I won't start the wrong case."
+            if case:
+                # A supplied number and title must agree; never guess between them.
+                needle=normalized_title(case)
+                titles=[assignment_title(a),case_subject(a),*a.get("local_folders",[])]
+                if not any(" "+needle+" " in " "+normalized_title(t)+" " for t in titles):
+                    return "The case name does not match "+episode+". The catalog title is "+assignment_title(a)+"."
             if action=="resume":
                 p,c=private_workspace(episode)
                 if not p:return f"I could not find a private workspace for {episode}."
@@ -164,10 +217,19 @@ class Studio:
                 if c.get("recovery_request_id"):args+=["--request-id",str(c["recovery_request_id"])]
                 if not c.get("local_only"):args+=["--allow-new-media"]
                 return self.launch("Resuming "+episode,args)
-            a=resolve(episode,default_library_root())
-            if not case:
-                return "Please include the case name after the episode number. The catalog title is "+(a.get("blueprint_title") or "not available")+"."
-            try:args=batch_arguments(a,case,action in {"research","plan"})
+            subject=case_subject(a)
+            if not subject:return "No usable case title is saved for "+episode+"."
+            try:args=batch_arguments(a,subject,action in {"research","plan"})
             except ValueError as exc:return str(exc)
-            return self.launch(("Research plan for " if action in {"research","plan"} else "Private production for ")+episode,["diamond_batch_production.py",*args])
+            # Prefer an existing unfinished private workspace for production.
+            if action in {"produce","build","start"}:
+                p,c=private_workspace(episode)
+                if p and not c.get("latest_private_review"):
+                    current=normalized_title(c.get("case_name",""))
+                    identity=normalized_title(assignment_title(a))
+                    if current and " "+current+" " in " "+identity+" ":
+                        args=["--episode",episode,"--case",c["case_name"],"--resume",str(p)]
+                        if c.get("recovery_request_id"):args+=["--request-id",str(c["recovery_request_id"])]
+                        if not c.get("local_only"):args+=["--allow-new-media"]
+            return self.launch(("Research plan for " if action in {"research","plan"} else "Private production for ")+episode+" — "+subject,["diamond_batch_production.py",*args])
         return None

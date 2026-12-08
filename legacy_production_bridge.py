@@ -1085,8 +1085,9 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                         installed={m["name"] for m in json.load(response).get("models",[]) if isinstance(m,dict) and m.get("name")}
                 except Exception as exc:
                     raise RuntimeError("Local Ollama server is not responding to its model inventory endpoint.") from exc
-                preferred=os.getenv("OLLAMA_MODEL","qwen3:4b")
-                model=next((m for m in ("qwen3:1.7b","qwen3:0.6b",preferred) if m in installed),None)
+                preferred=os.getenv("JINXD_WRITER_MODEL","qwen3:4b")
+                # Prefer the installed capable writer; the tiny voice-router model is not the writing default.
+                model=next((m for m in (preferred,"qwen3:4b","qwen3:1.7b","qwen3:0.6b") if m in installed),None)
                 if model is None:
                     raise RuntimeError("No compatible installed writing model found. No model downloaded. Installed: "+", ".join(sorted(installed)))
                 from staged_documentary import DRAFT_SCHEMA

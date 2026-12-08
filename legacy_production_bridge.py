@@ -126,7 +126,7 @@ def discovery(project, agent, source_engine, progress):
     subject=subject_name(project)
     leads={}
     records=[]
-    fresh=project.case_info.get("fresh_assignment") is True
+    fresh=project.case_info.get("fresh_assignment") is True or (project.case_info.get("local_first_batch") is True and not project.case_info.get("local_only"))
     from crushd_source_freshness import text_hash
     def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
         # Same-page navigation anchors are not separate downloadable recordings.
@@ -890,7 +890,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                         project.case_info.get("catalog_episode_id",""),project.case_info.get("recovery_request_id",""))
         report["local_inputs"]=inputs
         local_sources,local_exhibits=local_records(project)
-        fresh_assignment=project.case_info.get("fresh_assignment") is True and not polish
+        # Network-authorized documentary batches always investigate afresh, even on resume.
+        fresh_assignment=(project.case_info.get("fresh_assignment") is True or (project.case_info.get("local_first_batch") is True and not project.case_info.get("local_only"))) and not polish
         report["fresh_assignment"]=fresh_assignment
         # Prior records are historical candidates, not a substitute for live acquisition.
         cached_sources,cached_exhibits=([],[]) if fresh_assignment else cached_records(project,report_root,subject)
@@ -905,6 +906,50 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             report["reused_acquisition"]=str(resume_acquisition)
             local_only=False
             use_local=bool(report["media"])
+            checkpoint()
+            # A recovery is an evidence audit plus a new investigation, not just
+            # another fetch of yesterday's URLs. Preserve hash-checked recordings.
+            progress("Recovered evidence audited; beginning new all-angle investigation.")
+            from crushd_source_freshness import capture,write_new
+            with SourceResearchEngine(cache_path=project.root/"research_cache.sqlite3",cache_ttl_seconds=0) as engine:
+                try:
+                    from released_evidence import collect
+                    report["released_evidence"]=collect(project,subject,relevant_title,engine,work,progress)
+                    report["errors"].extend(report["released_evidence"]["errors"])
+                except Exception as exc:
+                    report["errors"].append("Fresh public API research: "+str(exc)[:350])
+                leads,new_records=discovery(project,agent,engine,progress)
+                by_url={r["url"]:r for r in records}
+                by_url.update({r["url"]:r for r in new_records if r.get("content","").strip()})
+                records=list(by_url.values())
+                prior_snapshot=json.loads(Path(snapshot).read_text())
+                fresh_snapshot=capture(subject,records,report["errors"]+prior_snapshot.get("provider_errors",[]))
+                if prior_snapshot.get("recovery_incomplete"):fresh_snapshot["recovery_incomplete"]=True
+                snapshot_path=work/"expanded_source_snapshot.json"
+                write_new(snapshot_path,fresh_snapshot)
+                report["source_snapshot"]=str(snapshot_path)
+                report["fresh_discovery"]={"leads":len(leads),"new_record_urls":len(set(by_url)-{r["url"] for r in prior_snapshot.get("sources",[])}),"publication_approved":False}
+                from crushd_evidence_inventory import video_id
+                urls={r.get("url") for r in report["media"]}
+                ids={video_id(u) for u in urls}-{None}
+                hashes={r.get("sha256") for r in report["media"]}
+                for lead in leads:
+                    url=lead["url"];vid=video_id(url)
+                    if url in urls or (vid and vid in ids):continue
+                    try:
+                        if shutil.disk_usage(work).free<15_000_000_000+MAX_BYTES:
+                            report["errors"].append("15 GB disk reserve; additional media deferred.");break
+                        path,info=acquired_clip(lead,cache,runtime,engine)
+                        sha=file_hash(path)
+                        if sha in hashes:continue
+                        row={**lead,"path":str(path),"duration":info["duration"],"has_audio":info.get("has_audio"),"sha256":sha}
+                        row["cues"]=transcribe_clip(path,info,project.root/"auto_transcripts",config,runtime)
+                        if row["cues"]:
+                            report["media"].append(row);hashes.add(sha);urls.add(url)
+                            if vid:ids.add(vid)
+                    except Exception as exc:report["errors"].append({"url":url,"error":str(exc)[:350]})
+                    checkpoint()
+            project.save()
             checkpoint()
         else:
             for candidate in project.case_info.get("local_video_candidates",[]):

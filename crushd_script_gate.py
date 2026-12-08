@@ -14,6 +14,8 @@ CHECKS=("claim_support","procedural_posture","material_competing_positions",
         "legal_authorities_and_outcomes","current_case_status")
 RISK_PATTERNS={
     "unsupported_endorsement":r"\b(?:the (?:defense|defence|prosecution|police|officers?) (?:is|are|was|were) (?:correct|right|justified|innocent|guilty))\b",
+    "possible_police_justification_overclaim":r"\b(?:officers?|police|the deputy|the trooper)\s+(?:(?:really|simply|just|obviously|clearly)\s+)*(?:had no choice|had to|did what (?:they|he|she) had to|were just doing their job|was just doing (?:his|her) job|acted appropriately|acted lawfully|were justified|was justified|used reasonable force)\b",
+    "possible_inferred_officer_motive":r"\b(?:officers?|police|the deputy|the trooper)\s+(?:must have (?:feared|believed|thought)|(?:were|was) understandably (?:afraid|scared)|(?:feared|believed|thought) for (?:their|his|her) (?:life|lives|safety))\b",
     "absence_of_evidence_overclaim":r"\b(?:absence of evidence|no evidence|no allegations|no proof|(?:records?|footage|video) (?:do not|does not|don't|doesn't) show)\b",
     "visual_inference":r"\b(?:confirmed|proven|established) by (?:the )?(?:video|footage|recording)\b",
 }

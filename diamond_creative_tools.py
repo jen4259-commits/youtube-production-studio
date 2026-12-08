@@ -109,11 +109,33 @@ def illustration(studio,episode,preset,source_url,scene_note,duration=6):
     if not public_url(source_url) or not episode.strip() or not scene_note.strip():raise ValueError("Case source and scene note required")
     if shutil.disk_usage(studio).free<18_000_000_000:raise ValueError("18 GB render reserve")
     out=studio/"illustration_candidates"/(datetime.now().strftime("%Y%m%d_%H%M%S")+"_"+uuid4().hex[:6]);out.mkdir(parents=True)
-    still=out/"illustration.png";make_image(preset).save(still)
+    still=out/"illustration.png"
+    renderer="ffmpeg_2d_illustration"
+    blender=shutil.which("blender")
+    if not blender and Path("/Applications/Blender.app/Contents/MacOS/Blender").is_file():
+        blender="/Applications/Blender.app/Contents/MacOS/Blender"
+    if blender:
+        candidate=out/"blender_scene.png"
+        try:
+            with (out/"blender.log").open("wb") as log:
+                subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1","--python",
+                                str(Path(__file__).with_name("crushd_blender_scene.py")),"--",preset,str(candidate)],
+                               stdout=log,stderr=subprocess.STDOUT,check=True,timeout=180)
+            with Image.open(candidate) as image:
+                canvas=image.convert("RGB")
+            if canvas.size!=(1920,1080):raise ValueError("Unexpected 3D resolution")
+            d=ImageDraw.Draw(canvas)
+            d.rounded_rectangle((100,100,880,175),radius=12,fill="#080a10",outline="#68768e",width=2)
+            d.text((120,115),"ILLUSTRATION - NOT ACTUAL FOOTAGE",font=font(30),fill="#e8eaf0")
+            canvas.save(still)
+            renderer="blender_3d_still_ffmpeg_motion"
+        except (OSError,ValueError,subprocess.SubprocessError) as exc:
+            (out/"blender_fallback.txt").write_text(str(exc)[:500])
+    if renderer=="ffmpeg_2d_illustration":make_image(preset).save(still)
     video=out/"illustration.mp4";frames=round(duration*30)
     subprocess.run(["ffmpeg","-nostdin","-v","error","-n","-i",str(still),"-vf",f"zoompan=z='1+0.00010*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=1920x1080:fps=30","-frames:v",str(frames),"-an","-c:v","libx264","-preset","fast","-crf","18","-pix_fmt","yuv420p",str(video)],check=True)
     subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(video),"-f","null","-"],check=True)
-    r={"episode":episode,"preset":preset,"source_url":source_url,"scene_note":scene_note,"output":str(video),"sha256":digest(video),"duration":frames/30,"rights_status":"owned","visual_label":"ILLUSTRATION - NOT ACTUAL FOOTAGE","source_verified":False,"editorial_review_required":True,"never_primary_evidence":True,"publication_approved":False,"limits":"Generic illustration, not a literal recreation of the incident."}
+    r={"episode":episode,"renderer":renderer,"preset":preset,"source_url":source_url,"scene_note":scene_note,"output":str(video),"sha256":digest(video),"duration":frames/30,"rights_status":"owned","visual_label":"ILLUSTRATION - NOT ACTUAL FOOTAGE","source_verified":False,"editorial_review_required":True,"never_primary_evidence":True,"publication_approved":False,"limits":"Generic illustration, not a literal recreation of the incident."}
     (out/"receipt.json").write_text(json.dumps(r,indent=2));return r
 def audio_qc(p):
     """Measure rather than normalize evidence or the locked opening."""

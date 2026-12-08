@@ -10,6 +10,7 @@ from project_manager import normalize_dialogue_turns
 from research import ResearchServiceError
 from diamond_dialogue_polish import spoken_text
 from crushd_show_direction import DIRECTION_PROMPT, direction_for_scene, episode_direction_audit
+from crushd_production_standards import WRITER_STANDARD
 
 STAGES = (
     ("why_watch_hook", "Begin directly with a specific incident and one concrete fact from a record; no show introduction, slogan, or heading. Lead into relevant footage."),
@@ -226,6 +227,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
             {"role":"user","content":json.dumps({"case":case,"instruction":instruction[:1400],"goal":goal,
               "previous_sections":previous,"covered_beats":ledger,"records":rows,"research_lane_coverage":coverage,"remaining_target_seconds":max(0,round(budget-sum(s["duration"] for s in scenes)))},ensure_ascii=False)}
         ]
+        msg[0]["content"]+=" "+WRITER_STANDARD
         if compact:
             msg[0]["content"]+=" For this low-memory pass return at most one scene, 35–75 spoken words, with one to three complete turns; use three distinct host turns in host_exchange and competing_perspectives when supported. One specific new factual beat, one short bridge into actual evidence. No repeated lead-in. Keep JSON concise."
         try:
@@ -258,6 +260,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                             {"role":"user","content":json.dumps({"case":case,"goal":goal,"covered_beats":ledger,
                              "rejected_text":proposed_text[:700],"records":retry_rows,
                              "instruction":"Choose one distinct supported fact or perspective; omit if none. Do not repeat the rejected dialogue."},ensure_ascii=False)}]
+                        retry_msg[0]["content"]+=" "+WRITER_STANDARD
                         result=client._generate_json(retry_msg)
                         rows=retry_rows
                 except (ValueError,TypeError,AttributeError):

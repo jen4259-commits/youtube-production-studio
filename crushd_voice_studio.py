@@ -42,6 +42,9 @@ def parse(text):
     if m:
         numbers="one two three four five six seven eight nine ten".split()
         return "produce",numbers.index(m[1].lower())+1,m[2].strip()
+    # Explicit new subject requests may allocate an uncatalogued private episode.
+    m=re.fullmatch(r"(?:make|create|produce|build|start)\s+(?:a |an |the )?(?:new |case )?episode\s+(?:about|on)\s+(.+)",t,re.I)
+    if m:return "new_case",None,m[1].strip(" ,:-")
     # Explicit episode requests by title/name must not fall through to chat.
     m=re.fullmatch(r"(research|plan|produce|build|start|resume)\s+(?:the\s+)?(?:episode|ep)\s*(.*)",t,re.I)
     if m:return m[1].lower(),None,m[2].strip(" ,:-")
@@ -150,7 +153,7 @@ class Studio:
         action,num,case=request
         if action=="help":return ("I can run diagnostics and regression tests, check Git status, read the legal desk, list saved ideas, "
             "check storage, read supervisor priorities, open the latest private render or report, and open the animation queue. "
-            "Say produce episode two, or use its case name or full title. I will match the catalog automatically. "
+            "Say produce episode two, or make an episode about a specific case. I will match the catalog or start a new private investigation. "
             "For existing private work, say resume episode followed by its number. Say job status any time, "
             "or cancel studio job. To make code changes, say Code, followed by your task.")
         if action=="supervisor":
@@ -196,6 +199,15 @@ class Studio:
             if not project.is_relative_to((REPORTS/"workspaces").resolve()) or not output.is_relative_to(project) or output.suffix.lower()!=".mp4" or not output.is_file():
                 return "The latest report does not point to an existing private video inside its workspace."
             subprocess.run(["open",str(output)],check=True);return "I opened the latest saved private video for review."
+        if action=="new_case":
+            from jinxd_production import default_library_root
+            subject=(case or "").strip()
+            if len(normalized_title(subject).split())<2 or len(subject)>250:
+                return "Give me the specific case name or identifying incident details."
+            matches=catalog_match(subject,default_library_root())
+            if len(matches)>1:return "Several catalog episodes match; name the episode number."
+            if matches:return self.dispatch("Produce "+matches[0]["episode"]+", "+subject)
+            return self.launch("Private investigation — "+subject,["diamond_batch_production.py","--new-case","--case",subject])
         if action in {"research","plan","produce","build","start","resume"}:
             from crushd_assignments import normalize_episode,resolve,batch_arguments
             from jinxd_production import default_library_root

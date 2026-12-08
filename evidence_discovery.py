@@ -99,6 +99,8 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("defense_records",query+" defense counsel motion brief argument",legal_providers),
             ("prosecution_records",query+" prosecution response court ruling",legal_providers),
             ("legal_status",query+" judgment sentence appeal latest ruling",legal_providers),
+            ("police_policy",query+" department policy in effect officer report training procedure",("muckrock","documentcloud","recent_news")),
+            ("legal_authority",query+" applicable statute court opinion constitutional due process",legal_providers),
         ])
         lanes.append(("news_context",query,("recent_news",)))
     for lane,term,providers in lanes:

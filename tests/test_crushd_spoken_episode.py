@@ -17,6 +17,9 @@ class SpokenEpisodeTests(unittest.TestCase):
             p.write_text(f"# {ep} — {title}\n",encoding="utf-8")
     def test_number_and_title(self):
         self.assertEqual(parse("Produce episode two."),("produce",2,""))
+        self.assertEqual(parse("Episode 2 Richard Taylor"),("produce",2,"Richard Taylor"))
+        self.assertEqual(parse("Episode two"),("produce",2,""))
+        self.assertIsNone(parse("What happened in episode two?"))
         self.assertEqual(parse("Please produce episode his shoes gave him away the interrogation of Richard Taylor"),
                          ("produce",None,"his shoes gave him away the interrogation of Richard Taylor"))
         self.assertEqual(case_subject(resolve("2",self.root,self.root)),"Richard Taylor")
@@ -31,7 +34,7 @@ class SpokenEpisodeTests(unittest.TestCase):
              patch("crushd_voice_studio.catalog_match",side_effect=lambda q,lib:match(q,lib,self.root)), \
              patch("crushd_voice_studio.private_workspace",return_value=(None,{})), \
              patch.object(studio,"launch",return_value="started") as launch:
-            for phrase in ("Produce episode two","Produce episode 2, Richard Taylor",
+            for phrase in ("Episode 2 Richard Taylor","Episode two","Produce episode two","Produce episode 2, Richard Taylor",
                            "Please produce episode his shoes gave him away the interrogation of Richard Taylor",
                            "Produce Richard Taylor"):
                 self.assertEqual(studio.dispatch(phrase),"started")
@@ -40,6 +43,7 @@ class SpokenEpisodeTests(unittest.TestCase):
                 self.assertEqual(args[args.index("--case")+1],"Richard Taylor")
             launch.reset_mock()
             self.assertIn("does not match",studio.dispatch("Produce episode 2, Karen Garner"))
+            self.assertIn("does not match",studio.dispatch("Episode 2 Karen Garner"))
             self.assertIn("couldn't match",studio.dispatch("Produce episode Unknown Fictional Title"))
             launch.assert_not_called()
 

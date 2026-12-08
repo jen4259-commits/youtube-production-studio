@@ -31,7 +31,16 @@ def matches_scope(scope,title,body):
     # Explicit incident markers, not the shared name or generic legal vocabulary.
     if " richard e taylor " in text and not any(" "+a+" " in text for a in scope["anchors"]):
         return False
-    return any(" "+a+" " in text for a in scope["anchors"])
+    strong=("carla rutherford","alan rutherford","richard scott taylor","2026 onca 565")
+    return any(" "+a+" " in text for a in strong) or (
+        " richard taylor " in text and any(" "+a+" " in text for a in ("dundas","greening court")))
+
+def recording_matches(scope,row):
+    if not scope:return True
+    if row.get("url") in {url for url,_ in scope.get("video_leads",())}:
+        # Producer's case-specific exhibit link; candidate only, not identity/rights clearance.
+        return True
+    return matches_scope(scope,row.get("title","")," ".join(str(c.get("text","")) for c in row.get("cues",[])))
 
 def page_metadata_only(row):
     host=(urlsplit(row.get("url","")).hostname or "").lower()

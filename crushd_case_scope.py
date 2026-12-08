@@ -10,7 +10,9 @@ EP02_SEEDS=(
     "https://www.chch.com/chch-news/richard-taylor-guilty-of-two-counts-of-first-degree-murder/",
     "https://www.chch.com/chch-news/richard-taylor-double-murder-trial-crown-asks-why-would-someone-fake-a-leg-injury-two-days-before-the-fire/",
     "https://www.chch.com/chch-news/richard-taylor-appeals-double-murder-conviction/",
-    "https://globalnews.ca/news/8917797/murder-trial-rutherford-dundas-ontario-arson/",
+    "https://www.chch.com/chch-news/court-hears-of-matches-found-at-crime-scene-and-richard-taylors-home/",
+    "https://www.chch.com/chch-news/richard-taylor-murder-trial-im-ashamed-of-what-i-did-day-two-of-cross-examination/",
+    "https://www.law360.ca/ca/criminal/articles/2531977/murder-appeal-highlights-dying-declaration-fabricated-statements-interview-circumstances",
 )
 def scope_for(subject,episode=""):
     if normalize(subject)=="richard taylor" and episode in ("EP-02",""):

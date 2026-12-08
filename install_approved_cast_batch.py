@@ -131,15 +131,14 @@ def justice_words():
         except (OSError,subprocess.CalledProcessError,ValueError) as e:
             print("Offline transcript draft unavailable:",e,flush=True)
     run("afplay",MASTER/"Justice_Approved_Master.wav")
+    if draft: subprocess.run(["say","The transcript I heard is: "+draft+". Approve if it matches."],check=False)
     script='on run argv\nset d to display dialog "Confirm the exact words Justice just spoke. Edit if necessary." default answer (item 1 of argv) buttons {"Cancel", "Approve"} default button "Approve"\nreturn text returned of d\nend run'
     words=run("osascript","-e",script,"--",draft,capture_output=True,text=True).stdout.strip()
     if not words:raise SystemExit("Exact Justice transcript required; no voice registered.")
     return words
 
 def cleanup(source):
-    allowed=set(HASHES.values())|{"5def98864079bec8820d2a5c58ef32dc4b0e4a3586f9bdf775954c9b57288a8e",
-      "4887451cfe228b734df3a994fc6692bf1f0d18d6e46b98a7c34a38fff4f0122b",
-      "1015b5127d59f26777e9ad5ce474fd427919dbe232311b7368d17017ae7be12d"}
+    allowed=set(HASHES.values())
     trash=HOME/".Trash"
     if not trash.is_dir():return
     for p in (HOME/"Downloads").iterdir():

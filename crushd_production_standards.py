@@ -9,7 +9,8 @@ STANDARDS={
 "research":"Match case, incident, jurisdiction and current status; prioritize original records and recordings; verify provenance and rights.",
 "trend_radar":"Dated trend signals and duplicate-case check; no invented metrics.",
 "evidence":"Original footage/audio and timecoded sources; distinguish allegations, arguments, testimony and findings; no repeated clips as padding.",
-"writing":"28–32 second hook, meaningful new sourced beats, victim impact with dignity, concise evidence bridges, no repeated facts or filler; episode runtime includes evidence playback.",
+"writing":"28–32 second hook, meaningful new sourced beats, concise evidence bridges, no repeated facts or filler; 30-minute target includes evidence playback, with 26–28 minutes acceptable when warranted. If insufficient substantive material, investigate more or propose complementary stories; never pad.",
+"victim_story":"Investigate the person beyond the incident: documented life, relationships, interests, community, family impact and aftermath. Use only appropriate public, source-linked material; respect privacy, consent and dignity. Do not speculate or make tragedy an engagement device. If unavailable, state the limitation.",
 "roundtable":"Karma asks the audience's hard questions and constructive actions. Anon is a retired officer who critically assesses actual conduct, policy, alternatives and misconduct. Justice is a defense attorney who examines actual defense and prosecution positions, wrongful convictions and rights, including accused officers. Fictional editorial hosts; no predetermined conclusions.",
 "legal":"All fourteen legal-desk categories and five recurring segments when supported; respect victims, public defenders and constitutional due process.",
 "editorial":"Independent source-linked review of exact script; check fairness, case status, continuity and progression; no self-approval.",
@@ -18,7 +19,7 @@ STANDARDS={
 "sound":"Exact approved host voices, protect evidence audio, verify loudness and lip sync; no music implying guilt.",
 "captions":"Burned captions and separate SRT; sample decoded visibility, check wording, timing and readability.",
 "assembly_qc":"Actual measured media, complete edit, full decode and caption validation; target 1080p delivery, preview is not delivery certification.",
-"marketing":"Truthful case-specific titles, non-graphic thumbnails, supported metadata and constructive viewer action; no unsupported claims.",
+"marketing":"Truthful case-specific titles, non-graphic thumbnails, supported metadata, chapters, captions and source notes; respectful subscribe and comment invitations; constructive case-specific viewer action; direct viewers only to verified approved public tracker or source pages, never private workspace links. No unsupported claims or invented URLs.",
 "distribution":"Private review only until independent editorial, rights and publication approval.",
 "sales_accounting":"Actual cost receipts, sponsor disclosures, explicit spending approval; no invented revenue or outreach."
 }
@@ -28,8 +29,8 @@ WRITER_STANDARD=(
     "Anon is a fictional retired officer, not an automatic police defender; examine lawful alternatives, policy, actual evidence and misconduct where documented. "
     "Justice is a fictional defense attorney; apply due process even to accused officers, distinguish advocacy from endorsement, and examine the prosecution's strongest documented position. "
     "Let hosts respond, qualify, disagree and ask genuine follow-ups rather than narrate disconnected essays. "
-    "Use a 28–32 second opening hook with specific sourced stakes and an evidence lead; include documented victim impact without speculation. "
-    "Close with a verified, constructive, non-harassing action, such as reviewing official records or established public oversight processes. "
+    "Use a 28–32 second opening hook with specific sourced stakes and an evidence lead. Treat victims as people, not plot devices: investigate their documented life, interests, relationships, community, family impact and aftermath across the story, where appropriate public records support it. Never invent personal details or expose private information. "
+    "Close with a verified, constructive, non-harassing action, such as reviewing official records or established public oversight processes. Include a natural invitation to subscribe and suggest the next case in the comments. Mention a public evidence tracker only when an approved public destination is supplied; do not promise access to a private tracker. "
     "Do not invent contact details or direct viewers to target individuals. Reference earlier episodes only when their facts and relevance are independently established."
 )
 DIRECTOR_STANDARD=(

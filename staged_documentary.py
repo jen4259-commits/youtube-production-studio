@@ -77,6 +77,13 @@ def repeated_sentence_keys(dialogue, prior=None):
             seen.add(key)
     return duplicates,seen
 
+def substantial_repetition(dialogue, prior=None):
+    """Allow a quoted callback; reject only predominantly recycled dialogue."""
+    duplicates,_=repeated_sentence_keys(dialogue,prior)
+    total=sum(words(t["text"]) for t in dialogue)
+    repeated=sum(words(k) for k in duplicates)
+    return total>0 and repeated>=8 and repeated/total>=0.70
+
 def scene_similarity(text, previous):
     """Conservative lexical near-duplicate signal, not a semantic fact checker."""
     def shingles(value):
@@ -86,7 +93,7 @@ def scene_similarity(text, previous):
     if len(a)<8:return False
     for other in previous:
         b=shingles(other)
-        if len(b)>=8 and len(a&b)/min(len(a),len(b))>=0.75:return True
+        if len(b)>=8 and len(a&b)/len(a)>=0.85:return True
     return False
 
 def estimate_seconds(dialogue):
@@ -258,7 +265,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
              "Research lane labels are unverified candidate leads, not factual findings; inspect the excerpt, disclose material missing lanes, and do not invent a position. A source mentioning defense or police is not proof of their actual position. Use exactly the speaker IDs karma, anon, justice; never role descriptions. Return JSON only: {\"scenes\":[{\"title\":\"specific beat\",\"dialogue\":[{\"speaker\":\"karma\",\"text\":\"actual spoken words\"}],"
              "\"source_ids\":[\"1\"],\"cue\":\"relevant visual lead, not actual footage unless verified\",\"notes\":\"what needs verification\"}]}. "
               "Write continuous natural conversation as if the hosts are sitting at the same table. Start directly with the spoken thought, not a greeting or section title. Never speak labels such as Why Watch This, The Case, Evidence Pause, host names, section numbers, cue, or narration. Do not announce a new segment or restate the case introduction. Use the previous dialogue to make a smooth transition. Keep a single speaker for a complete thought; change speakers only when they genuinely respond. Use short bridges into authentic source playback, not continuous narration. For substantive sections aim for 180-350 distinct spoken words if supported. "
-             "Use covered_beats to avoid retelling a fact, allegation, chronology or interpretation already presented, even with different wording. Each new scene must introduce a materially distinct sourced fact, a genuinely different perspective, a specific legal distinction, or a necessary concise bridge. A new angle on the same evidence is allowed only when it actually adds context. Do not paraphrase the same beat to fill time. Return zero scenes if the material cannot support a new useful section. Maximum two scenes. Never pad, duplicate or stretch. "+DIRECTION_PROMPT},
+             "Use covered_beats to avoid retelling a fact, allegation, chronology or interpretation already presented, even with different wording. Each new scene must introduce a materially distinct sourced fact, a genuinely different perspective, a specific legal distinction, or a necessary concise bridge. A new angle on the same evidence is allowed only when it actually adds context. Allow recurring names, terms, quotations with attribution, necessary callbacks and a new analysis of an earlier fact. Do not paraphrase the same beat to fill time. Return zero scenes if the material cannot support a new useful section. Maximum two scenes. Never pad, duplicate or stretch. "+DIRECTION_PROMPT},
             {"role":"user","content":json.dumps({"case":case,"instruction":instruction[:1400],"goal":goal,
               "previous_sections":previous,"covered_beats":ledger,"prior_questions":questions,"records":rows,"research_lane_coverage":coverage,"remaining_target_seconds":max(0,round(budget-sum(s["duration"] for s in scenes)))},ensure_ascii=False)}
         ]
@@ -272,7 +279,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                 "Never invent facts, quotations, rulings, motives, case status, legal authorities or source IDs. Separate claims from findings. "
                 "Fictional hosts: Karma asks hard audience questions and respects victims; Anon supports the badge and ethical policing, retired in his fictional backstory after witnessing too much misconduct, explains both good police work and documented failures without inventing firsthand knowledge. Justice defends the law and due process, not necessarily the accused person's conduct, and explains documented defense and opposing legal positions, including rights of accused officers. "
                 "Respect defense counsel and due process; no predetermined conclusions. No trial, charges, verdict or sentence is required. If no case outcome is documented, give the known status and limitations, not a fabricated disposition. Distinguish editorial opinion from findings. If a perspective is missing, say so, or return empty scenes. "
-                "Answer the current goal, not the earlier scenes. Add a distinct sourced point; a brief reference to an earlier fact for a new analysis is fine, but do not repeat whole sentences or recap the story. "
+                "Answer the current goal, not the earlier scenes. Add a distinct sourced point; Recurring names, legal terminology, evidence references and necessary callbacks are expected. A brief repeated sentence or attributed quote is fine when it leads to a genuinely new analysis. Do not recycle the same explanation as filler. "
                 "Use exactly speaker IDs karma, anon, justice. In a roundtable, three hosts genuinely respond to each other. No spoken headings, greetings or filler. Consider documented ripple effects on all affected families, including uninvolved loved ones of accused people or officers, and community trust. Do not assign collective blame, imply equivalent harms, infer feelings or expose private details. "
                 "Return JSON scenes with title, dialogue, source_ids, cue, notes and direction. At most one scene and "+limit+" spoken words. "
                 "For victim recognition, tell the documented person\u0027s story, life, community and relationships, not just their injury or death. In later scenes include sourced impact and aftermath when relevant; no invented feelings or private details. "
@@ -300,7 +307,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                     proposed_text=" ".join(t["text"] for t in first)
                     prior_texts=[" ".join(t["text"] for t in sc["dialogue"]) for sc in scenes]
                     bad_hook=kind=="why_watch_hook" and not 28<=estimate_seconds(first)<=32
-                    if repeated or scene_similarity(proposed_text,prior_texts) or bad_hook:
+                    if substantial_repetition(first,spoken_sentences) or scene_similarity(proposed_text,prior_texts) or bad_hook:
                         progress(f"Section {index}: "+("hook timing outside target" if bad_hook else "repeated dialogue detected")+"; rewriting once.")
                         attempted=prior_windows+[(row["url"],*row["retrieved_text_offsets"]) for row in rows]
                         retry_rows,retry_coverage=stage_records(attempted)
@@ -337,7 +344,7 @@ def draft_sections(client, project, instruction, sources, progress=None, *, stag
                     failures.append(f"{kind}: exact repeated scene or insufficient dialogue.")
                     continue
                 duplicates,next_sentences=repeated_sentence_keys(dialogue,spoken_sentences)
-                if duplicates or scene_similarity(text,[" ".join(t["text"] for t in sc["dialogue"]) for sc in scenes]):
+                if substantial_repetition(dialogue,spoken_sentences) or scene_similarity(text,[" ".join(t["text"] for t in sc["dialogue"]) for sc in scenes]):
                     failures.append(f"{kind}: repeated spoken sentence or near-duplicate dialogue; section deferred for editorial revision.")
                     continue
                 spoken_sentences=next_sentences

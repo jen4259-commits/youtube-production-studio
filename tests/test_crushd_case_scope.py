@@ -16,6 +16,15 @@ class CaseScopeTests(unittest.TestCase):
         self.assertEqual(len(held),2)
         self.assertTrue(recording_matches(scope,{"url":metadata["url"]}))
         self.assertFalse(recording_matches(scope,{"title":"Richard E. Taylor FBI files","cues":[]}))
+    def test_mixed_news_exhibit_stays_in_inventory_not_primary_timeline(self):
+        from crushd_fresh_source_plan import plan_fresh
+        project=SimpleNamespace(target_duration=1800,case_info={"case_name":"Richard Taylor","catalog_episode_id":"EP-02"})
+        row={"url":"https://www.youtube.com/watch?v=khH_J5iJdW8","title":"Richard Taylor trial: police interview excerpt","path":"fixture.mp4","sha256":"a"*64,"has_audio":True,"discovery_lane":"case_specific_exhibit_lead","duration":30,"cues":[{"start":0,"end":30,"text":"Synthetic fixture for mixed news exclusion."}]}
+        plan=plan_fresh(project,[row])
+        self.assertFalse(plan["selected_cuts"])
+        self.assertTrue(plan["source_catalog"][0]["mixed_publisher_upload"])
+        self.assertFalse(plan["source_catalog"][0]["candidate"])
+        self.assertFalse(plan["publication_approved"])
     def test_actual_clip_window_first(self):
         url="https://example.invalid/recording"
         source=SimpleNamespace(title="Fixture",publisher="",published_at="",url=url,

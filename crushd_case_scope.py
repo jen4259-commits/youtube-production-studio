@@ -21,7 +21,8 @@ def scope_for(subject,episode=""):
                 "video_leads":(("https://www.youtube.com/watch?v=h-whO_wXmH8","Richard Taylor police interview: Confronted with limp surveillance video"),
                                ("https://www.youtube.com/watch?v=0Dlg13PY8wQ","Richard Taylor police interview: Surveillance flash"),
                                ("https://www.youtube.com/watch?v=khH_J5iJdW8","Richard Taylor trial: police interview excerpt")),
-                "mixed_upload_urls":("https://www.youtube.com/watch?v=NeCqSzRA6-Y",),
+                "mixed_upload_urls":("https://www.youtube.com/watch?v=NeCqSzRA6-Y",
+                                     "https://www.youtube.com/watch?v=khH_J5iJdW8"),
                 "anchors":("carla rutherford","alan rutherford","dundas","greening court","richard scott taylor","2026 onca 565")}
     return None
 

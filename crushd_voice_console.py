@@ -147,6 +147,8 @@ class Session:
         self.lock=threading.RLock();self.stop=threading.Event();self.finish=threading.Event()
         from crushd_voice_studio import Studio
         self.studio=Studio()
+        self.studio_lock=threading.RLock()
+        self.direct_result=""
         self.thread=None;self.voices=available_voices();self.voice=preferred_voice(self.voices)
         self.pause=5.;self.phase="ready";self.heard="";self.answer="";self.heartbeat=time.monotonic()
     def state(self,phase=None,heard=None,answer=None):
@@ -154,11 +156,20 @@ class Session:
             if phase is not None:self.phase=phase
             if heard is not None:self.heard=heard
             if answer is not None:self.answer=answer
+    def dispatch_studio(self,text):
+        with self.studio_lock:return self.studio.dispatch(text)
+    def studio_completion(self):
+        with self.studio_lock:return self.studio.completion()
+    def direct_episode_two(self):
+        with self.lock:
+            if self.thread and self.thread.is_alive():return "End the voice session before using this direct launch."
+            self.direct_result=self.dispatch_studio("Produce episode 2, Richard Taylor")
+            return self.direct_result
     def snapshot(self):
         with self.lock:
             self.heartbeat=time.monotonic()
             return {"phase":self.phase,"heard":self.heard,"answer":self.answer,
-                    "running":bool(self.thread and self.thread.is_alive()),"voices":self.voices,"voice":self.voice,"pause":self.pause}
+                    "direct_result":self.direct_result,"running":bool(self.thread and self.thread.is_alive()),"voices":self.voices,"voice":self.voice,"pause":self.pause}
     def start(self,voice,pause):
         with self.lock:
             if self.thread and self.thread.is_alive():return
@@ -182,7 +193,7 @@ class Session:
             from legacy_production_bridge import preflight
             config=preflight()
             while not self.stop.is_set():
-                completed=self.studio.completion()
+                completed=self.studio_completion()
                 if completed:self.say(completed)
                 self.finish.clear()
                 self.state("speaking");speak("I'm listening.",self.voice,self.stop)
@@ -193,7 +204,7 @@ class Session:
                     while not self.stop.is_set():
                         if capture_audio(wav,self.stop,self.finish,self.pause):break
                         self.finish.clear()
-                        completed=self.studio.completion()
+                        completed=self.studio_completion()
                         if completed and not self.stop.is_set():
                             self.say(completed)
                             speak("I'm listening.",self.voice,self.stop)
@@ -220,7 +231,7 @@ class Session:
                         print("Local coding error:",type(exc).__name__,str(exc),flush=True)
                         answer="The local coding task could not start or finish. No cloud fallback was used. Check the Terminal for details."
                 else:
-                    try:answer=self.studio.dispatch(text)
+                    try:answer=self.dispatch_studio(text)
                     except Exception as exc:
                         print("Studio action error:",type(exc).__name__,str(exc),flush=True)
                         answer="I could not complete that studio command. The Terminal has the details."
@@ -272,9 +283,9 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 <dt>“Job status.”</dt><dd>Check the current production job.</dd>
 <dt>“Check the legal department.”</dt><dd>Check the latest legal review.</dd>
 </dl>
-<h2>Production</h2><dl>
+<h2>Production</h2><button id="direct-two" class="secondary" style="width:100%;margin-bottom:8px">Start EP-02 · Richard Taylor</button><p id="direct-result" role="status" class="hint">Direct launch: end the voice session first.</p><dl>
 <dt>“Research episode 1, Karen Garner.”</dt><dd>Start private research planning.</dd>
-<dt>“Produce episode 1, Karen Garner.”</dt><dd>Start a private documentary build.</dd>
+<dt>“Produce episode two.” or “Episode 2 Richard Taylor.”</dt><dd>Start or resume the matched private documentary.</dd>
 <dt>“Resume episode 1.”</dt><dd>Resume an existing eligible workspace.</dd>
 <dt>“Open the latest private render.”</dt><dd>Open a saved video for review.</dd>
 <dt>“Open the animation queue.”</dt><dd>Open the CrUsH-3d queue folder.</dd>
@@ -299,8 +310,8 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 const $=id=>document.getElementById(id);let active=false,initialized=false;
 const labels={ready:"Ready",starting:"Starting…",listening:"I'm listening",understanding:"Understanding your words…",thinking:"Thinking…",coding:"Coding in a separate workspace…",speaking:"Speaking",ending:"Ending session…"};
 async function send(action,extra={}){await fetch("action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});await refresh()}
-async function refresh(){try{const r=await fetch("state",{cache:"no-store"}),s=await r.json();active=s.running;$("state").textContent=labels[s.phase]||s.phase;$("orb").dataset.phase=s.phase;$("toggle").textContent=active?"End voice session":"Start voice session";$("toggle").disabled=s.phase==="ending";$("finish").disabled=s.phase!=="listening";$("voice").disabled=active;$("pause").disabled=active;if(!initialized){for(const n of s.voices){const o=document.createElement("option");o.value=n;o.textContent=n;$("voice").append(o)}$("voice").value=s.voice;$("pause").value=String(s.pause);initialized=true}if(s.heard)$("heard").textContent=s.heard;if(s.answer)$("answer").textContent=s.answer}catch(e){$("state").textContent="Local console disconnected";$("toggle").disabled=true;$("finish").disabled=true}}
-$("toggle").onclick=()=>send(active?"end":"start",{voice:$("voice").value,pause:Number($("pause").value)});$("finish").onclick=()=>send("finish");refresh();setInterval(refresh,1000);
+async function refresh(){try{const r=await fetch("state",{cache:"no-store"}),s=await r.json();active=s.running;$("state").textContent=labels[s.phase]||s.phase;$("orb").dataset.phase=s.phase;$("toggle").textContent=active?"End voice session":"Start voice session";$("toggle").disabled=s.phase==="ending";$("finish").disabled=s.phase!=="listening";$("direct-two").disabled=active;if(s.direct_result)$("direct-result").textContent=s.direct_result;$("voice").disabled=active;$("pause").disabled=active;if(!initialized){for(const n of s.voices){const o=document.createElement("option");o.value=n;o.textContent=n;$("voice").append(o)}$("voice").value=s.voice;$("pause").value=String(s.pause);initialized=true}if(s.heard)$("heard").textContent=s.heard;if(s.answer)$("answer").textContent=s.answer}catch(e){$("state").textContent="Local console disconnected";$("toggle").disabled=true;$("finish").disabled=true}}
+$("toggle").onclick=()=>send(active?"end":"start",{voice:$("voice").value,pause:Number($("pause").value)});$("finish").onclick=()=>send("finish");$("direct-two").onclick=async()=>{try{await send("direct-two")}catch(e){$("direct-result").textContent="Direct launch could not reach the console."}};refresh();setInterval(refresh,1000);
 </script></body></html>"""
 
 def main():
@@ -322,6 +333,11 @@ def main():
                 body=json.loads(self.rfile.read(length));action=body["action"]
                 if action=="start":session.start(body.get("voice",""),body.get("pause",5))
                 elif action=="end":session.end()
+                elif action=="direct-two":
+                    try:session.direct_episode_two()
+                    except Exception as exc:
+                        print("Direct launch error:",str(exc),flush=True)
+                        session.direct_result="Direct launch failed: "+str(exc)[:300]
                 elif action=="finish" and session.phase=="listening":session.finish.set()
                 else:raise ValueError("Invalid action")
                 self.respond(b'{"ok":true}',"application/json")

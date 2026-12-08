@@ -58,7 +58,7 @@ def lanes_for(query, expanded=True):
     lanes.append(("news_context",query,("recent_news",)))
     return lanes
 
-async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None, legal=False):
+async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None, legal=False, profile=None):
     """Run each lane even if another succeeds; use existing no-key providers.
 
     Explicit user filters are evaluated on every accepted record. Provider
@@ -80,7 +80,8 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("archive_deep",registry,("internet_archive","archive_media")),
             ("record_repositories",registry,("documentcloud","library_of_congress")+(("national_archives",) if status.get("national_archives") else ())),
         ]
-        for lane,term in (
+        from crushd_research_profiles import ordered_lanes
+        for lane,term in ordered_lanes((
             ("bodycam","body camera bodycam full original release"),
             ("dashcam","dash camera original recording"),
             ("surveillance","CCTV booking surveillance original recording"),
@@ -89,7 +90,7 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("interview","interrogation recorded interview"),
             ("court_transcript","court transcript docket plea judgment order"),
             ("incident_records","incident report use of force report complaint affidavit"),
-        ):
+        ),profile):
             lanes.append((lane,query+" "+term,("muckrock","documentcloud","recent_news")))
         lanes.append(("official_release",f"({query}) site:gov",("recent_news",)))
         from public_collections import optional_provider_status
@@ -112,6 +113,8 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("opposing_accounts",query+" witness testimony conflicting accounts defense response prosecution response",legal_providers),
             ("jurisdiction_records",query+" court decision official judgment case law police oversight",legal_providers),
         ])
+        for n,term in enumerate((profile or {}).get("specialized_queries",[]),1):
+            lanes.append(("category_"+str(n),query+" "+term,legal_providers))
         lanes.append(("news_context",query,("recent_news",)))
     for lane,term,providers in lanes:
         if progress:progress(f"Searching {lane.replace('_',' ')} · {query}")

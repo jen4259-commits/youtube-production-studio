@@ -1164,7 +1164,12 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 def draft_checkpoint(rows,issues):
                     save_json(work/"draft_checkpoint.json",{"scenes":rows,"issues":issues,"private_only":True})
                 if edit:
-                    from crushd_evidence_flow import flow_tasks
+                    from crushd_evidence_flow import flow_tasks,hook_candidates
+                    shortlist=hook_candidates(source_plan,report["media"])
+                    save_json(work/"hook_candidates.json",{"candidates":shortlist,"private_only":True,"publication_approved":False,"selection":"requires independent visual and context review"})
+                    report["hook_candidates"]=str(work/"hook_candidates.json")
+                    if shortlist:
+                        instruction+=" Opening candidate transcript navigation lead (unverified; do not assert visuals): "+shortlist[0]["candidate_transcript"][:600]
                     stages,contexts=flow_tasks(source_plan,report["media"],target_seconds=project.target_duration)
                     save_json(work/"evidence_flow_plan.json",{"private_only":True,"publication_approved":False,"tasks":[{"kind":k,"goal":g,"context":c} for (k,g),c in zip(stages,contexts)]})
                     report["evidence_flow_plan"]=str(work/"evidence_flow_plan.json")

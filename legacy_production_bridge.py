@@ -1150,7 +1150,15 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 progress("Local writer · "+model+" · bounded low-memory sections")
                 def draft_checkpoint(rows,issues):
                     save_json(work/"draft_checkpoint.json",{"scenes":rows,"issues":issues,"private_only":True})
-                scenes,gaps=draft_sections(client,project,instruction,sources,progress=progress,compact=True,checkpoint=draft_checkpoint)
+                if edit:
+                    from crushd_evidence_flow import flow_tasks
+                    stages,contexts=flow_tasks(source_plan,report["media"],target_seconds=project.target_duration)
+                    save_json(work/"evidence_flow_plan.json",{"private_only":True,"publication_approved":False,"tasks":[{"kind":k,"goal":g,"context":c} for (k,g),c in zip(stages,contexts)]})
+                    report["evidence_flow_plan"]=str(work/"evidence_flow_plan.json")
+                    checkpoint()
+                    scenes,gaps=draft_sections(client,project,instruction,sources,progress=progress,compact=True,checkpoint=draft_checkpoint,stages=stages,flow_contexts=contexts)
+                else:
+                    scenes,gaps=draft_sections(client,project,instruction,sources,progress=progress,compact=True,checkpoint=draft_checkpoint)
             else:
                 scenes,gaps=draft_sections(OllamaClient(),project,instruction,sources,progress=progress)
             report["errors"].extend(gaps)

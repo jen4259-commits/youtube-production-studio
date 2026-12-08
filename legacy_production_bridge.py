@@ -237,13 +237,22 @@ def discovery(project, agent, source_engine, progress):
             i=args.index("--remote-components");del args[i:i+2]
         args.insert(1,"--ignore-config")
         return run_watched(args,**kwargs)
+    from crushd_case_inbox import default_root,search as inbox_search,record as inbox_record
+    inbox=default_root()
+    def harvest(lead,suffix):
+        try:
+            inbox_record(inbox,lead.get("title",""),publisher=lead.get("publisher") or lead.get("channel") or lead.get("uploader") or "",
+                         url=lead.get("url",""),query=subject+suffix,reason="Unmatched current-case search result; triage separately")
+        except (OSError,ValueError,TypeError) as exc:
+            progress("Case inbox warning: "+str(exc)[:150])
     for suffix in video_suffixes(VIDEO_SEARCH_SUFFIXES,profile):
         progress("Discovering actual video sources · "+subject+suffix)
         try:
-            for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix,runner=search_runner):
+            for lead in inbox_search(agent,subject,suffix,search_runner,inbox):
                 if relevant_title(subject,lead.get("title","")):
                     lane="auditor_footage" if "auditor" in suffix else "case_video"
                     add(lead.get("url",""),lead["title"],lane=lane)
+                else:harvest(lead,suffix)
         except Exception as exc:
             progress("Video search failed for this provider: "+str(exc)[:160])
     if fresh:
@@ -253,9 +262,10 @@ def discovery(project, agent, source_engine, progress):
                        " local news exclusive recording interview"):
             progress("Third-party recording discovery · "+subject+suffix)
             try:
-                for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix,runner=search_runner):
+                for lead in inbox_search(agent,subject,suffix,search_runner,inbox):
                     if relevant_title(subject,lead.get("title","")):
                         add(lead.get("url",""),lead["title"],lane="third_party_recording")
+                    else:harvest(lead,suffix)
             except Exception as exc:
                 progress("Third-party video search unavailable: "+str(exc)[:160])
         from crushd_evidence_priority import media_leads,category

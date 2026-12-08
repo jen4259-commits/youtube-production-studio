@@ -193,6 +193,11 @@ class Session:
                     while not self.stop.is_set():
                         if capture_audio(wav,self.stop,self.finish,self.pause):break
                         self.finish.clear()
+                        completed=self.studio.completion()
+                        if completed and not self.stop.is_set():
+                            self.say(completed)
+                            speak("I'm listening.",self.voice,self.stop)
+                            self.state("listening")
                     if self.stop.is_set():break
                     self.state("understanding")
                     text=transcribe(config,wav,srt)

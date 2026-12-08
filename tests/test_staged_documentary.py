@@ -43,3 +43,30 @@ class StagedDraftTests(unittest.TestCase):
         with self.assertRaises(ResearchServiceError):
             draft_sections(client,SimpleNamespace(case_info={}),"Test",[source],compact=True)
         self.assertEqual(client._generate_json.call_count,2)
+
+    def test_research_brief_routes_competing_passages_before_writing(self):
+        from staged_documentary import research_brief
+        common={"publisher":"Court","published_at":""}
+        defense=SimpleNamespace(**common,title="Long record",url="https://example.org/defense",
+            content="background "*400+"defense counsel filed a motion to suppress. "+"tail "*500)
+        prosecution=SimpleNamespace(**common,title="Response",url="https://example.org/prosecution",
+            content="background "*400+"government argues the motion should be denied. "+"tail "*500)
+        rows,coverage=research_brief([defense,prosecution],"defense_perspective",excerpt_limit=180)
+        self.assertEqual(coverage["defense"],"candidate_passage_found")
+        self.assertEqual(coverage["prosecution"],"candidate_passage_found")
+        self.assertEqual(coverage["law_and_rulings"],"not_found_in_retrieved_text")
+        self.assertTrue(any("motion to suppress" in row["excerpt"] for row in rows))
+        self.assertTrue(any("government argues" in row["excerpt"] for row in rows))
+        by_url={s.url:s for s in (defense,prosecution)}
+        for row in rows:
+            a,b=row["retrieved_text_offsets"]
+            self.assertEqual(row["excerpt"],by_url[row["url"]].content[a:b])
+            self.assertFalse(row["verified"])
+        import json
+        client=SimpleNamespace(_generate_json=Mock(return_value={"scenes":[{"title":"Record",
+            "source_ids":["1","2"],"dialogue":[{"speaker":"justice","text":"These records show the arguments that need a closer look before reaching a conclusion."}]}]}))
+        scenes,_=draft_sections(client,SimpleNamespace(case_info={}),"Test",[defense,prosecution],
+            stages=(("defense_perspective","Review both documented positions"),),compact=True)
+        prompt=json.loads(client._generate_json.call_args.args[0][1]["content"])
+        self.assertEqual(prompt["research_lane_coverage"]["prosecution"],"candidate_passage_found")
+        self.assertFalse(scenes[0]["direction"]["research_handoff"]["verified"])

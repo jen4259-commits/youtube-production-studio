@@ -335,7 +335,7 @@ class SourceCache:
         return synced
 
 
-def search_recent_news(query: str, rows: int):
+def search_recent_news(query: str, rows: int, *, historical: bool = False):
     """Public RSS search as a discovery lead, never proof or reuse permission."""
     from google_query import SearchQuery
     rule = SearchQuery(query)
@@ -367,7 +367,7 @@ def search_recent_news(query: str, rows: int):
         published = item.findtext("pubDate") or ""
         try:
             age = (datetime.now(timezone.utc) - parsedate_to_datetime(published)).total_seconds()
-            if age < 0 or (not rule.has_date and age > 14 * 86400):
+            if age < 0 or (not historical and not rule.has_date and age > 14 * 86400):
                 continue
         except (ValueError, TypeError, OverflowError):
             continue
@@ -375,7 +375,7 @@ def search_recent_news(query: str, rows: int):
                           if child.tag.rsplit("}", 1)[-1].lower() == "source"), "")
         records.append({"title": item.findtext("title") or url, "url": url,
                         "publisher": publisher, "date": published,
-                        "source_type": "Recent news RSS"})
+                        "source_type": "Historical news discovery RSS" if historical else "Recent news RSS"})
         if len(records) >= rows:
             break
     return records
@@ -424,6 +424,7 @@ class SourceResearchEngine:
             "muckrock": lambda query, rows: MuckRockClient().search(query, rows),
             "gdelt": lambda query, rows: GDELTClient().search(query, rows),
             "recent_news": search_recent_news,
+            "historical_news": lambda query, rows: search_recent_news(query, rows, historical=True),
         }
 
     def register_provider(

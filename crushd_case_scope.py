@@ -19,7 +19,21 @@ EP02_SEEDS=(
     "https://www.chch.com/chch-news/richard-taylor-murder-trial-im-ashamed-of-what-i-did-day-two-of-cross-examination/",
     "https://www.law360.ca/ca/criminal/articles/2531977/murder-appeal-highlights-dying-declaration-fabricated-statements-interview-circumstances",
 )
+EPSO_GUSTAFSON_RELEASE="https://epcsheriffsoffice.com/sheriffs-office-provides-update-on-abandoned-vehicle-and-obstruction-incident/"
+EPSO_GUSTAFSON_VIDEOS=tuple(("https://www.youtube.com/watch?v="+v,"El Paso County Sheriff's Office bodycam — November 30, 2026, part "+str(i)) for i,v in enumerate(("r_KiAEUTUOw","PyChDpp7imY","zzWj9E0GLmw"),1))
+
 def scope_for(subject,episode=""):
+    if normalize(subject)=="alexis gustafson":
+        return {"subject":"Alexis Gustafson","jurisdiction":"El Paso County, Colorado, United States",
+                "incident":"November 30 2026 abandoned vehicle obstruction incident",
+                "seeds":(EPSO_GUSTAFSON_RELEASE,
+                    "https://krdo.com/news/2026/12/04/watch-el-paso-county-sheriffs-office-released-bodycam-footage-from-viral-video-involving-deputy-mother-child/",
+                    "https://www.cbsnews.com/colorado/news/el-paso-colorado-sheriff-deputy-body-camera-footage-viral-arrest/",
+                    "https://www.koaa.com/news/local-news/el-paso-county-sheriffs-office-responds-to-viral-video-showing-woman-being-arrested-with-child-nearby"),
+                "video_leads":EPSO_GUSTAFSON_VIDEOS,
+                "official_video_only":True,
+                "mixed_upload_urls":("https://www.youtube.com/watch?v=mMSndvKHnUM","https://www.youtube.com/watch?v=i0UKFG_rYOI","https://www.youtube.com/watch?v=87B7XUL9ih4"),
+                "anchors":("alexis gustafson","november 30 2026","abandoned vehicle","el paso county")}
     if normalize(subject)=="richard taylor" and episode in ("EP-02",""):
         return {"subject":"Richard Scott Taylor","jurisdiction":"Ontario, Canada",
                 "incident":"2018 Dundas house fire","seeds":EP02_SEEDS,
@@ -34,6 +48,9 @@ def scope_for(subject,episode=""):
 def matches_scope(scope,title,body):
     if not scope:return True
     text=" "+normalize(str(title)+" "+str(body))+" "
+    if scope.get("subject")=="Alexis Gustafson":
+        return (" alexis gustafson " in text and " el paso county " in text) or (
+            " el paso county " in text and " abandoned vehicle " in text and " november 30 2026 " in text and " obstruct" in text)
     # Explicit incident markers, not the shared name or generic legal vocabulary.
     if " richard e taylor " in text and not any(" "+a+" " in text for a in scope["anchors"]):
         return False
@@ -48,6 +65,7 @@ def recording_matches(scope,row):
     if row.get("url") in {url for url,_ in scope.get("video_leads",())}:
         # Producer's case-specific exhibit link; candidate only, not identity/rights clearance.
         return True
+    if scope.get("official_video_only"):return False
     return matches_scope(scope,row.get("title","")," ".join(str(c.get("text","")) for c in row.get("cues",[])))
 
 def page_metadata_only(row):

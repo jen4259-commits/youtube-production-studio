@@ -42,4 +42,12 @@ class CaseScopeTests(unittest.TestCase):
         self.assertIn("selected passage",record["excerpt"])
         self.assertNotIn("Earlier unrelated remark",record["excerpt"])
         self.assertEqual(record["candidate_lens"],"exact_clip_machine_transcript")
+    def test_gustafson_official_recording_scope(self):
+        from crushd_case_scope import scope_for,matches_scope,recording_matches
+        scope=scope_for("Alexis Gustafson","EP-201")
+        self.assertTrue(matches_scope(scope,"El Paso County Sheriff's Office","Alexis Gustafson, abandoned vehicle and obstruction incident"))
+        self.assertFalse(matches_scope(scope,"Another El Paso County arrest","A different incident"))
+        self.assertTrue(recording_matches(scope,{"url":scope["video_leads"][0][0]}))
+        self.assertFalse(recording_matches(scope,{"url":"https://example.com/edited","title":"Alexis Gustafson El Paso County commentary"}))
+
 if __name__=="__main__":unittest.main()

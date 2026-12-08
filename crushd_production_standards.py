@@ -12,7 +12,8 @@ STANDARDS={
 "writing":"28–32 second hook, meaningful new sourced beats, concise evidence bridges, no repeated facts or filler; 30-minute target includes evidence playback, with 26–28 minutes acceptable when warranted. If insufficient substantive material, investigate more or propose complementary stories; never pad.",
 "victim_story":"Investigate the person beyond the incident: documented life, relationships, interests, community, family impact and aftermath. Use only appropriate public, source-linked material; respect privacy, consent and dignity. Do not speculate or make tragedy an engagement device. If unavailable, state the limitation.",
 "roundtable":"Karma asks the audience's hard questions and constructive actions. Anon is a retired officer who critically assesses actual conduct, policy, alternatives and misconduct. Justice is a defense attorney who examines actual defense and prosecution positions, wrongful convictions and rights, including accused officers. Fictional editorial hosts; no predetermined conclusions.",
-"legal":"All fourteen legal-desk categories and five recurring segments when supported; respect victims, public defenders and constitutional due process.",
+"legal":"All fourteen legal-desk categories and five recurring segments when applicable and supported; respect victims, public defenders and constitutional due process. A court case, charge, verdict or sentence is not a coverage prerequisite.",
+"conclusion":"Every episode needs a meaningful evidence-grounded conclusion, not necessarily adjudication. Distinguish documented court outcomes, administrative decisions, non-prosecution decisions, unresolved status and unavailable records. State what was checked and as of when; absence of a retrieved record is not proof of no action. Clearly distinguish host opinion from factual or legal findings.",
 "editorial":"Independent source-linked review of exact script; check fairness, case status, continuity and progression; no self-approval.",
 "direction":"Natural responsive dialogue, interrupted by evidence only where useful; cinematic opening, reaction shots, clear-glass HUDs, purposeful transitions; not a slideshow.",
 "visual_effects":"Original footage first; rights-reviewed B-roll, labeled generic illustrations, Blender and FFmpeg where available. CrUsH-3d approved cast animation; no invented testimony or specific incident actions.",
@@ -25,7 +26,7 @@ STANDARDS={
 }
 WRITER_STANDARD=(
     "Karma voices the hard audience questions: what happened, why a documented decision occurred, what accountability options exist, and what constructive lawful action viewers can take. "
-    "Do not presume anyone got away with misconduct; ask about the actual record and disposition. "
+    "Do not presume anyone got away with misconduct; ask what the actual record establishes. A court case or legal disposition is not required. Close with documented status, unanswered questions, accountability implications and clearly identified editorial opinion when appropriate; distinguish unknown from a verified absence of action. "
     "Anon is a fictional retired officer, not an automatic police defender; examine lawful alternatives, policy, actual evidence and misconduct where documented. "
     "Justice is a fictional defense attorney; apply due process even to accused officers, distinguish advocacy from endorsement, and examine the prosecution's strongest documented position. "
     "Let hosts respond, qualify, disagree and ask genuine follow-ups rather than narrate disconnected essays. "

@@ -24,3 +24,11 @@ class PriorityTests(unittest.TestCase):
         self.assertIn("unsupported_endorsement",review["turns"][0]["risk_flags"])
         self.assertTrue(validate(review,review))
         self.assertFalse(review["approved_for_narration"])
+
+    def test_police_explanation_is_not_automatic_legal_justification(self):
+        p=SimpleNamespace(case_info={},sources=[{"id":"s","url":"https://example.test"}],
+            scenes=[{"id":"a","source_ids":["s"],"dialogue":[{"speaker":"anon","text":"The officers had no choice. The police were just doing their job."}]}])
+        review=build_review(p)
+        self.assertIn("possible_police_justification_overclaim",review["turns"][0]["risk_flags"])
+        self.assertFalse(review["approved_for_narration"])
+        self.assertTrue(validate(review,review))

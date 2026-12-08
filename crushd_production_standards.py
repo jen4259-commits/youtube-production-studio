@@ -1,0 +1,63 @@
+"""Versioned house standards. Automated checks are advisory, not editorial clearance."""
+from __future__ import annotations
+import json,re
+from pathlib import Path
+from datetime import datetime,timezone
+
+STANDARDS={
+"operations":"Local-first, free tools, no duplicate jobs, preserve originals, caches and approved assets; enforce storage reserve.",
+"research":"Match case, incident, jurisdiction and current status; prioritize original records and recordings; verify provenance and rights.",
+"trend_radar":"Dated trend signals and duplicate-case check; no invented metrics.",
+"evidence":"Original footage/audio and timecoded sources; distinguish allegations, arguments, testimony and findings; no repeated clips as padding.",
+"writing":"28–32 second hook, meaningful new sourced beats, victim impact with dignity, concise evidence bridges, no repeated facts or filler; episode runtime includes evidence playback.",
+"roundtable":"Karma asks the audience's hard questions and constructive actions. Anon is a retired officer who critically assesses actual conduct, policy, alternatives and misconduct. Justice is a defense attorney who examines actual defense and prosecution positions, wrongful convictions and rights, including accused officers. Fictional editorial hosts; no predetermined conclusions.",
+"legal":"All fourteen legal-desk categories and five recurring segments when supported; respect victims, public defenders and constitutional due process.",
+"editorial":"Independent source-linked review of exact script; check fairness, case status, continuity and progression; no self-approval.",
+"direction":"Natural responsive dialogue, interrupted by evidence only where useful; cinematic opening, reaction shots, clear-glass HUDs, purposeful transitions; not a slideshow.",
+"visual_effects":"Original footage first; rights-reviewed B-roll, labeled generic illustrations, Blender and FFmpeg where available. CrUsH-3d approved cast animation; no invented testimony or specific incident actions.",
+"sound":"Exact approved host voices, protect evidence audio, verify loudness and lip sync; no music implying guilt.",
+"captions":"Burned captions and separate SRT; sample decoded visibility, check wording, timing and readability.",
+"assembly_qc":"Actual measured media, complete edit, full decode and caption validation; target 1080p delivery, preview is not delivery certification.",
+"marketing":"Truthful case-specific titles, non-graphic thumbnails, supported metadata and constructive viewer action; no unsupported claims.",
+"distribution":"Private review only until independent editorial, rights and publication approval.",
+"sales_accounting":"Actual cost receipts, sponsor disclosures, explicit spending approval; no invented revenue or outreach."
+}
+WRITER_STANDARD=(
+    "Karma voices the hard audience questions: what happened, why a documented decision occurred, what accountability options exist, and what constructive lawful action viewers can take. "
+    "Do not presume anyone got away with misconduct; ask about the actual record and disposition. "
+    "Anon is a fictional retired officer, not an automatic police defender; examine lawful alternatives, policy, actual evidence and misconduct where documented. "
+    "Justice is a fictional defense attorney; apply due process even to accused officers, distinguish advocacy from endorsement, and examine the prosecution's strongest documented position. "
+    "Let hosts respond, qualify, disagree and ask genuine follow-ups rather than narrate disconnected essays. "
+    "Use a 28–32 second opening hook with specific sourced stakes and an evidence lead; include documented victim impact without speculation. "
+    "Close with a verified, constructive, non-harassing action, such as reviewing official records or established public oversight processes. "
+    "Do not invent contact details or direct viewers to target individuals. Reference earlier episodes only when their facts and relevance are independently established."
+)
+DIRECTOR_STANDARD=(
+    "Plan a cinematic documentary, not a slide show. Use clear-glass source labels, brief purposeful graphics, natural reaction shots and restrained motion. "
+    "Keep approved opening and host identities intact. Never substitute illustration for original evidence; label illustrative settings on-screen. "
+    "Protect evidence audio and caption readability. Do not make up a camera position, quote, reenactment action or effect that is not supported."
+)
+def audit(project,work):
+    scenes=project.scenes
+    from crushd_show_direction import episode_direction_audit
+    from staged_documentary import repeated_sentence_keys,scene_similarity,estimate_seconds
+    checks=[];seen=set();prior=[]
+    for scene in scenes:
+        dialogue=scene.get("dialogue",[])
+        duplicate,seen=repeated_sentence_keys(dialogue,seen)
+        body=" ".join(t["text"] for t in dialogue)
+        if duplicate or scene_similarity(body,prior):
+            checks.append({"check":"dialogue_continuity","scene":scene.get("id"),"status":"review_required"})
+        prior.append(body)
+    roles=episode_direction_audit(scenes)
+    checks.extend({"check":"roundtable","status":"review_required","detail":x} for x in roles["issues"])
+    hook=next((s for s in scenes if s.get("section_type")=="why_watch_hook"),None)
+    sec=estimate_seconds(hook.get("dialogue",[])) if hook else 0
+    checks.append({"check":"hook_estimate","seconds":sec,"status":"candidate_pass" if 28<=sec<=32 else "review_required"})
+    for section in ("recognition","public_questions","closing_resources"):
+        checks.append({"check":section,"status":"candidate_present" if any(s.get("section_type")==section for s in scenes) else "review_required"})
+    result={"checked_at":datetime.now(timezone.utc).isoformat(),"standards":STANDARDS,"checks":checks,
+            "scope":"automated draft triage only","publication_approved":False,"editorial_clearance":False}
+    path=Path(work)/"department_standards_audit.json"
+    with path.open("x",encoding="utf-8") as f:json.dump(result,f,indent=2)
+    return {"path":str(path),"review_items":sum(x["status"]=="review_required" for x in checks),"publication_approved":False}

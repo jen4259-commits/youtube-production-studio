@@ -127,6 +127,10 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             domain_query=" OR ".join("site:"+domain for domain in domains)
             lanes.append((name,f"({query}) ({domain_query})",("historical_news",)))
         lanes.append(("local_and_regional_reporting",query+" local reporting interview public records",("historical_news",)))
+        # Raw publisher recordings need a dedicated search lane rather than
+        # competing with generic criminal-case coverage. Historical stories
+        # are eligible; labels remain navigation hints, never source clearance.
+        lanes.append(("raw_publisher_recordings",f'({query}) ("raw video" OR "raw interview" OR "uncut footage" OR "unedited video")',("historical_news",)))
         lanes.append(("news_context",query,("historical_news",)))
         lanes.append(("fresh_news_update",query,("recent_news",)))
     for lane,term,providers in lanes:

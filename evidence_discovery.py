@@ -91,21 +91,21 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("court_transcript","court transcript docket plea judgment order"),
             ("incident_records","incident report use of force report complaint affidavit"),
         ),profile):
-            lanes.append((lane,query+" "+term,("muckrock","documentcloud","recent_news")))
-        lanes.append(("official_release",f"({query}) site:gov",("recent_news",)))
+            lanes.append((lane,query+" "+term,("muckrock","documentcloud","historical_news")))
+        lanes.append(("official_release",f"({query}) site:gov",("historical_news",)))
         from public_collections import optional_provider_status
         enabled=optional_provider_status()
-        legal_providers=("documentcloud","recent_news")+(("courtlistener",) if enabled.get("courtlistener") else ())
+        legal_providers=("documentcloud","historical_news")+(("courtlistener",) if enabled.get("courtlistener") else ())
         lanes.extend([
             ("defense_records",query+" defense counsel motion brief argument",legal_providers),
             ("prosecution_records",query+" prosecution response court ruling",legal_providers),
             ("legal_status",query+" judgment sentence appeal latest ruling",legal_providers),
-            ("police_policy",query+" department policy in effect officer report training procedure",("muckrock","documentcloud","recent_news")),
+            ("police_policy",query+" department policy in effect officer report training procedure",("muckrock","documentcloud","historical_news")),
             ("legal_authority",query+" applicable statute court opinion constitutional due process",legal_providers),
             ("victim_impact",query+" victim impact statement family statement sentencing",legal_providers),
-            ("victim_life",query+" family remembrance community memorial obituary victim biography",("recent_news","documentcloud")),
-            ("aftermath",query+" family community aftermath public statement impact",("recent_news","documentcloud")),
-            ("ripple_effect",query+" public statements community impact family impact institutional response",("recent_news","documentcloud")),
+            ("victim_life",query+" family remembrance community memorial obituary victim biography",("historical_news","documentcloud")),
+            ("aftermath",query+" family community aftermath public statement impact",("historical_news","documentcloud")),
+            ("ripple_effect",query+" public statements community impact family impact institutional response",("historical_news","documentcloud")),
             ("noncourt_status",query+" investigation findings administrative review charging decision disciplinary action",legal_providers),
             ("overlooked_record",query+" exhibits transcripts disputed evidence excluded evidence correction",legal_providers),
             ("independent_review",query+" independent investigation oversight complaint inspector general findings",legal_providers),
@@ -115,7 +115,20 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
         ])
         for n,term in enumerate((profile or {}).get("specialized_queries",[]),1):
             lanes.append(("category_"+str(n),query+" "+term,legal_providers))
-        lanes.append(("news_context",query,("recent_news",)))
+        # Newsrooms and specialist court publishers can host original exhibits,
+        # full hearings, interviews and records; their reporting remains secondary.
+        # Explicit publisher lanes avoid letting general RSS ranking hide them.
+        for name,domains in (
+            ("court_media",("lawandcrime.com","courttv.com")),
+            ("national_broadcast",("nbcnews.com","abcnews.go.com","cbsnews.com","cnn.com")),
+            ("public_wire",("apnews.com","reuters.com","pbs.org")),
+            ("canadian_reporting",("cbc.ca","ctvnews.ca","globalnews.ca")),
+        ):
+            domain_query=" OR ".join("site:"+domain for domain in domains)
+            lanes.append((name,f"({query}) ({domain_query})",("historical_news",)))
+        lanes.append(("local_and_regional_reporting",query+" local reporting interview public records",("historical_news",)))
+        lanes.append(("news_context",query,("historical_news",)))
+        lanes.append(("fresh_news_update",query,("recent_news",)))
     for lane,term,providers in lanes:
         if progress:progress(f"Searching {lane.replace('_',' ')} · {query}")
         try:

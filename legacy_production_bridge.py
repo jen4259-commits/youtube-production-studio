@@ -1159,7 +1159,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             report["stage"]="case_documentary_draft";checkpoint()
             from source_research import ResearchSource
             known={r["url"]:r["id"] for r in project.sources}
-            from crushd_case_scope import scope_for,split_records,matches_scope
+            from crushd_case_scope import scope_for,split_records,recording_matches
             scope=scope_for(subject,project.case_info.get("catalog_episode_id",""))
             writer_records,quarantined=split_records(records,scope) if fresh_assignment else (records,[])
             save_json(work/"quarantined_writer_records.json",{"case":subject,"records":quarantined,"private_only":True,"publication_approved":False})
@@ -1179,7 +1179,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 # but it must not create a fictional public source or citation.
                 if fresh_assignment and not row.get("discovery_lane"):continue
                 if not row.get("url") or not row.get("cues"):continue
-                if scope and not matches_scope(scope,row.get("title","")," ".join(str(c["text"]) for c in row["cues"])):
+                if not recording_matches(scope,row):
                     progress("Unconfirmed recording identity; excluded from writer: "+str(row.get("title",""))[:100])
                     continue
                 if row["url"] not in known:

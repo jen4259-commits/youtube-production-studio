@@ -92,3 +92,14 @@ class StagedDraftTests(unittest.TestCase):
         self.assertEqual(client._generate_json.call_count,2)
         self.assertTrue(28<=scenes[0]["duration"]<=32)
         self.assertFalse(any("Opening hook needs" in g for g in gaps))
+
+    def test_natural_callback_does_not_reject_new_analysis(self):
+        from staged_documentary import repeated_sentence_keys,substantial_repetition,scene_similarity
+        callback="The officer said the body camera was not recording that evening."
+        earlier=[{"speaker":"anon","text":callback}]
+        later=[{"speaker":"justice","text":callback+" The written policy establishes a separate requirement for recording. We need to compare the policy language with the available report before drawing conclusions."}]
+        _,seen=repeated_sentence_keys(earlier)
+        self.assertFalse(substantial_repetition(later,seen))
+        self.assertFalse(scene_similarity(later[0]["text"],[callback]))
+        self.assertTrue(substantial_repetition(earlier,seen))
+        self.assertTrue(scene_similarity(callback,[later[0]["text"]]))

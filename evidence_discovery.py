@@ -101,6 +101,12 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("legal_status",query+" judgment sentence appeal latest ruling",legal_providers),
             ("police_policy",query+" department policy in effect officer report training procedure",("muckrock","documentcloud","recent_news")),
             ("legal_authority",query+" applicable statute court opinion constitutional due process",legal_providers),
+            ("victim_impact",query+" victim impact statement family statement sentencing",legal_providers),
+            ("overlooked_record",query+" exhibits transcripts disputed evidence excluded evidence correction",legal_providers),
+            ("independent_review",query+" independent investigation oversight complaint inspector general findings",legal_providers),
+            ("changed_status",query+" latest appeal amended judgment remand correction case update",legal_providers),
+            ("opposing_accounts",query+" witness testimony conflicting accounts defense response prosecution response",legal_providers),
+            ("jurisdiction_records",query+" court decision official judgment case law police oversight",legal_providers),
         ])
         lanes.append(("news_context",query,("recent_news",)))
     for lane,term,providers in lanes:

@@ -130,6 +130,13 @@ def discovery(project, agent, source_engine, progress):
     from crushd_source_freshness import text_hash
     from crushd_research_profiles import select_profile,video_suffixes
     profile=select_profile(subject,project.case_info.get("catalog_episode_id",""))
+    from crushd_case_scope import scope_for,matches_scope
+    scope=scope_for(subject,project.case_info.get("catalog_episode_id",""))
+    if fresh and scope:
+        known_urls={r["url"] for r in project.sources}
+        for url in scope["seeds"]:
+            if url not in known_urls:
+                project.add_source(url,url,notes="Incident-specific public reporting lead; verify retrieved text and media rights.")
     project.case_info["research_profile"]=profile
     progress("Research profiles: "+", ".join(profile["profiles"]))
     def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
@@ -178,7 +185,7 @@ def discovery(project, agent, source_engine, progress):
             fetched=source_engine.fetch(url,force=True) if fresh else source_engine.fetch(url)
             # A tracker link is a navigation lead, not a case identity check.
             from diamond_case_inputs import case_match
-            if fresh and not (case_match(subject,fetched.title) or case_match(subject,fetched.content) or relevant_title(subject,fetched.title)):
+            if fresh and not (case_match(subject,fetched.title) or case_match(subject,fetched.content) or relevant_title(subject,fetched.title) or (scope and matches_scope(scope,fetched.title,fetched.content))):
                 progress("Unconfirmed case identity; keep link in inventory only: "+url[:180])
                 continue
             if fetched.title and fetched.title!=url:
@@ -1148,10 +1155,17 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             report["stage"]="case_documentary_draft";checkpoint()
             from source_research import ResearchSource
             known={r["url"]:r["id"] for r in project.sources}
+            from crushd_case_scope import scope_for,split_records,matches_scope
+            scope=scope_for(subject,project.case_info.get("catalog_episode_id",""))
+            writer_records,quarantined=split_records(records,scope) if fresh_assignment else (records,[])
+            save_json(work/"quarantined_writer_records.json",{"case":subject,"records":quarantined,"private_only":True,"publication_approved":False})
+            report["quarantined_writer_records"]=str(work/"quarantined_writer_records.json")
+            report["writer_record_count"]=len(writer_records)
+            progress(f"Writer inputs: {len(writer_records)} retrieved text records; {len(quarantined)} quarantined or metadata-only leads.")
             sources=[] if fresh_assignment else list(local_sources)
             seen={r.url for r in sources}
             historical_urls={r["url"] for r in local_exhibits} if fresh_assignment else set()
-            for row in records:
+            for row in writer_records:
                 if row["url"] in historical_urls or row["url"] in seen or not row.get("content","").strip():continue
                 source=ResearchSource.from_search_result(row);source.content=row["content"]
                 if source.url not in known:continue
@@ -1161,6 +1175,9 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 # but it must not create a fictional public source or citation.
                 if fresh_assignment and not row.get("discovery_lane"):continue
                 if not row.get("url") or not row.get("cues"):continue
+                if scope and not matches_scope(scope,row.get("title","")," ".join(str(c["text"]) for c in row["cues"])):
+                    progress("Unconfirmed recording identity; excluded from writer: "+str(row.get("title",""))[:100])
+                    continue
                 if row["url"] not in known:
                     known[row["url"]]=project.add_source(row["title"],row["url"],source_type="machine_transcript",notes="Unverified candidate recording.")["id"]
                 transcript="UNVERIFIED machine transcript; timestamps refer to this candidate recording, not verified original evidence.\n"+"\n".join(f"[{c['start']:.2f}–{c['end']:.2f} seconds] {c['text']}" for c in row["cues"])
@@ -1177,7 +1194,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             if not sources:raise ValueError("No case-bound source text available. Recover a record or provide an original recording URL.")
             # Blueprint hints are acquisition/navigation metadata only. Do not send
             # raw tracker headings, selection rationale or blueprint notes to TTS drafting.
-            instruction="Write a natural, sourced host conversation using only supplied case records. No production labels, repeated introductions, or padding."
+            instruction="Write a natural, sourced host conversation using only supplied case records. No production labels, repeated introductions, or padding. Do not repeat fictional host backstories. A machine transcript may contain third-party narration; never attribute unidentified speakers to police, witnesses or the accused without review."
+            if scope:instruction+=" Incident scope: "+scope["subject"]+"; "+scope["jurisdiction"]+"; "+scope["incident"]+". Ignore same-name records from other incidents or jurisdictions."
             if project.case_info.get("local_first_batch"):
                 from urllib.request import urlopen
                 try:

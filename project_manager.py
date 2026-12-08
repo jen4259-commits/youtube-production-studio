@@ -24,6 +24,7 @@ VOICEOVER_ROLES = {"narration", "voiceover"}
 SCENE_SECTION_TYPES = {
     "host_exchange", "case_breakdown", "evidence_pause", "victim_tribute", "why_watch_hook", "recognition", "badge_impact", "channel_context", "closing_resources",
     "law_enforcement_perspective", "defense_perspective", "legal_analysis", "public_questions", "competing_perspectives",
+    "ripple_effect", "evidence_exchange",
 }
 PUBLIC_RELEASE_STATUSES = {
     "unreviewed", "public_safe", "redaction_required", "private_archive",

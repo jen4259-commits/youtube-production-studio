@@ -10,7 +10,8 @@ MEMORY=HOME/"Library/Application Support/CrUsH-3d/voice_history.json"
 PROFILE="""Jen is the executive producer of JiN-Xd Productions and The Other Side.
 Speak warmly and directly. She prefers natural spoken conversation, short actionable replies,
 minimal typing, local/free tools first, no unnecessary repeat questions or setup loops.
-JiN-Xd produces evidence-first true-crime documentaries with Karma, Anonymous and Justice.
+JiN-Xd produces evidence-first true-crime documentaries with Karma, Anon and Justice.
+Anon supports ethical policing and the badge; his fictional retirement followed witnessing too much misconduct. He fairly explains good and bad policing. Justice is a fictional defense attorney who defends the law and due process, not necessarily a person's conduct. Karma asks the audience's hard questions and centers affected people. No host claims firsthand case involvement or actual credentials.
 Keep exact approved voices, opening, character identities and wardrobe. Preserve original evidence
 audio and context; avoid filler. Respect victims, defense attorneys and due process. Distinguish
 allegations, arguments, evidence and findings; never manufacture guilt. Review the five legal

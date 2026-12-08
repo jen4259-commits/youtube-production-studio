@@ -20,10 +20,8 @@ def available_voices():
     except (OSError,subprocess.CalledProcessError):return []
 
 def preferred_voice(names):
-    for name in (os.getenv("JINXD_ASSISTANT_VOICE",""),"Ava (Premium)","Ava (Enhanced)","Ava",
-                 "Samantha (Enhanced)","Samantha","Allison","Karen"):
-        if name in names:return name
-    return ""
+    chosen=os.getenv("JINXD_ASSISTANT_VOICE","")
+    return chosen if chosen in names else ""
 
 def speak(text,voice,stop):
     print(text,flush=True)
@@ -200,7 +198,20 @@ class Session:
                 self.state("thinking",heard=text)
                 if text.lower().strip(" .!?") in {"exit","quit","stop listening","end session","end voice session","goodbye"}:
                     self.say("Voice session ended.");break
-                answer=reply(text,history)
+                from crushd_voice_coding import coding_request,run_task
+                task=coding_request(text)
+                if task:
+                    self.say("Got it, Jen. I'm opening a local coding workspace.")
+                    self.state("coding")
+                    try:
+                        def progress(message):
+                            self.say(message);self.state("coding")
+                        answer=run_task(ROOT,task,self.stop,progress)
+                    except Exception as exc:
+                        print("Local coding error:",type(exc).__name__,str(exc),flush=True)
+                        answer="The local coding task could not start or finish. No cloud fallback was used. Check the Terminal for details."
+                else:
+                    answer=reply(text,history)
                 if not self.stop.is_set():self.say(answer)
         except Exception as exc:
             print(type(exc).__name__,str(exc),flush=True)
@@ -215,7 +226,7 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 .brand{font-size:12px;letter-spacing:.22em;color:#d0b5ef;font-weight:700}h1{font-size:30px;margin:10px 0 4px}p{color:#c4bdcf;line-height:1.5}.orb{display:grid;place-items:center;margin:28px auto;width:140px;height:140px;border-radius:50%;background:linear-gradient(135deg,#fa56a7,#9259e8,#3e89ef);box-shadow:0 0 48px #a657e85e;border:2px solid #f2c9ff;color:white}.orb svg{width:62px;height:62px}.orb[data-phase=listening]{animation:pulse 2s ease-in-out infinite}.orb[data-phase=speaking]{box-shadow:0 0 48px #45a5ff91}.orb[data-phase=thinking],.orb[data-phase=understanding]{opacity:.65}
 @keyframes pulse{50%{box-shadow:0 0 65px #ef69bdac;transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 #state{font-weight:700;font-size:20px;min-height:28px}.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0}button{border:0;border-radius:14px;padding:15px 20px;font:inherit;font-weight:700;cursor:pointer;min-height:48px;color:white;background:#6e3fc5}button.primary{background:linear-gradient(110deg,#a83ad2,#4d56d9);flex:1}button.secondary{background:#303042}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #f8a7f8;outline-offset:3px}.transcript{text-align:left;padding:15px;background:#1d1b2c;border-radius:14px;margin-top:12px;overflow-wrap:anywhere;min-height:70px}.label{color:#b9a2d7;font-weight:700;font-size:12px;letter-spacing:.12em;margin-bottom:7px}.settings{display:flex;gap:12px;text-align:left;margin-top:20px;flex-wrap:wrap}.settings label{flex:1;min-width:130px;color:#c4bdcf;font-size:13px}select{display:block;width:100%;background:#242236;color:white;padding:10px;border:1px solid #665479;border-radius:9px;margin-top:5px;font:inherit}.privacy{font-size:12px}
-</style></head><body><main><div class="brand">JiN-Xd PRODUCTIONS · CrUsH-3d</div><h1>Voice Studio</h1><p>One conversation. No constant tapping.</p>
+</style></head><body><main><div class="brand">JiN-Xd PRODUCTIONS · CrUsH-3d</div><h1>Voice Studio</h1><p>One conversation. No constant tapping. Say “Code” followed by a coding task.</p>
 <div id="orb" class="orb" data-phase="ready" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><rect x="17" y="4" width="14" height="26" rx="7"/><path d="M10 22v2a14 14 0 0 0 28 0v-2M24 38v7m-8 0h16"/></svg></div>
 <div id="state" role="status" aria-live="polite">Ready</div>
 <div class="controls"><button id="toggle" class="primary">Start voice session</button><button id="finish" class="secondary" disabled>I'm done talking</button></div>
@@ -225,7 +236,7 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 <p class="privacy">Microphone is active only in a started session and while listening. Say “end session” or click End voice session.</p></main>
 <script>
 const $=id=>document.getElementById(id);let active=false,initialized=false;
-const labels={ready:"Ready",starting:"Starting…",listening:"I'm listening",understanding:"Understanding your words…",thinking:"Thinking…",speaking:"Speaking",ending:"Ending session…"};
+const labels={ready:"Ready",starting:"Starting…",listening:"I'm listening",understanding:"Understanding your words…",thinking:"Thinking…",coding:"Coding in a separate workspace…",speaking:"Speaking",ending:"Ending session…"};
 async function send(action,extra={}){await fetch("action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});await refresh()}
 async function refresh(){try{const r=await fetch("state",{cache:"no-store"}),s=await r.json();active=s.running;$("state").textContent=labels[s.phase]||s.phase;$("orb").dataset.phase=s.phase;$("toggle").textContent=active?"End voice session":"Start voice session";$("toggle").disabled=s.phase==="ending";$("finish").disabled=s.phase!=="listening";$("voice").disabled=active;$("pause").disabled=active;if(!initialized){for(const n of s.voices){const o=document.createElement("option");o.value=n;o.textContent=n;$("voice").append(o)}$("voice").value=s.voice;$("pause").value=String(s.pause);initialized=true}if(s.heard)$("heard").textContent=s.heard;if(s.answer)$("answer").textContent=s.answer}catch(e){$("state").textContent="Local console disconnected";$("toggle").disabled=true;$("finish").disabled=true}}
 $("toggle").onclick=()=>send(active?"end":"start",{voice:$("voice").value,pause:Number($("pause").value)});$("finish").onclick=()=>send("finish");refresh();setInterval(refresh,1000);

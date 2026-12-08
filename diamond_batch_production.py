@@ -71,8 +71,11 @@ def main():
         recovered,media,issues=recovery_inputs(root,subject,args.request_id)
         result["recovery_handoff"]={"matching_documents":len(recovered),"candidate_videos":len(media),"issues":issues}
         print("Recovered selected-case document candidates: "+str(len(recovered)),flush=True)
-        if not result["preflight_passed"] or shutil.disk_usage(root).free<15_000_000_000:
-            result.update(status="blocked_preflight",blockers=local.get("blockers",[])+["15 GB free reserve required before production."])
+        reserve_ok=shutil.disk_usage(root).free>=15_000_000_000
+        if not result["preflight_passed"] or not reserve_ok:
+            blockers=list(local.get("blockers",[]))
+            if not reserve_ok:blockers.append("15 GB free reserve required before production.")
+            result.update(status="blocked_preflight",blockers=blockers)
         else:
             if args.resume:
                 path=args.resume.expanduser().resolve()

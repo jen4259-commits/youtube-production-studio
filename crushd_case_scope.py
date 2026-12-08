@@ -1,0 +1,43 @@
+"""Incident-scoped navigation and writer input screening, not fact clearance."""
+from google_query import normalize
+from urllib.parse import urlsplit
+
+EP02_SEEDS=(
+    "https://hamiltonpolice.on.ca/news/male-arrested-in-dundas-double-homicide/",
+    "https://www.chch.com/chch-news/richard-taylor-murder-trial-court-hears-taylors-police-interview/",
+    "https://www.chch.com/chch-news/accused-murderer-richard-taylor-testifies-in-court/",
+    "https://www.chch.com/chch-news/richard-taylor-continues-to-deny-murder-charges-i-did-not-kill-my-mom-and-al/",
+    "https://www.chch.com/chch-news/richard-taylor-guilty-of-two-counts-of-first-degree-murder/",
+    "https://www.chch.com/chch-news/richard-taylor-double-murder-trial-crown-asks-why-would-someone-fake-a-leg-injury-two-days-before-the-fire/",
+    "https://www.chch.com/chch-news/richard-taylor-appeals-double-murder-conviction/",
+    "https://globalnews.ca/news/8917797/murder-trial-rutherford-dundas-ontario-arson/",
+)
+def scope_for(subject,episode=""):
+    if normalize(subject)=="richard taylor" and episode in ("EP-02",""):
+        return {"subject":"Richard Scott Taylor","jurisdiction":"Ontario, Canada",
+                "incident":"2018 Dundas house fire","seeds":EP02_SEEDS,
+                "anchors":("carla rutherford","alan rutherford","dundas","greening court","richard scott taylor","2026 onca 565")}
+    return None
+
+def matches_scope(scope,title,body):
+    if not scope:return True
+    text=" "+normalize(str(title)+" "+str(body))+" "
+    # Explicit incident markers, not the shared name or generic legal vocabulary.
+    if " richard e taylor " in text and not any(" "+a+" " in text for a in scope["anchors"]):
+        return False
+    return any(" "+a+" " in text for a in scope["anchors"])
+
+def page_metadata_only(row):
+    host=(urlsplit(row.get("url","")).hostname or "").lower()
+    body=str(row.get("content",""))
+    return host in {"www.youtube.com","youtube.com","youtu.be","m.youtube.com","vimeo.com"} and len(body)<1200
+
+def split_records(records,scope):
+    usable=[];quarantine=[]
+    for row in records:
+        if page_metadata_only(row):
+            quarantine.append(dict(row,writer_exclusion="Video page metadata only; use actual transcript and review original media."))
+        elif not matches_scope(scope,row.get("title",""),row.get("content","")):
+            quarantine.append(dict(row,writer_exclusion="Incident identity not established; retain as separate research lead."))
+        else:usable.append(row)
+    return usable,quarantine

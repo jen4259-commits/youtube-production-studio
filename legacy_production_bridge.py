@@ -481,7 +481,10 @@ def choose_segments(scene, media, duration, used, minimum_terms=2):
     query=tokens(scene.get("title","")+" "+" ".join(t["text"] for t in scene.get("dialogue",[])))
     if not query:return []
     ranked=[]
+    from crushd_evidence_priority import category
     for record in media:
+        # Context footage is not automatic incident playback or narration B-roll.
+        if category(record) in {"press_context","edited_context"}:continue
         for cue in record.get("cues",[]):
             start=max(0.0,float(cue["start"])-1.0)
             end=min(record.get("render_duration",record["duration"]),start+30.0)

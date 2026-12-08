@@ -76,8 +76,10 @@ def seed(root):
     path=Path(__file__).with_name("data")/"case_discovery_seed_20261208.json"
     rows=json.loads(path.read_text(encoding="utf-8"))
     for r in rows:
-        record(root,r["title"],publisher=r["publisher"],query="Richard Taylor discovery log, 2026-12-08",
-               reason="Previously skipped title; may be truncated; source URL not in log",priority=r.get("priority",False))
+        record(root,r["title"],publisher=r["publisher"],url=r.get("url",""),query="Richard Taylor discovery log, 2026-12-08",
+               reason="Previously skipped title; may be truncated; linked URL independently located where supplied",priority=r.get("priority",False))
+        if r.get("additional_source"):
+            record(root,r["title"],publisher="Global News",url=r["additional_source"],query="Follow-up source discovery",reason="Related reporting; case and rights review required",priority=r.get("priority",False))
     return len(rows)
 
 def main():

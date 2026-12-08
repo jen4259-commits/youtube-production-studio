@@ -22,7 +22,9 @@ def candidates(scene,media,used,*,max_seconds=180.0):
     query=terms(" ".join(t["text"] for t in scene.get("dialogue",[])))
     if not query:return []
     output=[]
+    from crushd_evidence_priority import category
     for row in media:
+        if category(row) in {"press_context","edited_context"}:continue
         duration=min(float(row["duration"]),float(row.get("render_duration",row["duration"])))
         cues=sorted((c for c in row.get("cues",[]) if c["end"]>c["start"]),key=lambda c:c["start"])
         if not cues:continue

@@ -20,8 +20,8 @@ from subtitles import build_subtitles, parse_srt, format_time
 
 HOSTS={"karma","anon","justice"}
 
-def scene_anchors(scenes, sources, evidence_urls):
-    """Match source IDs to evidence in its existing order, never infer chronology."""
+def scene_anchors(scenes, sources, evidence_urls, *, evidence_windows=None):
+    """Place new evidence-led dialogue at exact clip boundaries; legacy drafts retain their older routing."""
     urls={s["id"]:s["url"] for s in sources}
     anchors={}
     for scene in scenes:
@@ -33,6 +33,14 @@ def scene_anchors(scenes, sources, evidence_urls):
             index=0
         elif kind=="closing_resources":
             index=len(evidence_urls)
+        elif "evidence_anchor" in (scene.get("direction") or {}):
+            from crushd_evidence_flow import anchor_index
+            anchor=scene["direction"]["evidence_anchor"]
+            if not isinstance(anchor,dict):continue
+            index=anchor_index(anchor,evidence_windows or [])
+            if index is None:continue
+            # An explicit clip context is not proof of a claim; independent
+            # review is still mandatory for the exact spoken dialogue.
         else:
             index=next((i for i,url in enumerate(evidence_urls) if url and url in cited),None)
             # Documentary commentary about records not shown as video is kept
@@ -85,9 +93,17 @@ def build(project, config, source_edit, parts, work, progress=print, *, render_a
     if not evidence:
         raise ValueError("No source evidence in approved assembly")
     evidence_urls=[base.get_asset_by_id(i["asset_id"]).get("source_url","") for i in evidence]
-    anchors=scene_anchors(project.scenes,project.sources,evidence_urls)
+    evidence_windows=[{"source_url":url,"source_sha256":base.get_asset_by_id(item["asset_id"]).get("sha256"),
+                       "source_start":item["source_start"],"duration":item["duration"]}
+                      for url,item in zip(evidence_urls,evidence)]
+    anchors=scene_anchors(project.scenes,project.sources,evidence_urls,evidence_windows=evidence_windows)
     included={s["id"] for group in anchors.values() for s in group}
     report["omitted_scene_ids"]=[s["id"] for s in project.scenes if s["id"] not in included]
+    report["evidence_flow_bindings"]=[{"scene_id":s["id"],"before_cut_index":n,"evidence_anchor":(s.get("direction") or {}).get("evidence_anchor")}
+                                      for n,group in sorted(anchors.items()) for s in group]
+    if any(s.get("direction",{}).get("evidence_anchor") and s["id"] not in included for s in project.scenes):
+        report["errors"].append("Evidence anchor changed or could not be matched. No arbitrary commentary placement; private assembly held.")
+        return report
     draft=Project(base.name+"_directed",str(root/"review"),assets=copy.deepcopy(base.assets),
                   case_info=copy.deepcopy(base.case_info),sources=copy.deepcopy(project.sources),
                   scenes=copy.deepcopy(project.scenes),script=project.script,

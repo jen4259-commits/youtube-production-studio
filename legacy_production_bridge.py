@@ -247,8 +247,25 @@ def discovery(project, agent, source_engine, progress):
         except Exception as exc:
             progress("Video search failed for this provider: "+str(exc)[:160])
     if fresh:
-        from crushd_evidence_priority import media_leads
+        # Search publisher names independently as well as article embeds.
+        # A channel name or title never proves the footage is an original.
+        for suffix in (" Law and Crime Court TV full recording", " NBC News ABC News CBS News CNN released footage",
+                       " local news exclusive recording interview"):
+            progress("Third-party recording discovery · "+subject+suffix)
+            try:
+                for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix,runner=search_runner):
+                    if relevant_title(subject,lead.get("title","")):
+                        add(lead.get("url",""),lead["title"],lane="third_party_recording")
+            except Exception as exc:
+                progress("Third-party video search unavailable: "+str(exc)[:160])
+        from crushd_evidence_priority import media_leads,category
         selected=media_leads(list(leads.values()),limit=12)
+        chosen={r["url"] for r in selected}
+        # Preserve mixed news/excerpt leads for manual segment review, without
+        # letting an edited report or a press conference become primary footage.
+        project.case_info["supplementary_video_leads"]=[dict(r,candidate_category=category(r),
+            requires_segment_context_and_rights_review=True,publication_approved=False)
+            for r in leads.values() if r["url"] not in chosen][:100]
         progress(f"Primary recording candidates selected: {len(selected)}; press and edited context excluded from automatic media acquisition.")
         return selected,records
     # Reserve acquisition slots for each available discovery lane so a page

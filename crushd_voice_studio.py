@@ -28,6 +28,11 @@ def parse(text):
         if re.fullmatch(pattern,t,re.I):return action,None,None
     m=re.fullmatch(r"(research|plan|produce|build|start|resume)\s+(?:episode|ep)[\s-]*(\d{1,3})(?:\s*[:,;-]\s*|\s+)?(.*)",t,re.I)
     if m:return m[1].lower(),int(m[2]),m[3].strip()
+    # Whisper sometimes spells small episode numbers out instead of digits.
+    m=re.fullmatch(r"(research|plan|produce|build|start|resume)\s+(?:episode|ep)\s+(one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*[:,;-]\s*|\s+)?(.*)",t,re.I)
+    if m:
+        numbers="one two three four five six seven eight nine ten".split()
+        return m[1].lower(),numbers.index(m[2].lower())+1,m[3].strip()
     return None
 
 def read_json(p):

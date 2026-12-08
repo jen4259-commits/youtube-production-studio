@@ -12,6 +12,7 @@ def parse(text):
     t=re.sub(r"^(?:please|hey studio)[,: ]+","",t,flags=re.I)
     rules={
       "help":r"(?:what can you do|voice commands|help|list commands)",
+      "supervisor":r"(?:supervisor status|studio supervisor|what needs to be done|what needs doing|what should we do next|quality control status|top priorities)",
       "jobs":r"(?:job status|production progress|what(?:'s| is) running|check (?:the )?jobs)",
       "cancel":r"(?:cancel|stop) (?:the )?(?:current )?studio job",
       "diagnostics":r"(?:run|start) (?:studio |production )?diagnostics",
@@ -104,10 +105,13 @@ class Studio:
         if request is None:return None
         action,num,case=request
         if action=="help":return ("I can run diagnostics and regression tests, check Git status, read the legal desk, list saved ideas, "
-            "check storage, open the latest private render or report, and open the animation queue. "
+            "check storage, read supervisor priorities, open the latest private render or report, and open the animation queue. "
             "Say research episode one using its number and case name, or produce episode one using its number and case name. "
             "For existing private work, say resume episode followed by its number. Say job status any time, "
             "or cancel studio job. To make code changes, say Code, followed by your task.")
+        if action=="supervisor":
+            from crushd_local_supervisor import summary
+            return summary()
         if action=="jobs":return self.status()
         if action=="cancel":return self.cancel()
         if action in {"diagnostics","tests"}:

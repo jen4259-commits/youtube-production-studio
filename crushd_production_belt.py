@@ -21,6 +21,13 @@ def snapshot(studio):
          "stations":STATIONS,"events":[],"output":False,"report_status":"","animation":""}
     proc=getattr(studio,"proc",None);folder=getattr(studio,"folder",None)
     loglines=[]
+    if folder is None:
+        # A prior voice-console process may have launched a detached job.
+        # Show its observed log/checkpoint, but do not claim its PID is live.
+        logs=sorted((REPORTS/"voice_jobs").glob("*/job.log"),key=lambda p:p.stat().st_mtime,reverse=True)
+        if logs:
+            folder=logs[0].parent
+            out["state"]="previous job · process unconfirmed"
     if folder:
         loglines=tail(folder/"job.log")
         out["events"]=[l.strip()[:240] for l in loglines if l.strip() and not l.lstrip().startswith(("{","}","[","]",'"'))][-8:]
@@ -42,6 +49,11 @@ def snapshot(studio):
                     out["state"]="last saved batch"
                 break
     if workspace:
+        if proc is None:
+            project=read_json(workspace/"project.json")
+            info=project.get("case_info",{})
+            if isinstance(info,dict) and info.get("case_name"):
+                out["label"]=str(info.get("episode",""))+" · "+str(info["case_name"])
         paths=sorted(workspace.glob("auto_builds/*/build_report.json"),key=lambda p:p.stat().st_mtime,reverse=True)
         if paths:
             r=read_json(paths[0]);stage=r.get("stage","")

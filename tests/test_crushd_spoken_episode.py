@@ -46,5 +46,16 @@ class SpokenEpisodeTests(unittest.TestCase):
             self.assertIn("does not match",studio.dispatch("Episode 2 Karen Garner"))
             self.assertIn("couldn't match",studio.dispatch("Produce episode Unknown Fictional Title"))
             launch.assert_not_called()
+    def test_explicit_new_case_route(self):
+        self.assertEqual(parse("Make an episode about a fictional library dispute."),
+                         ("new_case",None,"a fictional library dispute"))
+        self.assertIsNone(parse("How do I make an episode about this case?"))
+        studio=Studio()
+        with patch("jinxd_production.default_library_root",return_value=self.root), \
+             patch("crushd_voice_studio.catalog_match",return_value=[]), \
+             patch.object(studio,"launch",return_value="started") as launch:
+            self.assertEqual(studio.dispatch("Make an episode about a fictional library dispute"),"started")
+            self.assertEqual(launch.call_args.args[1],["diamond_batch_production.py","--new-case","--case","a fictional library dispute"])
+
 
 if __name__=="__main__":unittest.main()

@@ -26,7 +26,7 @@ def main():
     if args.resume_acquisition and (not args.resume or args.polish or args.plan_only or not args.allow_new_media):parser.error("Resume acquisition requires the original fresh private workspace and --allow-new-media.")
     if args.fresh_assignment:args.allow_new_media=True
     if args.polish and (not args.resume or args.allow_new_media):parser.error("Polish requires an existing local private batch; no new media.")
-    if args.redraft and not args.polish:parser.error("Redraft requires --polish.")
+    if args.redraft and not (args.polish or args.resume_acquisition):parser.error("Redraft requires --polish or a verified prior acquisition report.")
     if args.roundtable and not args.polish:parser.error("Select the roundtable during a private polish pass.")
     subject=args.case.strip()
     if not subject or len(subject)>250 or "\n" in subject:parser.error("Enter a specific case title.")

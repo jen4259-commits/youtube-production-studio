@@ -128,6 +128,10 @@ def discovery(project, agent, source_engine, progress):
     records=[]
     fresh=project.case_info.get("fresh_assignment") is True or (project.case_info.get("local_first_batch") is True and not project.case_info.get("local_only"))
     from crushd_source_freshness import text_hash
+    from crushd_research_profiles import select_profile,video_suffixes
+    profile=select_profile(subject,project.case_info.get("catalog_episode_id",""))
+    project.case_info["research_profile"]=profile
+    progress("Research profiles: "+", ".join(profile["profiles"]))
     def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
         # Same-page navigation anchors are not separate downloadable recordings.
         if not url: return
@@ -148,7 +152,7 @@ def discovery(project, agent, source_engine, progress):
     # general keyword slate. Keep only explicit title matches as unverified leads.
     progress("Searching public records and media registries for "+subject)
     try:
-        report=asyncio.run(search_evidence(source_engine,subject,expanded=True,rows=3,progress=progress,legal=fresh))
+        report=asyncio.run(search_evidence(source_engine,subject,expanded=True,rows=3,progress=progress,legal=fresh,profile=profile))
         for name,error in report.provider_errors.items():
             progress("Research provider "+name+": "+str(error)[:150])
         known={x["url"] for x in project.sources}
@@ -226,7 +230,7 @@ def discovery(project, agent, source_engine, progress):
             i=args.index("--remote-components");del args[i:i+2]
         args.insert(1,"--ignore-config")
         return run_watched(args,**kwargs)
-    for suffix in VIDEO_SEARCH_SUFFIXES:
+    for suffix in video_suffixes(VIDEO_SEARCH_SUFFIXES,profile):
         progress("Discovering actual video sources · "+subject+suffix)
         try:
             for lead in agent.v133_find_source_leads({"title":subject},query_suffix=suffix,runner=search_runner):
@@ -889,6 +893,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
         inputs=register(project,config["library"],report_root,subject,
                         project.case_info.get("catalog_episode_id",""),project.case_info.get("recovery_request_id",""))
         report["local_inputs"]=inputs
+        from crushd_research_profiles import select_profile
+        report["research_profile"]=select_profile(subject,project.case_info.get("catalog_episode_id",""))
         local_sources,local_exhibits=local_records(project)
         # Network-authorized documentary batches always investigate afresh, even on resume.
         fresh_assignment=(project.case_info.get("fresh_assignment") is True or (project.case_info.get("local_first_batch") is True and not project.case_info.get("local_only"))) and not polish

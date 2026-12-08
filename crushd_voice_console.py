@@ -239,7 +239,23 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 .brand{font-size:12px;letter-spacing:.22em;color:#d0b5ef;font-weight:700}h1{font-size:30px;margin:10px 0 4px}p{color:#c4bdcf;line-height:1.5}.orb{display:grid;place-items:center;margin:28px auto;width:140px;height:140px;border-radius:50%;background:linear-gradient(135deg,#fa56a7,#9259e8,#3e89ef);box-shadow:0 0 48px #a657e85e;border:2px solid #f2c9ff;color:white}.orb svg{width:62px;height:62px}.orb[data-phase=listening]{animation:pulse 2s ease-in-out infinite}.orb[data-phase=speaking]{box-shadow:0 0 48px #45a5ff91}.orb[data-phase=thinking],.orb[data-phase=understanding]{opacity:.65}
 @keyframes pulse{50%{box-shadow:0 0 65px #ef69bdac;transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 #state{font-weight:700;font-size:20px;min-height:28px}.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0}button{border:0;border-radius:14px;padding:15px 20px;font:inherit;font-weight:700;cursor:pointer;min-height:48px;color:white;background:#6e3fc5}button.primary{background:linear-gradient(110deg,#a83ad2,#4d56d9);flex:1}button.secondary{background:#303042}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #f8a7f8;outline-offset:3px}.transcript{text-align:left;padding:15px;background:#1d1b2c;border-radius:14px;margin-top:12px;overflow-wrap:anywhere;min-height:70px}.label{color:#b9a2d7;font-weight:700;font-size:12px;letter-spacing:.12em;margin-bottom:7px}.settings{display:flex;gap:12px;text-align:left;margin-top:20px;flex-wrap:wrap}.settings label{flex:1;min-width:130px;color:#c4bdcf;font-size:13px}select{display:block;width:100%;background:#242236;color:white;padding:10px;border:1px solid #665479;border-radius:9px;margin-top:5px;font:inherit}.privacy{font-size:12px}
-</style></head><body><main><div class="brand">JiN-Xd PRODUCTIONS · CrUsH-3d</div><h1>Voice Studio</h1><p>One conversation. Say “Voice commands” to hear what I can do.</p>
+
+.studio-layout{width:min(100%,900px);display:grid;grid-template-columns:minmax(0,530px) minmax(0,310px);gap:20px;align-items:start;justify-content:center}
+.studio-layout main{width:100%;min-width:0}
+.command-key{min-width:0;background:#131221;border:1px solid #57436b;border-radius:24px;padding:21px;text-align:left;box-shadow:0 16px 48px #0005}
+.command-key summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:18px;font-weight:700;color:#f7f3ff}
+.command-key summary::-webkit-details-marker{display:none}
+.command-key summary::after{content:"+";color:#d0b5ef;font-size:23px}
+.command-key[open] summary::after{content:"−"}
+.command-key summary:focus-visible{outline:3px solid #f8a7f8;outline-offset:5px;border-radius:5px}
+.command-key .hint{font-size:13px;margin:8px 0 18px;color:#c4bdcf}
+.command-key h2{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#e6a8f4;margin:19px 0 9px;font-weight:750}
+.command-key dl{margin:0}
+.command-key dt{font-size:14px;font-weight:650;color:#f4ecff;line-height:1.4;margin:10px 0 2px;overflow-wrap:anywhere}
+.command-key dd{font-size:12px;color:#bcb3cc;line-height:1.4;margin:0 0 8px}
+.command-key .key-note{font-size:12px;border-top:1px solid #40334d;padding-top:12px;margin:16px 0 0}
+@media(max-width:760px){body{padding:14px}.studio-layout{grid-template-columns:minmax(0,530px);gap:12px}.studio-layout main{padding:22px}.command-key{padding:18px}}
+</style></head><body><div class="studio-layout"><main><div class="brand">JiN-Xd PRODUCTIONS · CrUsH-3d</div><h1>Voice Studio</h1><p>One conversation. Your voice command key is right here.</p>
 <div id="orb" class="orb" data-phase="ready" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><rect x="17" y="4" width="14" height="26" rx="7"/><path d="M10 22v2a14 14 0 0 0 28 0v-2M24 38v7m-8 0h16"/></svg></div>
 <div id="state" role="status" aria-live="polite">Ready</div>
 <div class="controls"><button id="toggle" class="primary">Start voice session</button><button id="finish" class="secondary" disabled>I'm done talking</button></div>
@@ -247,6 +263,38 @@ main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:2
 <div class="transcript"><div class="label">STUDIO ASSISTANT</div><div id="answer">Ready when you are.</div></div>
 <div class="settings"><label>Assistant voice<select id="voice"><option value="">System voice</option></select></label><label>Pause before replying<select id="pause"><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select></label></div>
 <p class="privacy">Microphone is active only in a started session and while listening. Say “end session” or click End voice session.</p></main>
+<details class="command-key" open>
+<summary>Voice command key</summary>
+<p class="hint">Say any phrase below while the microphone is listening. No typing needed.</p>
+<h2>Studio supervisor</h2><dl>
+<dt>“What needs to be done?”</dt><dd>Read the supervisor's latest priorities.</dd>
+<dt>“Quality control status.”</dt><dd>Read the latest supervisor findings.</dd>
+<dt>“Job status.”</dt><dd>Check the current production job.</dd>
+<dt>“Check the legal department.”</dt><dd>Check the latest legal review.</dd>
+</dl>
+<h2>Production</h2><dl>
+<dt>“Research episode 1, Karen Garner.”</dt><dd>Start private research planning.</dd>
+<dt>“Produce episode 1, Karen Garner.”</dt><dd>Start a private documentary build.</dd>
+<dt>“Resume episode 1.”</dt><dd>Resume an existing eligible workspace.</dd>
+<dt>“Open the latest private render.”</dt><dd>Open a saved video for review.</dd>
+<dt>“Open the animation queue.”</dt><dd>Open the CrUsH-3d queue folder.</dd>
+<dt>“Open the latest report.”</dt><dd>Open the latest batch report.</dd>
+</dl>
+<h2>Engineering &amp; ideas</h2><dl>
+<dt>“Code: [your task].”</dt><dd>Start a separate local coding task.</dd>
+<dt>“Run regression tests.”</dt><dd>Run studio diagnostics and tests.</dd>
+<dt>“Check Git status.”</dt><dd>Read the local repository status.</dd>
+<dt>“Check storage.”</dt><dd>Read available disk space.</dd>
+<dt>“Save idea: [your idea].”</dt><dd>Capture a private creative note.</dd>
+<dt>“Read my saved ideas.”</dt><dd>Read recent notes.</dd>
+</dl>
+<h2>Session controls</h2><dl>
+<dt>“Cancel studio job.”</dt><dd>Request a stop for the current voice-started production job.</dd>
+<dt>“End session.”</dt><dd>Stop microphone listening.</dd>
+</dl>
+<p class="key-note">Replace the example episode number and case name with a matching catalog assignment. Jobs and reports remain private.</p>
+</details>
+</div>
 <script>
 const $=id=>document.getElementById(id);let active=false,initialized=false;
 const labels={ready:"Ready",starting:"Starting…",listening:"I'm listening",understanding:"Understanding your words…",thinking:"Thinking…",coding:"Coding in a separate workspace…",speaking:"Speaking",ending:"Ending session…"};

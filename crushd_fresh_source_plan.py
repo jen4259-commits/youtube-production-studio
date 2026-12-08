@@ -16,16 +16,21 @@ def plan_fresh(project, media):
     cap=max(0,min(1620,float(project.target_duration or 1800)-180))
     selected=[];catalog=[];seen=set();seconds=0.
     eligible=[]
+    from crushd_case_scope import scope_for
+    scope=scope_for(project.case_info.get("case_name",""),project.case_info.get("catalog_episode_id",""))
+    mixed=set((scope or {}).get("mixed_upload_urls",()))
     for row in media:
         path=Path(row["path"]).resolve()
         sha=row.get("sha256")
         kind=category(row)
         # Local candidates lack this acquisition metadata; retain in inventory only.
-        candidate=bool(row.get("discovery_lane") and row.get("url") and sha and
+        candidate=bool(row.get("url") not in mixed and row.get("discovery_lane") and row.get("url") and sha and
                        row.get("has_audio") is True and kind in PRIMARY)
         blocks=source_blocks(row)
         catalog.append({"path":str(path),"sha256":sha,"candidate":candidate,
-                        "blocks":blocks,"category":kind,"visual_review_required":True})
+                        "blocks":blocks,"category":kind,"visual_review_required":True,
+                        "mixed_publisher_upload":row.get("url") in mixed,
+                        "exclusion_reason":"Mixed third-party narration and recording; isolate original segments with context and rights review." if row.get("url") in mixed else ""})
         if candidate:eligible.append((row,path,sha,kind,blocks))
     # Round-robin across distinct recordings, rather than fill the whole
     # documentary with the first long source. All candidates remain cataloged.

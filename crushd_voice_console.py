@@ -1,38 +1,108 @@
-"""Private two-way spoken console for the local JiN-Xd studio.
-Uses macOS microphone, installed local Whisper, local Ollama and macOS say.
-No arbitrary shell execution from speech or model output."""
-import json, os, re, subprocess, sys, tempfile, urllib.request
+"""Local two-way JiN-Xd voice console with automatic end-of-turn detection."""
+from __future__ import annotations
+import array, collections, http.server, json, math, os, re, secrets, select
+import subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, wave
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
 HOME=Path.home()
-REPORTS=HOME/"JiNXd_Diamond_Diagnostics/Launcher/reports"
 os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",JINXD_TTS_PROVIDER="local")
 MODEL=os.getenv("OLLAMA_MODEL","qwen3:1.7b")
+NAMES={"karma":"Karma","anon":"Anonymous","justice":"Justice"}
+MAX_SECONDS=300
+INITIAL_WAIT=30
 
-def speak(text):
+def available_voices():
+    try:
+        raw=subprocess.run(["say","-v","?"],capture_output=True,text=True,check=True).stdout
+        return [m.group(1).strip() for line in raw.splitlines()
+                if (m:=re.match(r"^(.+?)\s+[a-z]{2,3}_[A-Z]{2}\s+#",line))]
+    except (OSError,subprocess.CalledProcessError):return []
+
+def preferred_voice(names):
+    for name in (os.getenv("JINXD_ASSISTANT_VOICE",""),"Ava (Premium)","Ava (Enhanced)","Ava",
+                 "Samantha (Enhanced)","Samantha","Allison","Karen"):
+        if name in names:return name
+    return ""
+
+def speak(text,voice,stop):
     print(text,flush=True)
-    subprocess.run(["say",text],check=False)
+    if stop.is_set():return
+    cmd=["say","-r","175"]+(["-v",voice] if voice else [])
+    proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
+    try:
+        proc.stdin.write(str(text).encode());proc.stdin.close()
+        while proc.poll() is None:
+            if stop.wait(.1):break
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:proc.kill();proc.wait()
 
-def button():
-    p=subprocess.run(["osascript","-e",'button returned of (display dialog "Speak an instruction or ask for a production update. Recording starts after you click Talk." buttons {"Exit", "Talk"} default button "Talk" cancel button "Exit")'],capture_output=True,text=True)
-    return p.returncode==0 and p.stdout.strip()=="Talk"
+def capture_audio(path,stop,finish,pause):
+    """Use 100 ms RMS frames and a generous quiet interval after speech.
+    A deliberate session start enables microphone capture; the mic is off during replies."""
+    cmd=["ffmpeg","-nostdin","-v","error","-f","avfoundation","-i",os.getenv("JINXD_MIC_INPUT",":default"),
+         "-ac","1","-ar","16000","-f","s16le","pipe:1"]
+    with tempfile.TemporaryFile() as err:
+        proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=err)
+        started=time.monotonic();last_data=started
+        voiced=False;consecutive=0;quiet=0;frames=0;noise=80.;pending=b""
+        preroll=collections.deque(maxlen=15)
+        try:
+            with wave.open(str(path),"wb") as w:
+                w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000)
+                while not (stop.is_set() or finish.is_set()):
+                    now=time.monotonic()
+                    if now-started>=MAX_SECONDS or (not voiced and now-started>=INITIAL_WAIT):break
+                    if now-last_data>12:raise RuntimeError("No microphone audio received.")
+                    if not select.select([proc.stdout],[],[],.2)[0]:continue
+                    data=os.read(proc.stdout.fileno(),8192)
+                    if not data:
+                        if proc.poll() is not None:
+                            err.seek(0)
+                            raise RuntimeError("Microphone stopped: "+err.read().decode(errors="replace")[-500:])
+                        continue
+                    last_data=now;pending+=data
+                    while len(pending)>=3200:
+                        frame,pending=pending[:3200],pending[3200:]
+                        samples=array.array("h",frame)
+                        if sys.byteorder!="little":samples.byteswap()
+                        rms=math.sqrt(sum(x*x for x in samples)/len(samples))
+                        threshold=max(180.,noise*2.6)
+                        active=rms>threshold
+                        if not voiced:
+                            preroll.append(frame)
+                            consecutive=consecutive+1 if active else 0
+                            if not active:noise=.96*noise+.04*min(rms,threshold)
+                            if consecutive>=3:
+                                voiced=True
+                                for f in preroll:w.writeframesraw(f);frames+=1
+                                preroll.clear()
+                        else:
+                            w.writeframesraw(frame);frames+=1
+                            quiet=0 if active else quiet+1
+                            if quiet>=int(pause*10):break
+                    if voiced and quiet>=int(pause*10):break
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:proc.kill();proc.wait()
+            proc.stdout.close()
+    return voiced and frames>0 and not stop.is_set()
 
-def listen():
-    from legacy_production_bridge import preflight, transcript_cues
-    c=preflight()
-    with tempfile.TemporaryDirectory(prefix="jinxd-voice-") as tmp:
-        wav=Path(tmp)/"speech.wav"; srt=Path(tmp)/"speech.srt"
-        speak("I'm listening. You have fifteen seconds.")
-        subprocess.run(["afplay","/System/Library/Sounds/Tink.aiff"],check=False)
-        subprocess.run(["ffmpeg","-nostdin","-v","error","-f","avfoundation","-i",os.getenv("JINXD_MIC_INPUT",":default"),"-t","15","-ar","16000","-ac","1",str(wav)],check=True)
-        subprocess.run([c["whisper_python"],str(Path(c["scripts"])/"faster_whisper_runner.py"),str(wav),str(srt),"--model",os.getenv("JINXD_WHISPER_MODEL","small"),"--coverage",str(Path(tmp)/"coverage.json")],check=True)
-        return " ".join(x["text"] for x in transcript_cues(srt)).strip()
+def transcribe(config,wav,srt):
+    from legacy_production_bridge import transcript_cues
+    subprocess.run([config["whisper_python"],str(Path(config["scripts"])/"faster_whisper_runner.py"),
+                    str(wav),str(srt),"--model",os.getenv("JINXD_WHISPER_MODEL","small"),
+                    "--coverage",str(srt.with_suffix(".json"))],check=True,timeout=180)
+    return " ".join(x["text"] for x in transcript_cues(srt)).strip()
 
 def latest_status():
     from legacy_production_bridge import preflight
-    c=preflight()
-    states=c["voice_samples_present"]
+    c=preflight();states=c["voice_samples_present"]
     shared=Path(os.getenv("CRUSH3D_SHARED_ROOT",str(HOME/"Library/CloudStorage/GoogleDrive-jen4259@gmail.com/My Drive/CrUsH-3d")))/"Director_Queue"
     jobs=list(shared.glob("*/job.json")) if shared.is_dir() else []
     rendered=0
@@ -41,42 +111,154 @@ def latest_status():
             row=json.loads((job.parent/"result.json").read_text())
             if row.get("status")=="rendered_pending_review" and (job.parent/"animation.mp4").is_file():rendered+=1
         except (OSError,ValueError):pass
-    return ("Approved voice references present: "+", ".join(k for k,v in states.items() if v)+
-            ". Missing: "+(", ".join(k for k,v in states.items() if not v) or "none")+
-            f". Animation queue: {len(jobs)} jobs, {rendered} rendered pending review. Free disk: {c['free_disk_gb']} gigabytes. Publication remains off.")
+    return ("Approved voice references present: "+(", ".join(NAMES.get(k,k) for k,v in states.items() if v) or "none")+
+            ". Missing: "+(", ".join(NAMES.get(k,k) for k,v in states.items() if not v) or "none")+
+            (f". Animation queue: {len(jobs)} jobs, {rendered} rendered pending review." if shared.is_dir() else ". Animation queue is not accessible.")+
+            f" Free disk: {c['free_disk_gb']} gigabytes. Publication remains off.")
 
-def reply(text, history):
+def reply(text,history):
     t=text.lower()
-    if any(x in t for x in ("production status","how far","where are we","what's the status","progress update","what is the status","give me an update")):
+    if any(x in t for x in ("production status","how far","where are we","what's the status","progress update","what is the status","give me an update","voice references","master voices","cast status")):
         return latest_status()
     if t.startswith(("save idea","capture idea","new assignment","produce ","make an episode","build an episode","start episode")):
         from crushd_idea_vault import capture
         capture(text,show="The Other Side")
-        return "I saved that production request in your private idea inbox. It has not started a render."
-    system=("You are the local JiN-Xd studio assistant, not ChatGPT. Keep replies short and spoken naturally. "
-            "Never claim to have run work, accessed websites, checked facts, changed files or published anything. "
-            "No commands are executed from your answers. Explain what is known and what is not. "
-            "Editorial policy: respect victims, defense counsel, due process, challenge police conduct, distinguish allegations and findings. ")
+        return "Got it, Jen. I saved that production request in your private idea inbox. It has not started a render."
+    system=("You are the local JiN-Xd studio assistant, not ChatGPT. Speak warmly, naturally and concisely to Jen. "
+            "Answer in plain language, not markdown. Never claim work, external access, file changes or publication you did not perform. "
+            "No commands are executed from your answers. Respect victims, defense counsel, due process; challenge police conduct; distinguish allegations and findings.")
     messages=[{"role":"system","content":system}]+history[-8:]+[{"role":"user","content":text}]
-    request=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=json.dumps({"model":MODEL,"messages":messages,"stream":False,"options":{"num_ctx":4096,"num_predict":180}}).encode(),headers={"Content-Type":"application/json"})
-    with urllib.request.urlopen(request,timeout=90) as response:
-        answer=json.load(response)["message"]["content"].strip()
-    history.extend([{"role":"user","content":text},{"role":"assistant","content":answer}])
-    return answer or "I could not form a response."
+    answer=""
+    for budget in (320,768):
+        body={"model":MODEL,"messages":messages,"stream":False,"think":False,"options":{"num_ctx":4096,"num_predict":budget}}
+        def ask():
+            request=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"})
+            with urllib.request.urlopen(request,timeout=90) as response:
+                return json.load(response)["message"].get("content","").strip()
+        try:answer=ask()
+        except urllib.error.HTTPError as exc:
+            if exc.code!=400:raise
+            body.pop("think",None);answer=ask()
+        answer=re.sub(r"<think>.*?</think>","",answer,flags=re.S).strip()
+        if answer:break
+    if answer:history.extend([{"role":"user","content":text},{"role":"assistant","content":answer}])
+    return answer or "I heard you, Jen, but the local model did not return an answer. Try asking again."
 
-def main():
-    os.chdir(ROOT)
-    history=[]
-    speak("JiN-Xd voice console is ready. Click Talk to speak. I can answer aloud, check production status, and save assignments.")
-    while button():
+class Session:
+    def __init__(self):
+        self.lock=threading.RLock();self.stop=threading.Event();self.finish=threading.Event()
+        self.thread=None;self.voices=available_voices();self.voice=preferred_voice(self.voices)
+        self.pause=5.;self.phase="ready";self.heard="";self.answer="";self.heartbeat=time.monotonic()
+    def state(self,phase=None,heard=None,answer=None):
+        with self.lock:
+            if phase is not None:self.phase=phase
+            if heard is not None:self.heard=heard
+            if answer is not None:self.answer=answer
+    def snapshot(self):
+        with self.lock:
+            self.heartbeat=time.monotonic()
+            return {"phase":self.phase,"heard":self.heard,"answer":self.answer,
+                    "running":bool(self.thread and self.thread.is_alive()),"voices":self.voices,"voice":self.voice,"pause":self.pause}
+    def start(self,voice,pause):
+        with self.lock:
+            if self.thread and self.thread.is_alive():return
+            if voice in self.voices or voice=="":self.voice=voice
+            self.pause=max(2.,min(10.,float(pause)));self.heartbeat=time.monotonic()
+            self.stop.clear();self.finish.clear();self.state("starting","","")
+            self.thread=threading.Thread(target=self.loop,daemon=True);self.thread.start()
+    def end(self):
+        self.stop.set();self.state("ending")
+    def monitor(self):
+        while True:
+            time.sleep(2)
+            with self.lock:
+                if self.thread and self.thread.is_alive() and time.monotonic()-self.heartbeat>90:
+                    self.end()
+    def say(self,text):
+        self.state("speaking",answer=text);speak(text,self.voice,self.stop)
+    def loop(self):
+        history=[]
         try:
-            text=listen()
-            if not text: speak("I did not catch that. Try again.");continue
-            print("YOU:",text,flush=True)
-            if text.lower().strip(" .!?") in {"exit","quit","stop listening","goodbye"}:break
-            speak(reply(text,history))
+            from legacy_production_bridge import preflight
+            config=preflight()
+            while not self.stop.is_set():
+                self.finish.clear()
+                self.state("speaking");speak("I'm listening.",self.voice,self.stop)
+                if self.stop.is_set():break
+                self.state("listening")
+                with tempfile.TemporaryDirectory(prefix="jinxd-voice-") as tmp:
+                    wav=Path(tmp)/"speech.wav";srt=Path(tmp)/"speech.srt"
+                    while not self.stop.is_set():
+                        if capture_audio(wav,self.stop,self.finish,self.pause):break
+                        self.finish.clear()
+                    if self.stop.is_set():break
+                    self.state("understanding")
+                    text=transcribe(config,wav,srt)
+                if self.stop.is_set():break
+                if not text:
+                    self.say("I didn't quite catch that. Try again.");continue
+                self.state("thinking",heard=text)
+                if text.lower().strip(" .!?") in {"exit","quit","stop listening","end session","end voice session","goodbye"}:
+                    self.say("Voice session ended.");break
+                answer=reply(text,history)
+                if not self.stop.is_set():self.say(answer)
         except Exception as exc:
             print(type(exc).__name__,str(exc),flush=True)
-            speak("I could not complete that request. Check the microphone permission, local transcription, or Ollama. No production files were changed.")
-    speak("Voice console closed.")
+            if not self.stop.is_set():self.say("I couldn't complete that request. The console has stopped listening. Check the Terminal for details.")
+        finally:
+            self.stop.set();self.state("ready")
+
+HTML=r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JiN-Xd Voice Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b15;color:#f7f3ff;font:16px -apple-system,BlinkMacSystemFont,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px;background-image:radial-gradient(ellipse at 50% 0%,#311b4d 0%,transparent 65%)}
+main{width:min(100%,530px);padding:32px;border:1px solid #57436b;border-radius:28px;background:#131221;box-shadow:0 16px 64px #0008;text-align:center}
+.brand{font-size:12px;letter-spacing:.22em;color:#d0b5ef;font-weight:700}h1{font-size:30px;margin:10px 0 4px}p{color:#c4bdcf;line-height:1.5}.orb{display:grid;place-items:center;margin:28px auto;width:140px;height:140px;border-radius:50%;background:linear-gradient(135deg,#fa56a7,#9259e8,#3e89ef);box-shadow:0 0 48px #a657e85e;border:2px solid #f2c9ff;color:white}.orb svg{width:62px;height:62px}.orb[data-phase=listening]{animation:pulse 2s ease-in-out infinite}.orb[data-phase=speaking]{box-shadow:0 0 48px #45a5ff91}.orb[data-phase=thinking],.orb[data-phase=understanding]{opacity:.65}
+@keyframes pulse{50%{box-shadow:0 0 65px #ef69bdac;transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#state{font-weight:700;font-size:20px;min-height:28px}.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0}button{border:0;border-radius:14px;padding:15px 20px;font:inherit;font-weight:700;cursor:pointer;min-height:48px;color:white;background:#6e3fc5}button.primary{background:linear-gradient(110deg,#a83ad2,#4d56d9);flex:1}button.secondary{background:#303042}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #f8a7f8;outline-offset:3px}.transcript{text-align:left;padding:15px;background:#1d1b2c;border-radius:14px;margin-top:12px;overflow-wrap:anywhere;min-height:70px}.label{color:#b9a2d7;font-weight:700;font-size:12px;letter-spacing:.12em;margin-bottom:7px}.settings{display:flex;gap:12px;text-align:left;margin-top:20px;flex-wrap:wrap}.settings label{flex:1;min-width:130px;color:#c4bdcf;font-size:13px}select{display:block;width:100%;background:#242236;color:white;padding:10px;border:1px solid #665479;border-radius:9px;margin-top:5px;font:inherit}.privacy{font-size:12px}
+</style></head><body><main><div class="brand">JiN-Xd PRODUCTIONS · CrUsH-3d</div><h1>Voice Studio</h1><p>One conversation. No constant tapping.</p>
+<div id="orb" class="orb" data-phase="ready" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><rect x="17" y="4" width="14" height="26" rx="7"/><path d="M10 22v2a14 14 0 0 0 28 0v-2M24 38v7m-8 0h16"/></svg></div>
+<div id="state" role="status" aria-live="polite">Ready</div>
+<div class="controls"><button id="toggle" class="primary">Start voice session</button><button id="finish" class="secondary" disabled>I'm done talking</button></div>
+<div class="transcript"><div class="label">YOU</div><div id="heard">Your words appear here.</div></div>
+<div class="transcript"><div class="label">STUDIO ASSISTANT</div><div id="answer">Ready when you are.</div></div>
+<div class="settings"><label>Assistant voice<select id="voice"><option value="">System voice</option></select></label><label>Pause before replying<select id="pause"><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select></label></div>
+<p class="privacy">Microphone is active only in a started session and while listening. Say “end session” or click End voice session.</p></main>
+<script>
+const $=id=>document.getElementById(id);let active=false,initialized=false;
+const labels={ready:"Ready",starting:"Starting…",listening:"I'm listening",understanding:"Understanding your words…",thinking:"Thinking…",speaking:"Speaking",ending:"Ending session…"};
+async function send(action,extra={}){await fetch("action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});await refresh()}
+async function refresh(){try{const r=await fetch("state",{cache:"no-store"}),s=await r.json();active=s.running;$("state").textContent=labels[s.phase]||s.phase;$("orb").dataset.phase=s.phase;$("toggle").textContent=active?"End voice session":"Start voice session";$("toggle").disabled=s.phase==="ending";$("finish").disabled=s.phase!=="listening";$("voice").disabled=active;$("pause").disabled=active;if(!initialized){for(const n of s.voices){const o=document.createElement("option");o.value=n;o.textContent=n;$("voice").append(o)}$("voice").value=s.voice;$("pause").value=String(s.pause);initialized=true}if(s.heard)$("heard").textContent=s.heard;if(s.answer)$("answer").textContent=s.answer}catch(e){$("state").textContent="Local console disconnected";$("toggle").disabled=true;$("finish").disabled=true}}
+$("toggle").onclick=()=>send(active?"end":"start",{voice:$("voice").value,pause:Number($("pause").value)});$("finish").onclick=()=>send("finish");refresh();setInterval(refresh,1000);
+</script></body></html>"""
+
+def main():
+    os.chdir(ROOT);session=Session();token=secrets.token_urlsafe(24);prefix="/"+token+"/"
+    threading.Thread(target=session.monitor,daemon=True).start()
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self,*args):pass
+        def respond(self,data,mime,status=200):
+            self.send_response(status);self.send_header("Content-Type",mime);self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.send_header("Content-Length",str(len(data)));self.end_headers();self.wfile.write(data)
+        def do_GET(self):
+            if self.path==prefix:self.respond(HTML.encode(),"text/html; charset=utf-8")
+            elif self.path==prefix+"state":self.respond(json.dumps(session.snapshot()).encode(),"application/json")
+            else:self.send_error(404)
+        def do_POST(self):
+            if self.path!=prefix+"action":self.send_error(404);return
+            try:
+                length=int(self.headers.get("Content-Length","0"))
+                if not 0<length<=4096 or self.headers.get("Content-Type")!="application/json":raise ValueError("Invalid action")
+                body=json.loads(self.rfile.read(length));action=body["action"]
+                if action=="start":session.start(body.get("voice",""),body.get("pause",5))
+                elif action=="end":session.end()
+                elif action=="finish" and session.phase=="listening":session.finish.set()
+                else:raise ValueError("Invalid action")
+                self.respond(b'{"ok":true}',"application/json")
+            except (ValueError,KeyError,TypeError):self.send_error(400)
+    with http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
+        url=f"http://127.0.0.1:{server.server_port}{prefix}"
+        print("Private Voice Studio:",url,flush=True)
+        subprocess.run(["open",url],check=False)
+        try:server.serve_forever()
+        except KeyboardInterrupt:pass
+        finally:session.end()
 if __name__=="__main__":main()

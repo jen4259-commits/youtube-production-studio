@@ -61,7 +61,7 @@ class DiamondIntegrationTests(unittest.TestCase):
             approval={k:True for k in ("rights_reviewed","editorial_reviewed","caption_reviewed","privacy_reviewed","private_upload_approved")}
             approval.update(video_sha256=sha256(v),caption_sha256=sha256(c),master_sha256=sha256(master),
                             metadata={"title":"Example","description":"Reviewed","tags":[],"reviewed":True})
-            p=SimpleNamespace(root=root,sources=[{"verified":True,"url":candidate["source_url"]}])
+            p=SimpleNamespace(root=root,case_info={},sources=[{"verified":True,"url":candidate["source_url"]}])
             with patch("distribution_package._release",return_value=(master,entries)),patch("distribution_package.media_info",return_value={"duration":30,"streams":[{"width":1080,"height":1920}]}):
                 # macOS temporary directories may be reached via /var or /private/var.
                 self.assertEqual(reviewed_short(p,package,approval)[0],v.resolve(strict=True))

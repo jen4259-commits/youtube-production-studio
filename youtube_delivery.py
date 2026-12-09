@@ -51,6 +51,33 @@ def legacy_upload_guard(project, master, journal, key):
                                           or record.get("file")==master.name and master.name!="final_video.mp4"):
                 raise ValueError("An older upload receipt already exists for this episode. Reconcile its remote ID before creating any new upload.")
 
+def require_managed_editorial_review(project, master):
+    """Require the existing independent final review, without granting approval."""
+    if not project.case_info.get("managed_newsroom"):
+        return
+    import json
+    from diamond_editorial_integrity import validate
+    from datetime import datetime, timezone, timedelta
+    if project.case_info.get("private_review_only") or project.case_info.get("publication_hold"):
+        raise ValueError("Private research or held projects cannot enter delivery.")
+    path = project.root / "editorial_review.json"
+    if not path.is_file():
+        raise ValueError("Managed newsroom final editorial review missing: editorial_review.json")
+    review = json.loads(path.read_text(encoding="utf-8"))
+    errors = validate(review, sha256(master))
+    if errors:
+        raise ValueError("; ".join(errors))
+    if review.get("case_id") != str(project.case_info.get("episode", "")):
+        raise ValueError("Final editorial review belongs to a different episode.")
+    try:
+        checked = datetime.fromisoformat(review["case_status_as_of"])
+        now = datetime.now(timezone.utc)
+        if checked.tzinfo is None or not timedelta(0) <= now-checked <= timedelta(hours=24):
+            raise ValueError("Stale or undated review")
+    except (TypeError, ValueError):
+        raise ValueError("Refresh final case status using an offset-aware timestamp within 24 hours.")
+    return
+
 def deliver_private(project, service, channel_id, metadata, progress=None, thumbnail=None):
     """Record remote video ID before captions, never blindly reinsert a video."""
     if project.case_info.get("private_review_only") or project.case_info.get("publication_hold"):
@@ -62,6 +89,7 @@ def deliver_private(project, service, channel_id, metadata, progress=None, thumb
         raise ValueError("Review captions and delivery metadata.")
     master=project.root/"output"/"final_video.mp4"
     verify_receipt(project,master)
+    require_managed_editorial_review(project,master)
     captions=project.root/"captions.srt"
     validate_srt(captions.read_text(encoding="utf-8"))
     title=metadata["title"]
@@ -150,5 +178,6 @@ def _deliver_media(project,service,channel_id,master,captions,metadata,thumb,des
 def deliver_private_short(project, service, channel_id, package, approval, progress=None):
     """Upload an explicitly reviewed derivative privately; never upload raw research candidates blindly."""
     from distribution_package import reviewed_short
+    require_managed_editorial_review(project,project.root/"output"/"final_video.mp4")
     master,captions,metadata=reviewed_short(project,package,approval)
     return _deliver_media(project,service,channel_id,master,captions,metadata,None,"youtube_shorts",progress)

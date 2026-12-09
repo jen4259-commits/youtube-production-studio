@@ -141,6 +141,20 @@ def export_jobs(project, parts, shared_root):
         report["status"] = "partially_queued"
     return report
 
+def collect_final_mp4(out, log):
+    out = Path(out).resolve()
+    saved = []
+    for line in Path(log).read_text(errors="replace").splitlines():
+        marker = "Video file saved to Path: "
+        if marker in line:
+            saved.append(Path(line.split(marker, 1)[1].strip()))
+    if not saved:
+        raise ValueError("No final saved-video marker; all render outputs preserved")
+    final = saved[-1].resolve()
+    if not final.is_relative_to(out) or final.suffix.lower() != ".mp4" or not final.is_file():
+        raise ValueError("Final logged MP4 unavailable; all render outputs preserved")
+    return final
+
 def run_job(folder, engine, preset, fps, *, max_seconds=None):
     """Colab worker: render one queued shot with the approved fast preset.
     Do not substitute a different model, trim narration or overwrite a receipt.
@@ -188,16 +202,17 @@ def run_job(folder, engine, preset, fps, *, max_seconds=None):
                           video_length=frames, sliding_window_size=81, prompt=job["prompt"])
             settings = work / "animation.json"
             atomic_json(settings, config)
-            out = work / "output"
+            # Persistent attempt directory: never delete GPU output on QA failure.
+            attempt = Path(tempfile.mkdtemp(prefix="render_attempt_", dir=folder))
+            out = attempt / "output"
             out.mkdir()
+            log_path = attempt / "render.log"
             cmd = [sys.executable, str(engine / "wgp.py"), "--process", str(settings),
                    "--profile", "5", "--fp16", "--attention", "sdpa", "--output-dir", str(out)]
-            with (folder / "render.log").open("w") as log:
+            with log_path.open("w") as log:
                 subprocess.run(cmd, cwd=engine, stdout=log, stderr=subprocess.STDOUT, check=True)
-            clips = list(out.rglob("*.mp4"))
-            if len(clips) != 1:
-                raise ValueError("Expected one rendered MP4; check render.log")
-            info = probe(clips[0])
+            final_clip = collect_final_mp4(out, log_path)
+            info = probe(final_clip)
             if not any(s["codec_type"] == "video" for s in info["streams"]):
                 raise ValueError("No video stream")
             actual = float(info["format"]["duration"])
@@ -208,7 +223,10 @@ def run_job(folder, engine, preset, fps, *, max_seconds=None):
             if dest.exists():
                 raise FileExistsError("Existing animation preserved")
             tmp = folder / ".animation.pending.mp4"
-            shutil.copyfile(clips[0], tmp)
+            shutil.copyfile(final_clip, tmp)
+            if digest(tmp) != digest(final_clip):
+                raise ValueError("Output copy hash mismatch")
+            subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(tmp),"-map","0:v:0","-f","null","-"],check=True)
             tmp.replace(dest)
             result = {"job_id": job["job_id"], "status": "rendered_pending_review",
                       "scene_id": job["scene_id"], "turn": job["turn"], "part": job["part"],

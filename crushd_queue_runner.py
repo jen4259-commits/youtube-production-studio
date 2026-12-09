@@ -19,6 +19,11 @@ def run_once(queue,*,kind=None):
     child=None
     try:
         p=job["payload"]
+        if job["kind"]=="correction_review":
+            from crushd_editorial_triage import execute
+            result.update(execute(p,heartbeat=lambda:queue.heartbeat(job["id"],job["lease"],600)))
+            queue.finish(job["id"],job["lease"],result,complete=True)
+            return result
         if job["kind"]=="editorial_continuation":
             from crushd_editorial_handoff import continuation_args
             args=continuation_args(p)

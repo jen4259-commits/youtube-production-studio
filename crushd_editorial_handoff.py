@@ -105,6 +105,10 @@ def main():
         if a.run:
             from crushd_queue_runner import run_once
             result["execution"]=run_once(q,kind="editorial_continuation")
+            if result["execution"]["status"]=="idle_or_paused":
+                from crushd_editorial_triage import scan as triage_scan
+                result["worklist"]=triage_scan(q)
+                result["triage_execution"]=run_once(q,kind="correction_review")
         print(json.dumps(result,indent=2))
     finally:q.close()
 if __name__=="__main__":main()

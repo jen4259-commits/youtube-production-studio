@@ -102,6 +102,8 @@ async def search_evidence(engine, query, *, expanded=True, rows=3, progress=None
             ("legal_status",query+" judgment sentence appeal latest ruling",legal_providers),
             ("police_policy",query+" department policy in effect officer report training procedure",("muckrock","documentcloud","historical_news")),
             ("legal_authority",query+" applicable statute court opinion constitutional due process",legal_providers),
+            ("historical_legal_authority",query+" law in effect incident date statute effective date controlling precedent",legal_providers),
+            ("current_legal_authority",query+" current law statutory amendments subsequent appellate decisions precedent overruled superseded",legal_providers),
             ("victim_impact",query+" victim impact statement family statement sentencing",legal_providers),
             ("victim_life",query+" family remembrance community memorial obituary victim biography",("historical_news","documentcloud")),
             ("aftermath",query+" family community aftermath public statement impact",("historical_news","documentcloud")),

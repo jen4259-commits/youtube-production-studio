@@ -11,7 +11,8 @@ from pathlib import Path
 
 CHECKS=("claim_support","procedural_posture","material_competing_positions",
         "victim_dignity","no_false_equivalence","source_context",
-        "legal_authorities_and_outcomes","current_case_status")
+        "legal_authorities_and_outcomes","current_case_status",
+        "law_at_incident_date","current_law_and_precedent","material_changes_and_interpretations")
 RISK_PATTERNS={
     "unsupported_endorsement":r"\b(?:the (?:defense|defence|prosecution|police|officers?) (?:is|are|was|were) (?:correct|right|justified|innocent|guilty))\b",
     "possible_police_justification_overclaim":r"\b(?:officers?|police|the deputy|the trooper)\s+(?:(?:really|simply|just|obviously|clearly)\s+)*(?:had no choice|had to|did what (?:they|he|she) had to|were just doing their job|was just doing (?:his|her) job|acted appropriately|acted lawfully|were justified|was justified|used reasonable force)\b",

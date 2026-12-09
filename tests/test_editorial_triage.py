@@ -15,3 +15,16 @@ class TriageTests(unittest.TestCase):
         with patch("urllib.request.urlopen",return_value=response):
             r=review_local({"dialogue":[]})
         self.assertEqual(r,{"findings":["check law"],"unresolved_checks":[]})
+
+    def test_execute_saves_scene_and_summary(self):
+        import tempfile,json
+        from pathlib import Path
+        from crushd_editorial_triage import execute
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); packet=root/"editorial_review_packet.json"
+            packet.write_text(json.dumps({"case":"Fixture","sources":[],"scenes":[{"id":"s1","dialogue":[]}],"retrieved_records":[],"recording_candidates":[]}))
+            payload={"episode":"EP-01","case":"Fixture","workspace":tmp,"report":str(root/"build_report.json"),"packet":str(packet),"packet_sha256":"abc","script_sha256":"def"}
+            with patch("crushd_editorial_triage.job_for",return_value=payload),patch("crushd_editorial_triage.review_local",return_value={"findings":[],"unresolved_checks":[]}):
+                result=execute(payload,root)
+            self.assertEqual(result["model_reviewed_count"],1)
+            self.assertFalse(json.loads(Path(result["report"]).read_text())["approved_for_narration"])

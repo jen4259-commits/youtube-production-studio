@@ -12,6 +12,7 @@ from project_manager import Project
 
 REPORTS=Path.home()/"JiNXd_Diamond_Diagnostics/Launcher/reports"
 MODEL="llama3.2:3b"
+TRIAGE_VERSION=2
 
 def read(p):return json.loads(Path(p).read_text(encoding="utf-8"))
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
@@ -27,7 +28,7 @@ def job_for(batch,root=REPORTS):
     expected=build_review(Project.load(str(w)))
     packet=read(p)
     if packet.get("script_sha256")!=expected["script_sha256"]:raise ValueError("Stale review packet")
-    return {"episode":batch["episode"],"case":batch["case"],"workspace":str(w),"report":str(r),"packet":str(p),"packet_sha256":sha(p),"script_sha256":expected["script_sha256"]}
+    return {"triage_version":TRIAGE_VERSION,"episode":batch["episode"],"case":batch["case"],"workspace":str(w),"report":str(r),"packet":str(p),"packet_sha256":sha(p),"script_sha256":expected["script_sha256"]}
 
 def scan(queue,root=REPORTS):
     results=[];seen=set()
@@ -88,7 +89,7 @@ def execute(payload,root=REPORTS,heartbeat=lambda:None):
     if current!=payload:raise ValueError("Review packet changed after queueing")
     packet=read(payload["packet"]);records,media,quarantined=evidence_index(packet)
     urls={s["id"]:s["url"] for s in packet["sources"]}
-    results=[];dest=Path(payload["report"]).parent/"editorial_triage_"+payload["packet_sha256"][:12]
+    results=[];dest=Path(payload["report"]).parent/("editorial_triage_"+payload["packet_sha256"][:12])
     dest.mkdir(exist_ok=True)
     for i,scene in enumerate(packet["scenes"],1):
         heartbeat()

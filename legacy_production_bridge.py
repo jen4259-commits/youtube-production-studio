@@ -997,11 +997,16 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 write_new(snapshot_path,fresh_snapshot)
                 report["source_snapshot"]=str(snapshot_path)
                 report["fresh_discovery"]={"leads":len(leads),"new_record_urls":len(set(by_url)-{r["url"] for r in prior_snapshot.get("sources",[])}),"publication_approved":False}
+                if not redraft:
+                    from crushd_editorial_handoff import verify_reviewed_sources
+                    original=json.loads(Path(json.loads(Path(resume_acquisition).read_text())["source_snapshot"]).read_text())
+                    checkpoint()
+                    verify_reviewed_sources(original,fresh_snapshot)
                 from crushd_evidence_inventory import video_id
                 urls={r.get("url") for r in report["media"]}
                 ids={video_id(u) for u in urls}-{None}
                 hashes={r.get("sha256") for r in report["media"]}
-                for lead in leads:
+                for lead in (leads if redraft else []):
                     url=lead["url"];vid=video_id(url)
                     if url in urls or (vid and vid in ids):continue
                     try:
@@ -1142,6 +1147,11 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             report["source_first_timeline"]=str(plan_path)
             report["planned_source_seconds"]=source_plan["planned_source_seconds"]
             report["known_audio_source_seconds"]=source_plan["known_audio_source_seconds"]
+            if resume_acquisition and not redraft:
+                from crushd_editorial_handoff import verify_reviewed_cuts
+                original_plan=json.loads(Path(json.loads(Path(resume_acquisition).read_text())["source_first_timeline"]).read_text())
+                checkpoint()
+                verify_reviewed_cuts(original_plan,source_plan)
             from crushd_evidence_priority import audit_selected_cuts
             report["source_mix_audit"]=audit_selected_cuts(source_plan["selected_cuts"],report["media"])
             from diamond_source_edit import prepare_source_edit

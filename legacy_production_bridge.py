@@ -130,13 +130,14 @@ def discovery(project, agent, source_engine, progress):
     from crushd_source_freshness import text_hash
     from crushd_research_profiles import select_profile,video_suffixes
     profile=select_profile(subject,project.case_info.get("catalog_episode_id",""))
-    from crushd_case_scope import scope_for,matches_scope
+    from crushd_case_scope import scope_for,matches_scope,authority_matches
     scope=scope_for(subject,project.case_info.get("catalog_episode_id",""))
     if fresh and scope:
         known_urls={r["url"] for r in project.sources}
-        for url in scope["seeds"]:
+        for url in list(scope["seeds"])+list(scope.get("authority_seeds",{})):
             if url not in known_urls:
-                project.add_source(url,url,notes="Incident-specific public reporting lead; verify retrieved text and media rights.")
+                authority=url in scope.get("authority_seeds",{})
+                project.add_source(url,url,notes="Jurisdiction-specific legal or policy lead; verify applicable version and interpretation." if authority else "Incident-specific public reporting lead; verify retrieved text and media rights.")
     project.case_info["research_profile"]=profile
     progress("Research profiles: "+", ".join(profile["profiles"]))
     def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
@@ -189,12 +190,15 @@ def discovery(project, agent, source_engine, progress):
             fetched=source_engine.fetch(url,force=True) if fresh else source_engine.fetch(url)
             # A tracker link is a navigation lead, not a case identity check.
             from diamond_case_inputs import case_match
-            if fresh and not (case_match(subject,fetched.title) or case_match(subject,fetched.content) or relevant_title(subject,fetched.title) or (scope and matches_scope(scope,fetched.title,fetched.content))):
+            if fresh and not (case_match(subject,fetched.title) or case_match(subject,fetched.content) or relevant_title(subject,fetched.title) or (scope and matches_scope(scope,fetched.title,fetched.content)) or authority_matches(scope,url,fetched.title,fetched.content)):
                 progress("Unconfirmed case identity; keep link in inventory only: "+url[:180])
                 continue
             if fetched.title and fetched.title!=url:
                 source["title"]=fetched.title
-            candidates += fetched.metadata.get("media_candidates",[])
+            if authority_matches(scope,url,fetched.title,fetched.content):
+                candidates=[]
+            else:
+                candidates += fetched.metadata.get("media_candidates",[])
             metadata.update(fetched.metadata)
             source["media_candidates"]=list(dict.fromkeys(candidates))
             # Some publishers host the original recording on its own explicitly

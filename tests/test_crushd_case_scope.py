@@ -50,4 +50,15 @@ class CaseScopeTests(unittest.TestCase):
         self.assertTrue(recording_matches(scope,{"url":scope["video_leads"][0][0]}))
         self.assertFalse(recording_matches(scope,{"url":"https://example.com/edited","title":"Alexis Gustafson El Paso County commentary"}))
 
+    def test_explicit_authority_is_kept_without_case_name(self):
+        from crushd_case_scope import authority_matches
+        scope=scope_for("Alexis Gustafson","EP-201")
+        url="https://public.powerdms.com/ElPasoCSO/documents/1812278"
+        row={"url":url,"title":"El Paso County Sheriff","content":"Policy 501: reasonable use of force."}
+        self.assertTrue(authority_matches(scope,url,row["title"],row["content"]))
+        self.assertEqual(split_records([row],scope)[0],[row])
+        self.assertFalse(authority_matches(scope,"https://example.test/fake",row["title"],row["content"]))
+        self.assertEqual(split_records([{**row,"content":"Unrelated generic terms"}],scope)[0],[])
+        self.assertFalse(recording_matches(scope,row))
+
 if __name__=="__main__":unittest.main()

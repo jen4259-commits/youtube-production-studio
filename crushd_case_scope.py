@@ -29,7 +29,15 @@ def scope_for(subject,episode=""):
                 "seeds":(EPSO_GUSTAFSON_RELEASE,
                     "https://krdo.com/news/2026/12/04/watch-el-paso-county-sheriffs-office-released-bodycam-footage-from-viral-video-involving-deputy-mother-child/",
                     "https://www.cbsnews.com/colorado/news/el-paso-colorado-sheriff-deputy-body-camera-footage-viral-arrest/",
-                    "https://www.koaa.com/news/local-news/el-paso-county-sheriffs-office-responds-to-viral-video-showing-woman-being-arrested-with-child-nearby"),
+                    "https://www.koaa.com/news/local-news/el-paso-county-sheriffs-office-responds-to-viral-video-showing-woman-being-arrested-with-child-nearby",
+                    "https://krdo.com/news/13-investigations/2026/12/08/brett-falgoust-epso-viral-video/",
+                    "https://krdo.com/news/13-investigations/2026/12/08/krdo13-investigates-mother-in-viral-el-paso-county-deputy-video-speaks-out-calls-for-deputys-firing/"),
+                "authority_seeds":{
+                    "https://public.powerdms.com/ElPasoCSO/documents/1812278":("policy 501","reasonable use of force","el paso county sheriff"),
+                    "https://www.leg.colorado.gov/bills/SB26-190":("sb26 190","release information","became law"),
+                    "https://epcsheriffsoffice.com/services/records-video-request/":("how to request records","records unit","el paso county sheriff"),
+                    "https://epcsheriffsoffice.com/contact/internal-affairs-unit/":("internal affairs","el paso county sheriff"),
+                },
                 "video_leads":EPSO_GUSTAFSON_VIDEOS,
                 "official_video_only":True,
                 "mixed_upload_urls":("https://www.youtube.com/watch?v=mMSndvKHnUM","https://www.youtube.com/watch?v=i0UKFG_rYOI","https://www.youtube.com/watch?v=87B7XUL9ih4"),
@@ -60,6 +68,14 @@ def matches_scope(scope,title,body):
     return any(" "+a+" " in text for a in strong) or (
         " richard taylor " in text and any(" "+a+" " in text for a in ("dundas","greening court")))
 
+def authority_matches(scope,url,title,body):
+    """An exact, case-selected authority URL plus document markers is a research lead,
+    not proof that the authority is controlling, current, or dispositive."""
+    markers=(scope or {}).get("authority_seeds",{}).get(url)
+    if not markers:return False
+    text=normalize(str(title)+" "+str(body))
+    return all(normalize(marker) in text for marker in markers)
+
 def recording_matches(scope,row):
     if not scope:return True
     if row.get("url") in {url for url,_ in scope.get("video_leads",())}:
@@ -78,7 +94,7 @@ def split_records(records,scope):
     for row in records:
         if page_metadata_only(row):
             quarantine.append(dict(row,writer_exclusion="Video page metadata only; use actual transcript and review original media."))
-        elif not matches_scope(scope,row.get("title",""),row.get("content","")):
+        elif not (matches_scope(scope,row.get("title",""),row.get("content","")) or authority_matches(scope,row.get("url",""),row.get("title",""),row.get("content",""))):
             quarantine.append(dict(row,writer_exclusion="Incident identity not established; retain as separate research lead."))
         else:usable.append(row)
     return usable,quarantine

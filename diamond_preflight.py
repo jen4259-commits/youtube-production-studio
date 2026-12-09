@@ -28,17 +28,20 @@ def audit(library=None):
         output["host_media"]["approved_opening"]=str(opening)
     except Exception as exc:
         output["blockers"].append("Approved opening: "+str(exc))
-    for name in ("Karma_Voice_Sample 2.wav","anon_clean.wav"):
-        p=host/name
-        output["host_media"][name]=p.is_file() and p.stat().st_size>0
-    from crushd_voice_identity import load_justice
-    try:
-        ref,_,identity=load_justice()
-        output["host_media"]["justice_approved_reference"]=True
-        output["justice_voice_identity"]={"status":"registered_reference_verified","identity":identity}
-    except (OSError,ValueError,KeyError,TypeError) as exc:
-        output["host_media"]["justice_approved_reference"]=False
-        output["justice_voice_identity"]={"status":"blocked","reason":str(exc)}
+    # The renderer loads pinned references for all three hosts. Do not
+    # substitute a legacy filename check for the same identity validation.
+    from crushd_voice_identity import load_role
+    output["voice_identities"]={}
+    for role in ("karma","anon","justice"):
+        key=role+"_approved_reference"
+        try:
+            _,_,identity=load_role(role)
+            output["host_media"][key]=True
+            output["voice_identities"][role]={"status":"registered_reference_verified","identity":identity}
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            output["host_media"][key]=False
+            output["voice_identities"][role]={"status":"blocked","reason":str(exc)}
+    output["justice_voice_identity"]=output["voice_identities"]["justice"]
     tracker=root/"07_Neon_Case_Tracker_WebApp"
     output["tracker"]={"directory":tracker.is_dir(),"builder":(tracker/"build_tracker_data.py").is_file(),
                        "firebase_config":(tracker/"firebase.json").is_file()}

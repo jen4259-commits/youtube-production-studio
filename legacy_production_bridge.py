@@ -197,6 +197,16 @@ def discovery(project, agent, source_engine, progress):
             candidates += fetched.metadata.get("media_candidates",[])
             metadata.update(fetched.metadata)
             source["media_candidates"]=list(dict.fromkeys(candidates))
+            # Some publishers host the original recording on its own explicitly
+            # labeled raw-video page, without an exposed direct media URL.
+            # Retain it as a bounded, unverified acquisition candidate only.
+            from crushd_evidence_priority import raw_recording_label
+            if fresh and raw_recording_label(fetched.title) and not any(
+                urlsplit(c).path.lower().endswith(VIDEO_SUFFIXES) or
+                urlsplit(c).hostname in {"www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com","archive.org"}
+                for c in candidates
+            ):
+                add(url,fetched.title,url,lane="raw_publisher_page",metadata=metadata)
             records.append({"url":url,"title":fetched.title,"publisher":fetched.publisher,
                             "content":fetched.content[:18000],
                             "fetched_at":fetched.fetched_at,"published_at":fetched.published_at,

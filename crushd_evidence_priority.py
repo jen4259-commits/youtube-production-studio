@@ -11,11 +11,18 @@ PATTERNS={
     "emergency":r"\b(?:9[ -]?1[ -]?1|emergency call|dispatch audio|radio traffic|dispatch recording)\b",
     "interview":r"\b(?:interrogation|recorded interview|police interview)\b",
     "court":r"\b(?:court hearing|trial recording|court recording|courtroom footage|sentencing hearing)\b",
+    "raw_recording":r"\b(?:raw (?:video|footage|recording|interview)|uncut (?:video|footage|recording|interview)|unedited (?:video|footage|recording|interview))\b",
     "record":r"\b(?:court transcript|court order|judgment|complaint|affidavit|incident report|use.of.force report|docket|motion|plea agreement|court filing)\b",
 }
 PRIMARY=tuple(k for k in PATTERNS if k!="record")
 EDITED=re.compile(r"\b(?:news report|news at |compilation|reaction|commentary|podcast|highlights|explained|recap|news package)\b",re.I)
 PRESS=re.compile(r"\b(?:press conference|news conference|media briefing|press briefing|official video statement|media availability|press availability|news briefing|media conference|press conference remarks|press statement|media statement|media update|news media update)\b",re.I)
+def raw_recording_label(title):
+    """Explicit recording label, not proof of provenance or permission."""
+    label=re.sub(r"[_-]+"," ",str(title))
+    return bool(not PRESS.search(label) and not EDITED.search(label)
+                and re.search(PATTERNS["raw_recording"],label,re.I))
+
 def category(row):
     label=re.sub(r"[_-]+"," ",str(row.get("title",""))+" "+Path(str(row.get("path",""))).name)
     # Explicit press labels take precedence over mentions of bodycam evidence.
@@ -33,7 +40,7 @@ def repository_rank(row):
     return 4
 
 def media_leads(rows,limit=12):
-    """Reserve slots across primary categories; no automatic press/news downloads."""
+    """Reserve slots across candidate recording categories; exclude edited news and press context."""
     buckets={k:[] for k in PRIMARY}
     for row in sorted(rows,key=repository_rank):
         kind=category(row)

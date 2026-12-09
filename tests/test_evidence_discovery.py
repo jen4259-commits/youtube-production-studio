@@ -45,6 +45,15 @@ class EvidenceDiscoveryTests(unittest.TestCase):
         self.assertTrue(any("recent_news" in c.kwargs["providers"] for c in calls))
         self.assertTrue(any("historical_news" in c.kwargs["providers"] for c in calls))
 
+    def test_raw_publisher_recordings_have_independent_historical_lane(self):
+        engine=SimpleNamespace(research_topic=AsyncMock(return_value=SimpleNamespace(sources=[],provider_errors={})))
+        asyncio.run(search_evidence(engine,"Fictional Example",legal=True))
+        calls=engine.research_topic.call_args_list
+        matches=[call for call in calls if '"raw video"' in call.args[0] and '"raw interview"' in call.args[0]]
+        self.assertEqual(len(matches),1)
+        self.assertIn("Fictional Example",matches[0].args[0])
+        self.assertIn("historical_news",matches[0].kwargs["providers"])
+
     def test_historical_news_does_not_change_recent_news_cutoff(self):
         from unittest.mock import patch,MagicMock
         from source_research import search_recent_news

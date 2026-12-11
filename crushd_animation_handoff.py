@@ -116,6 +116,8 @@ def export_jobs(project, parts, shared_root):
                     "script_sha256": part["script_sha256"], "audio_sha256": digest(audio),
                     "image_sha256": digest(ref), "duration": duration,
                     "prompt": prompt}
+        if part.get("voice_identity"):
+            identity["voice_identity"] = part["voice_identity"]
         job_id = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:24]
         dest = root / job_id
         if not dest.exists():

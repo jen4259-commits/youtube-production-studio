@@ -692,7 +692,7 @@ def synthesize(project, config, voices, progress):
                 key=hashlib.sha256((role+digest(text)+sample_hashes[role]+voices.QWEN_TTS_MODEL).encode()).hexdigest()[:24]
                 path=folder/(key+".mp3")
                 if not path.exists():jobs.append((clean,role,path))
-                parts.append({"scene_id":scene["id"],"turn":t,"part":p,"speaker":role,"script_sha256":digest(text),"path":str(path),"text":text})
+                parts.append({"scene_id":scene["id"],"turn":t,"part":p,"speaker":role,"script_sha256":digest(text),"path":str(path),"text":text,"voice_identity":sample_hashes[role]})
     progress(f"Generating {len(jobs)} exact host voice parts using original local MLX engine.")
     prior={key:os.environ.get(key) for key in ("HF_HUB_OFFLINE","TRANSFORMERS_OFFLINE","JINXD_TTS_PROVIDER")}
     os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",JINXD_TTS_PROVIDER="local")

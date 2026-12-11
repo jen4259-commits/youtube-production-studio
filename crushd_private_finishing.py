@@ -114,10 +114,20 @@ def private_package(project,master,validation,root):
     save("derivative_plan.json",{"short_candidates":cuts[:8],"trailer":"editorial_selection_required",
             "thumbnail":"approved_nongraphic_visual_required","podcast":"master_caption_and_editorial_review_required",
             "publication_approved":False})
+    from studio_engine_bridge import package_finishing_artifacts
+    studio_pkg=package_finishing_artifacts(project,root/"captions.srt",root/"studio_engine")
     receipt={"status":"private_finishing_package_ready","checked_at":datetime.now(timezone.utc).isoformat(),
              "master":str(master),"master_sha256":actual,"caption_sha256":sha256(root/"captions.srt"),
              "timeline_sha256":dependencies["timeline_sha256"],"duration_seconds":info["duration"],
              "privacy_cleared":False,"editorial_clearance":False,"publication_approved":False,
+             "studio_engine":{
+                 "status":studio_pkg["status"],
+                 "clear_hud_locked":studio_pkg["clear_hud_locked"],
+                 "styled_ass":studio_pkg["caption_qc"]["outputs"]["styled_ass"],
+                 "youtube_chapters_seo":studio_pkg["youtube_chapters_seo"]["output_json"],
+                 "programmatic_plan":studio_pkg["million_dollar_stack"]["programmatic_plan_path"],
+                 "build_receipt":studio_pkg["build_receipt_path"],
+             },
              "package":str(root)}
     save("receipt.json",receipt)
     return receipt

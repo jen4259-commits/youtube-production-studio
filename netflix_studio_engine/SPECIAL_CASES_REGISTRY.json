@@ -1,0 +1,23 @@
+{
+  "schema": "JINXD_SPECIAL_CASES_REGISTRY_V1",
+  "updated_at_utc": "2026-12-10T07:45:00Z",
+  "cases": {
+    "EP01_COONES": {
+      "Episode_ID": "EP01_COONES",
+      "Case_Name_And_Title": "CASE 01: The 2:23 AM Phone Call — The Wrongful Conviction & $18M Verdict of Olin 'Pete' Coones",
+      "Jurisdiction_And_Docket": "Wyandotte County District Court (Kansas, K.S.A. 60-1507) | U.S. District Court for the District of Kansas, Case No. 2:22-cv-02447-JAR | U.S. Court of Appeals for the Tenth Circuit, Case No. 24-3147",
+      "Official_Narrative_Claim": "Following a 2:23 a.m. phone call on April 7, 2008 from Kathleen Schroll to her mother claiming Olin 'Pete' Coones was at 47 South 78th Street to kill her and Carl Schroll, KCKPD detectives arrested Coones at 7:00 a.m. Prosecutors tried him twice in 2009 and secured a first-degree premeditated murder conviction with a 50-year minimum sentence.",
+      "Video_Or_Forensic_Contradiction": "Zero DNA or fingerprints from Coones were found at the Schroll home; the revolver carried only Kathleen Schroll's DNA on both barrel and trigger. Gunshot residue was detected on Kathleen's left hand, with none on Coones's van steering wheel. No forced entry or struggle occurred, a bullet remained undiscovered in a pillow, and detectives failed to corroborate Kathleen's claims of a restraining order, inheritance, or stolen lawnmower while Judge Bill Klapper later found 'rife' prosecutorial misconduct involving jailhouse informant Robert Rupert.",
+      "Verified_Legal_Outcome": "On November 5, 2020, Wyandotte County District Court vacated Coones's conviction, dismissed all charges, and released him after more than 12 years incarcerated. Coones died 108 days later on February 21, 2021; he received a posthumous Certificate of Innocence and $826,301 in Kansas statutory compensation (June 2021). On January 21, 2026, the Tenth Circuit (No. 24-3147) affirmed denial of qualified immunity to Detectives William Michael and Angela Garrison. On October 30, 2026, a federal jury in Kansas City, Kansas awarded $18 million to his widow, Deirdre Coones.",
+      "Viewer_Advisories": "[TV-MA] Wrongful Conviction • Firearm Forensics • Fatal Domestic Incident • Official Misconduct Findings",
+      "Netflix_Render_Specifications": "4K/1080p Broadcast Master | Clear HUD (12% tint, 30% hairline, 0 blur) | 24 fps | -14.0 LUFS",
+      "Narration_Sync": "A1 Karma VO + Justice Legal Breakdown + Anon Street Protocol / A2 Sidechain (-14 dB) • Synced",
+      "Primary_Sources": [
+        "https://law.justia.com/cases/federal/district-courts/kansas/ksdce/2:2022cv02447/144253/121/",
+        "https://law.justia.com/cases/federal/appellate-courts/ca10/24-3147/24-3147-2026-01-21.html",
+        "https://law.justia.com/cases/federal/district-courts/kansas/ksdce/2:2022cv02447/144253/191/",
+        "https://www.loevy.com/big-wins/jury-awards-18-million-to-widow-of-olin-coones-framed-for-double-murder-in-2008/"
+      ]
+    }
+  }
+}

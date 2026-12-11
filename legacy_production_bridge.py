@@ -1365,6 +1365,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
         report["stage"]="pre_narration_editorial_gate";checkpoint()
         from crushd_script_gate import checkpoint as script_checkpoint
         report["script_editorial_gate"]=script_checkpoint(project,work)
+        report["studio_engine_audit"]=report["script_editorial_gate"].get("fortune500_audit")
         # Preserve review material beside the exact script digest, avoiding a
         # second expensive research run just to inspect what the writer saw.
         review_packet={"private_only":True,"publication_approved":False,"case":subject,

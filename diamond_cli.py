@@ -20,6 +20,9 @@ def main():
     p=sub.add_parser("sync-private-tracker");p.add_argument("snapshot")
     p=sub.add_parser("short-private");p.add_argument("project");p.add_argument("package");p.add_argument("approval");p.add_argument("--channel",required=True)
     p=sub.add_parser("build-private");p.add_argument("project")
+    p=sub.add_parser("studio-audit", help="Run 300-rule Law&Crime + Fortune 500 + Departmental audit on a project");p.add_argument("project");p.add_argument("--work-dir",type=Path);p.add_argument("--strict-runtime",action="store_true")
+    p=sub.add_parser("studio-master", help="Run Netflix Clear-HUD mastering, EBU R128 -14 LUFS & Photon QC");p.add_argument("input");p.add_argument("output");p.add_argument("--work-dir",type=Path);p.add_argument("--proxy",action="store_true")
+    p=sub.add_parser("studio-selftest", help="Run full 8-gate 300-rule unified studio self-test");p.add_argument("--episode",default="EP-23");p.add_argument("--out-dir",type=Path);p.add_argument("--proxy",action="store_true")
     args=parser.parse_args()
     if args.command=="preflight":
         from diamond_preflight import audit
@@ -76,6 +79,16 @@ def main():
         from project_manager import Project
         approval=json.loads(Path(args.approval).read_text())
         result=deliver_private_short(Project.load(args.project),get_delivery_service(),args.channel,args.package,approval)
+    elif args.command=="studio-audit":
+        from project_manager import Project
+        from studio_engine_bridge import audit_project_pre_tts
+        result=audit_project_pre_tts(Project.load(args.project),work_dir=args.work_dir,strict_runtime=args.strict_runtime)
+    elif args.command=="studio-master":
+        from studio_engine_bridge import master_episode_video
+        result=master_episode_video(args.input,args.output,work_dir=args.work_dir,proxy=args.proxy)
+    elif args.command=="studio-selftest":
+        from netflix_studio_engine.unified_jinxd_orchestrator import run_orchestrator
+        result=run_orchestrator(episode=args.episode,out_dir=str(args.out_dir) if args.out_dir else None,self_test=True,proxy=args.proxy)
     else:
         import sys
         from legacy_production_bridge import build

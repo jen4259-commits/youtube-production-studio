@@ -1,0 +1,94 @@
+{
+  "schema": "JINXD_PROGRAMMATIC_PLAN_V1",
+  "episode_id": "EP-23",
+  "show_title": "The Other Side",
+  "compatible_renderers": [
+    "ffmpeg_clear_hud",
+    "remotion_react_json"
+  ],
+  "clear_hud_spec": {
+    "blur_radius": 0,
+    "tint_hex": "0x0B0C12@0.12",
+    "rim_hex": "0xFFFFFF@0.30",
+    "border_thickness_px": 1,
+    "title_safe_margin_pct": 90,
+    "opening_advisory_sec": 6.0,
+    "opening_advisory_label": "18+ MATURE AUDIENCES"
+  },
+  "dual_column_av_pivots": [
+    {
+      "act": 1,
+      "minute": "00:00",
+      "pivot_type": "30s Cold-Open Contradiction Hook",
+      "host": "Karma",
+      "hud": "Clear HUD: Case Docket & Timestamp"
+    },
+    {
+      "act": 2,
+      "minute": "03:30",
+      "pivot_type": "Gap-Theory Exhibit Reveal #1",
+      "host": "Justice",
+      "hud": "Clear HUD: Primary Filing Pull-Out"
+    },
+    {
+      "act": 3,
+      "minute": "07:30",
+      "pivot_type": "Forensic / Audio Contradiction",
+      "host": "Anon",
+      "hud": "Clear HUD: Waveform & Timecode Lock"
+    },
+    {
+      "act": 4,
+      "minute": "15:00",
+      "pivot_type": "Midpoint Open-Loop Cliffhanger",
+      "host": "Karma",
+      "hud": "Clear HUD: Split-Screen Testimony vs. Record"
+    },
+    {
+      "act": 5,
+      "minute": "24:00",
+      "pivot_type": "Court Record, Ruling & Docket Closer",
+      "host": "Justice",
+      "hud": "Clear HUD: Official Outcome & Source Links"
+    }
+  ],
+  "blender_headless_3d_spec": {
+    "enabled": true,
+    "engine": "CYCLES_OR_EEVEE_HEADLESS",
+    "color_management": "AgX",
+    "style": "low_poly_forensic_spatial_mannequin_volumetric_fog",
+    "mandatory_burned_disclosure": "ILLUSTRATION - NOT ACTUAL FOOTAGE",
+    "rule_16_locked": true
+  },
+  "overnight_variant_matrix": {
+    "disk_safety_floor_gb": 7.5,
+    "variants": [
+      {
+        "name": "16x9_youtube_master",
+        "resolution": "1920x1080",
+        "lufs": -14.0,
+        "captions": "outlined_white_arial_ass"
+      },
+      {
+        "name": "9x16_shorts_vertical",
+        "resolution": "1080x1920",
+        "lufs": -14.0,
+        "saliency_crop": true
+      },
+      {
+        "name": "podcast_audio_master",
+        "format": "mp3_192k",
+        "lufs": -16.0
+      }
+    ]
+  },
+  "hybrid_offload_router": {
+    "local_mac_role": "Command Center, FTS5 FOIA Search, Script/Legal Linting, Detective Terminal",
+    "heavy_gpu_target": "free_colab_crush3d_worker",
+    "paid_cloud_gpu_enabled": false,
+    "paid_cloud_budget_usd": 0.0,
+    "archive_target": "rclone_5tb_google_drive_and_icloud"
+  },
+  "indexed_transcript_cues": 736,
+  "generated_at_utc": "2026-12-11T04:04:34.358806+00:00"
+}

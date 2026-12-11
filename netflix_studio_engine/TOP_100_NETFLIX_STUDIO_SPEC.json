@@ -1,0 +1,156 @@
+{
+  "catalog": "Top 100 Netflix & Studio Behind-the-Scenes Mastering & Adaptive Pipeline Capabilities",
+  "total_count": 100,
+  "departments": [
+    {
+      "department": "1. Color Science, HDR & Film Emulation",
+      "items": [
+        {"id": 1, "name": "ACES / OpenColorIO (OCIO) Color Management", "hook": "netflix_color_grade"},
+        {"id": 2, "name": "3D .cube Show LUT Pipeline", "hook": "netflix_color_grade"},
+        {"id": 3, "name": "Optical Film Halation", "hook": "netflix_color_grade"},
+        {"id": 4, "name": "Synthetic Film Grain Modeling (FGS)", "hook": "netflix_color_grade"},
+        {"id": 5, "name": "Highlight Rolloff & Shadow Toe Shaping", "hook": "netflix_color_grade"},
+        {"id": 6, "name": "Broadcast Legal-Range Clamping (Rec.709 16-235)", "hook": "netflix_color_grade"},
+        {"id": 7, "name": "Temporal Deflicker Pass", "hook": "netflix_color_grade"},
+        {"id": 8, "name": "Chromatic Aberration & Subtle Lens Breathing", "hook": "netflix_color_grade"},
+        {"id": 9, "name": "Automated Shot-to-Shot Exposure Matching", "hook": "netflix_color_grade"},
+        {"id": 10, "name": "False-Color & Waveform QA Telemetry", "hook": "photon_qc_gate"}
+      ]
+    },
+    {
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "items": [
+        {"id": 11, "name": "Per-Shot Convex-Hull Encoding (Dynamic Optimizer)", "hook": "imf_stem_packager"},
+        {"id": 12, "name": "VMAF Perceptual Quality Gating (libvmaf)", "hook": "photon_qc_gate"},
+        {"id": 13, "name": "10-Bit 4:2:2 Internal Processing Pipeline", "hook": "netflix_color_grade"},
+        {"id": 14, "name": "IMF-Style Modular Supplemental Packaging", "hook": "imf_stem_packager"},
+        {"id": 15, "name": "Mezzanine Intermediate Mastering (ProRes/FFV1)", "hook": "imf_stem_packager"},
+        {"id": 16, "name": "Zero-Copy Hardware Filtergraphs (VideoToolbox)", "hook": "hardware_adaptive"},
+        {"id": 17, "name": "Temporal Debanding (gradfun / f3kdb)", "hook": "netflix_color_grade"},
+        {"id": 18, "name": "Strict Constant Frame Rate (CFR) Cadence Lock", "hook": "netflix_color_grade"},
+        {"id": 19, "name": "Chunked Parallel Render with Atomic SHA-256 Checkpoints", "hook": "hardware_adaptive"},
+        {"id": 20, "name": "Psychovisual AQ & Lookahead Rate Control", "hook": "imf_stem_packager"}
+      ]
+    },
+    {
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "items": [
+        {"id": 21, "name": "Dual-Pass EBU R128 / ITU-R BS.1770-4 Loudness", "hook": "broadcast_audio_master"},
+        {"id": 22, "name": "Netflix Dialog-Gated Anchor Loudness", "hook": "broadcast_audio_master"},
+        {"id": 23, "name": "True-Peak Brickwall Limiting (-1.0 dBTP)", "hook": "broadcast_audio_master"},
+        {"id": 24, "name": "Frequency-Selective Sidechain Ducking (1-4 kHz)", "hook": "broadcast_audio_master"},
+        {"id": 25, "name": "Multiband Broadcast Dynamics Compression", "hook": "broadcast_audio_master"},
+        {"id": 26, "name": "Surgical De-Essing & Plosive Attenuation", "hook": "broadcast_audio_master"},
+        {"id": 27, "name": "Continuous Room-Tone Bed Synthesis", "hook": "broadcast_audio_master"},
+        {"id": 28, "name": "Convolution Reverb Acoustic Matching", "hook": "broadcast_audio_master"},
+        {"id": 29, "name": "Mid/Side Stereo Mastering", "hook": "broadcast_audio_master"},
+        {"id": 30, "name": "Broadcast DME Stem Exporting", "hook": "imf_stem_packager"}
+      ]
+    },
+    {
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "items": [
+        {"id": 31, "name": "Micro-Breath & Cadence Pause Injection", "hook": "post_tts"},
+        {"id": 32, "name": "Dynamic Prosody Tension Curve", "hook": "post_tts"},
+        {"id": 33, "name": "Automated J-Cut & L-Cut Audio Pre-Lapping", "hook": "post_tts"},
+        {"id": 34, "name": "Acoustic Perspective Filter Bank (911/Courtroom/Bodycam)", "hook": "post_tts"},
+        {"id": 35, "name": "Phonetic & Proper-Noun Override Lexicon", "hook": "pre_script"},
+        {"id": 36, "name": "Per-Host EQ & Harmonic Warmth Signatures", "hook": "broadcast_audio_master"},
+        {"id": 37, "name": "Cross-Chunk Formant & Pitch Consistency Gate", "hook": "post_tts"},
+        {"id": 38, "name": "Equal-Power Micro-Crossfades (acrossfade)", "hook": "post_tts"},
+        {"id": 39, "name": "Real-Time WPM Pacing Telemetry", "hook": "post_tts"},
+        {"id": 40, "name": "Phoneme-to-Viseme Lip-Sync Alignment", "hook": "post_tts"}
+      ]
+    },
+    {
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "items": [
+        {"id": 41, "name": "True Optical Frosted-Glass Compositing", "hook": "frosted_glass_hud"},
+        {"id": 42, "name": "Cubic-Bezier Kinetic Typography", "hook": "frosted_glass_hud"},
+        {"id": 43, "name": "Animated Evidence & Document Highlight Sweeps", "hook": "frosted_glass_hud"},
+        {"id": 44, "name": "2.5D Depth-Map Parallax", "hook": "frosted_glass_hud"},
+        {"id": 45, "name": "Audio-Reactive Oscilloscope & Waveform Plates", "hook": "frosted_glass_hud"},
+        {"id": 46, "name": "Motion-Blurred Upper/Lower-Third Glass Cards", "hook": "frosted_glass_hud"},
+        {"id": 47, "name": "Adaptive Vignette & Edge Falloff", "hook": "netflix_color_grade"},
+        {"id": 48, "name": "Procedural Noir Atmosphere Layers", "hook": "frosted_glass_hud"},
+        {"id": 49, "name": "Saliency-Guided 9:16 Auto-Reframing", "hook": "imf_stem_packager"},
+        {"id": 50, "name": "Beat-Synced Act-Break Stingers", "hook": "frosted_glass_hud"}
+      ]
+    },
+    {
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "items": [
+        {"id": 51, "name": "Transient & Beat-Grid Cutting", "hook": "pre_render"},
+        {"id": 52, "name": "Max-Static-Shot Pattern-Interrupt Enforcer", "hook": "pre_render"},
+        {"id": 53, "name": "Semantic B-Roll Matcher with Cooldown Lock", "hook": "pre_render"},
+        {"id": 54, "name": "Shot-Scale Alternation Engine", "hook": "pre_render"},
+        {"id": 55, "name": "Cold-Open Hook Extractor", "hook": "pre_render"},
+        {"id": 56, "name": "Retention Tension-Arc Pacing Map", "hook": "pre_script"},
+        {"id": 57, "name": "Auto-Generated YouTube Chapter Markers", "hook": "post_publish"},
+        {"id": 58, "name": "Dynamic Aspect-Ratio Shifts", "hook": "pre_render"},
+        {"id": 59, "name": "Curated Transition Matrix (xfade/dip/L-cut)", "hook": "pre_render"},
+        {"id": 60, "name": "Micro-Zoom Reveal Emphasis", "hook": "pre_render"}
+      ]
+    },
+    {
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "items": [
+        {"id": 61, "name": "Black-Frame & Freeze-Frame Scanner", "hook": "photon_qc_gate"},
+        {"id": 62, "name": "Audio Phase, Clipping & Silence Auditor", "hook": "photon_qc_gate"},
+        {"id": 63, "name": "Long-Form A/V Sync Drift Verifier", "hook": "photon_qc_gate"},
+        {"id": 64, "name": "Caption Safe-Zone & Reading-Speed (CPS) Gate", "hook": "photon_qc_gate"},
+        {"id": 65, "name": "Automated PII & Minor-Privacy Redaction Audit", "hook": "photon_qc_gate"},
+        {"id": 66, "name": "Macroblocking & Bitrate-Spike Anomaly Detector", "hook": "photon_qc_gate"},
+        {"id": 67, "name": "Dialogue-to-Background SNR Check", "hook": "photon_qc_gate"},
+        {"id": 68, "name": "Content-Advisory Slate & Runtime Compliance Gate", "hook": "photon_qc_gate"},
+        {"id": 69, "name": "Complete FFprobe Schema Manifest", "hook": "photon_qc_gate"},
+        {"id": 70, "name": "SHA-256 Byte-Verification & Archive Proof", "hook": "photon_qc_gate"}
+      ]
+    },
+    {
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "items": [
+        {"id": 71, "name": "Headless GPU Batch Rendering (Blender EEVEE Next)", "hook": "pre_render"},
+        {"id": 72, "name": "USD Modular Scene Assembly", "hook": "pre_render"},
+        {"id": 73, "name": "AOV / Cryptomatte Multi-Pass Compositing", "hook": "pre_render"},
+        {"id": 74, "name": "Physically Based Noir Lighting Presets", "hook": "pre_render"},
+        {"id": 75, "name": "Rack-Focus & Physical Depth-of-Field", "hook": "pre_render"},
+        {"id": 76, "name": "Procedural Handheld Camera Trauma", "hook": "pre_render"},
+        {"id": 77, "name": "Temporal Consistency Smoothing", "hook": "pre_render"},
+        {"id": 78, "name": "Stylized Dark-Noir Reconstruction Shader", "hook": "pre_render"},
+        {"id": 79, "name": "Clean Matte Keying & Edge-Light Wrap", "hook": "pre_render"},
+        {"id": 80, "name": "JSON-Driven Scene Graph Assembly", "hook": "pre_render"}
+      ]
+    },
+    {
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "items": [
+        {"id": 81, "name": "Drop-In Plugin Hook Registry", "hook": "hardware_adaptive"},
+        {"id": 82, "name": "Hardware-Aware Adaptive Encoder Selector", "hook": "hardware_adaptive"},
+        {"id": 83, "name": "Disk-Pressure Guardian", "hook": "hardware_adaptive"},
+        {"id": 84, "name": "Resumable DAG Pipeline with Content-Addressed Cache", "hook": "hardware_adaptive"},
+        {"id": 85, "name": "Memory & Thermal Throttling Guard", "hook": "hardware_adaptive"},
+        {"id": 86, "name": "Hot-Swappable JSON Theme & Style Packs", "hook": "hardware_adaptive"},
+        {"id": 87, "name": "Multi-Platform Transcoding Matrix", "hook": "imf_stem_packager"},
+        {"id": 88, "name": "Self-Healing Retry & Fallback Wrapper", "hook": "hardware_adaptive"},
+        {"id": 89, "name": "Structured Failure-Autopsy Logger", "hook": "photon_qc_gate"},
+        {"id": 90, "name": "Fast-Proxy Preview Mode (--proxy)", "hook": "hardware_adaptive"}
+      ]
+    },
+    {
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "items": [
+        {"id": 91, "name": "Dual Netflix Timed-Text (TTML/ASS) + SRT Export", "hook": "post_publish"},
+        {"id": 92, "name": "Speaker-Diarized & Sound-Cue SDH Captions", "hook": "post_publish"},
+        {"id": 93, "name": "Word-Level Karaoke Highlight Timing for Shorts", "hook": "post_publish"},
+        {"id": 94, "name": "Smart Linguistic Line-Breaking", "hook": "post_publish"},
+        {"id": 95, "name": "Automated High-Contrast Thumbnail Compositor", "hook": "post_publish"},
+        {"id": 96, "name": "Chaptered Podcast Master Packaging", "hook": "imf_stem_packager"},
+        {"id": 97, "name": "Clean M&E (Music & Effects) Track Export", "hook": "imf_stem_packager"},
+        {"id": 98, "name": "Automated Platform Metadata & SEO Packager", "hook": "post_publish"},
+        {"id": 99, "name": "Upload-Quota Queue & Retry Scheduler", "hook": "post_publish"},
+        {"id": 100, "name": "One-Command Master Ship Proof Manifest", "hook": "photon_qc_gate"}
+      ]
+    }
+  ]
+}

@@ -83,8 +83,18 @@ def checkpoint(project,work):
         errors=validate(expected,review)
     except (OSError,ValueError,TypeError,AttributeError) as exc:
         errors=["Invalid independent script review: "+str(exc)[:200]]
+    from studio_engine_bridge import audit_project_pre_tts
+    fortune500_audit=audit_project_pre_tts(project,work_dir=work,strict_runtime=False)
     return {"status":"held" if errors else "review_record_complete",
             "review_template":str(path),"script_sha256":expected["script_sha256"],
             "flagged_turns":sum(bool(t["risk_flags"]) for t in expected["turns"]),
             "errors":errors,"publication_approved":False,
-            "fact_verification_performed_by_gate":False}
+            "fact_verification_performed_by_gate":False,
+            "fortune500_audit":{
+                "status":fortune500_audit["status"],
+                "clear_hud_locked":fortune500_audit["clear_hud_locked"],
+                "audit_path":fortune500_audit.get("audit_path"),
+                "build_receipt_path":fortune500_audit.get("build_receipt_path"),
+                "failures":fortune500_audit["retention_lint"]["failures"],
+                "warnings":fortune500_audit["retention_lint"]["warnings"],
+            }}

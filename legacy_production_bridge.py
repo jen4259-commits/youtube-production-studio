@@ -902,7 +902,12 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     report["render_validation"]=validate_render(output,review.total_duration(),notice_seconds=opening_end)
     report["errors"].extend(report["render_validation"]["warnings"])
     target=float(project.target_duration or 1800)
+    from production_fulfillment import flexible_private_runtime
+    flexible=flexible_private_runtime(project)
     short=measured["duration"]+1<target and not project.case_info.get("urgent_short_report_approved")
+    report.update(runtime_target_seconds=target, runtime_target_advisory=flexible,
+                  runtime_shortfall_seconds=max(0,target-measured["duration"]))
+    short=short and not flexible
     if abs(measured["duration"]-review.total_duration())>1.5:
         raise ValueError("Private render duration differs from measured timeline.")
     report.update(status="partial_private_review" if incomplete else ("private_review_short_of_target" if short else "private_review_rendered"),

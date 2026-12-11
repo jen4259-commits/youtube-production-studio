@@ -31,7 +31,14 @@ def cleared(a):
     return bool(a and a.get("rights_status") in CLEARED and not a.get("local_copy_deleted")
                 and Path(a.get("path") or "").is_file())
 
+def flexible_private_runtime(project):
+    info = project.case_info
+    return info.get("private_review_only") is True and info.get("publication_hold") is True
+
 def runtime_floor(project):
+    # Private cuts follow available evidence; duration remains exact for media QC.
+    if flexible_private_runtime(project):
+        return 0
     return 0 if (project.case_info.get("urgent_short_report_approved") is True
                  and str(project.case_info.get("urgent_short_report_reason", "")).strip()) else 1800
 

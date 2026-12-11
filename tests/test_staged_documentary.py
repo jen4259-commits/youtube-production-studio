@@ -103,3 +103,28 @@ class StagedDraftTests(unittest.TestCase):
         self.assertFalse(scene_similarity(later[0]["text"],[callback]))
         self.assertTrue(substantial_repetition(earlier,seen))
         self.assertTrue(scene_similarity(callback,[later[0]["text"]]))
+
+    def test_recycled_sentences_across_multiple_scenes_are_held(self):
+        from staged_documentary import repeated_sentence_keys,substantial_repetition
+        a="The report describes a witness returning to the station the next morning."
+        b="The committee reviewed that account in a separate meeting with counsel."
+        _,seen=repeated_sentence_keys([{"speaker":"anon","text":a},{"speaker":"justice","text":b}])
+        repeated=[{"speaker":"karma","text":a+" "+b+" What changed?"}]
+        self.assertTrue(substantial_repetition(repeated,seen))
+
+    def test_invented_percentage_is_held(self):
+        from staged_documentary import unsupported_percentages
+        self.assertEqual(unsupported_percentages("In 37% of cases, the result changed.",[{"excerpt":"No statistical evidence here."}]),["37"])
+        self.assertEqual(unsupported_percentages("37 percent of the participants responded.",[{"excerpt":"37% of the participants responded."}]),[])
+        source=SimpleNamespace(title="Record",publisher="Court",published_at="",url="https://example.org/record",content="No statistical evidence here.")
+        client=SimpleNamespace(_generate_json=Mock(return_value={"scenes":[{"title":"Fixture","source_ids":["1"],"dialogue":[{"speaker":"karma","text":"The record shows 37% of the participants responded to the question in this case."}]}]}))
+        with self.assertRaises(ResearchServiceError):
+            draft_sections(client,SimpleNamespace(case_info={}),"Test",[source],stages=(("evidence_exchange","Review record"),))
+
+
+    def test_evidence_exchange_prefers_previously_unused_documents(self):
+        from staged_documentary import research_brief
+        a=SimpleNamespace(title="Record A",publisher="Court",published_at="",url="https://example.org/a",content="surveillance testimony and judgment. "*180)
+        b=SimpleNamespace(title="Record B",publisher="Court",published_at="",url="https://example.org/b",content="surveillance testimony and judgment. "*180)
+        rows,_=research_brief([a,b],"evidence_exchange",cap=1,excerpt_limit=180,prior_windows=[(a.url,0,180)])
+        self.assertEqual(rows[0]["url"],b.url)

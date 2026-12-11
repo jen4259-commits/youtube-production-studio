@@ -14,7 +14,7 @@ import time
 from uuid import uuid4
 import os
 
-KINDS={"fresh_assignment","source_recheck","correction_review","animation_return","private_finishing"}
+KINDS={"fresh_assignment","source_recheck","correction_review","animation_return","private_finishing","editorial_continuation"}
 STATES={"queued","running","complete","held"}
 def canonical(value):
     return json.dumps(value,sort_keys=True,ensure_ascii=False,allow_nan=False)
@@ -71,14 +71,15 @@ class Queue:
             self.db.execute("UPDATE jobs SET state='held',lease=NULL,expires=NULL,result=? WHERE id=?",
                 (canonical({"reason":"Expired lease; reconcile output before retry"}),row["id"]))
             self.event(row["id"],"expired_held")
-    def claim(self,lease_seconds=3600):
+    def claim(self,lease_seconds=3600,*,kind=None):
+        if kind is not None and kind not in KINDS:raise ValueError("Unknown job kind.")
         if not 30<=lease_seconds<=86400:raise ValueError("Invalid lease duration.")
         with self.transaction():
             self.recover()
             paused=self.db.execute("SELECT value FROM controls WHERE key='paused'").fetchone()
             if paused and paused[0]=="yes":return None
             if self.db.execute("SELECT 1 FROM jobs WHERE state='running'").fetchone():return None
-            row=self.db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY priority DESC,created,id LIMIT 1").fetchone()
+            row=self.db.execute("SELECT * FROM jobs WHERE state='queued' AND (? IS NULL OR kind=?) ORDER BY priority DESC,created,id LIMIT 1",(kind,kind)).fetchone()
             if not row:return None
             token=uuid4().hex
             self.db.execute("UPDATE jobs SET state='running',attempts=attempts+1,lease=?,expires=? WHERE id=?",

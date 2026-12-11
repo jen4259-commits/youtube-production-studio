@@ -95,7 +95,10 @@ def private_package(project,master,validation,root):
     retention["master_sha256"]=actual
     retention["edit_identity_review_required"]=True
     save("retention_edit_map.json",retention)
-    meta=build_metadata(project)
+    from youtube_chapters import build_chapters
+    chapter_package=build_chapters(project,info["duration"],actual)
+    save("youtube_chapters.json",chapter_package)
+    meta=build_metadata(project,chapter_package=chapter_package)
     meta.update(reviewed=False,publication_approved=False)
     save("metadata_draft.json",meta)
     review=template()

@@ -12,17 +12,26 @@ import sys
 from crushd_operations_queue import Queue,default_path
 from crushd_assignments import resolve,batch_arguments,REPO_ROOT
 
-def run_once(queue):
-    job=queue.claim(lease_seconds=600)
+def run_once(queue,*,kind=None):
+    job=queue.claim(lease_seconds=600,kind=kind)
     if not job:return {"status":"idle_or_paused"}
     result={"job_id":job["id"],"publication_approved":False}
     child=None
     try:
-        if job["kind"]!="fresh_assignment":raise ValueError("No tested executor registered for this operation.")
         p=job["payload"]
-        from jinxd_production import default_library_root
-        a=resolve(p["episode"],default_library_root())
-        args=batch_arguments(a,p["case"],p.get("plan_only") is True)
+        if job["kind"]=="correction_review":
+            from crushd_editorial_triage import execute
+            result.update(execute(p,heartbeat=lambda:queue.heartbeat(job["id"],job["lease"],600)))
+            queue.finish(job["id"],job["lease"],result,complete=True)
+            return result
+        if job["kind"]=="editorial_continuation":
+            from crushd_editorial_handoff import continuation_args
+            args=continuation_args(p)
+        elif job["kind"]=="fresh_assignment":
+            from jinxd_production import default_library_root
+            a=resolve(p["episode"],default_library_root())
+            args=batch_arguments(a,p["case"],p.get("plan_only") is True)
+        else:raise ValueError("No tested executor registered for this operation.")
         log=queue.path.parent/(job["id"]+".log")
         with log.open("x",encoding="utf-8") as f:
             child=subprocess.Popen([sys.executable,str(REPO_ROOT/"diamond_batch_production.py"),*args],

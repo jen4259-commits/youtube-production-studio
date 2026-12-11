@@ -130,13 +130,14 @@ def discovery(project, agent, source_engine, progress):
     from crushd_source_freshness import text_hash
     from crushd_research_profiles import select_profile,video_suffixes
     profile=select_profile(subject,project.case_info.get("catalog_episode_id",""))
-    from crushd_case_scope import scope_for,matches_scope
+    from crushd_case_scope import scope_for,matches_scope,authority_matches
     scope=scope_for(subject,project.case_info.get("catalog_episode_id",""))
     if fresh and scope:
         known_urls={r["url"] for r in project.sources}
-        for url in scope["seeds"]:
+        for url in list(scope["seeds"])+list(scope.get("authority_seeds",{})):
             if url not in known_urls:
-                project.add_source(url,url,notes="Incident-specific public reporting lead; verify retrieved text and media rights.")
+                authority=url in scope.get("authority_seeds",{})
+                project.add_source(url,url,notes="Jurisdiction-specific legal or policy lead; verify applicable version and interpretation." if authority else "Incident-specific public reporting lead; verify retrieved text and media rights.")
     project.case_info["research_profile"]=profile
     progress("Research profiles: "+", ".join(profile["profiles"]))
     def add(url,title,parent="",direct=False,lane="source_page",metadata=None):
@@ -189,12 +190,15 @@ def discovery(project, agent, source_engine, progress):
             fetched=source_engine.fetch(url,force=True) if fresh else source_engine.fetch(url)
             # A tracker link is a navigation lead, not a case identity check.
             from diamond_case_inputs import case_match
-            if fresh and not (case_match(subject,fetched.title) or case_match(subject,fetched.content) or relevant_title(subject,fetched.title) or (scope and matches_scope(scope,fetched.title,fetched.content))):
+            if fresh and not (case_match(subject,fetched.title) or case_match(subject,fetched.content) or relevant_title(subject,fetched.title) or (scope and matches_scope(scope,fetched.title,fetched.content)) or authority_matches(scope,url,fetched.title,fetched.content)):
                 progress("Unconfirmed case identity; keep link in inventory only: "+url[:180])
                 continue
             if fetched.title and fetched.title!=url:
                 source["title"]=fetched.title
-            candidates += fetched.metadata.get("media_candidates",[])
+            if authority_matches(scope,url,fetched.title,fetched.content):
+                candidates=[]
+            else:
+                candidates += fetched.metadata.get("media_candidates",[])
             metadata.update(fetched.metadata)
             source["media_candidates"]=list(dict.fromkeys(candidates))
             # Some publishers host the original recording on its own explicitly
@@ -688,7 +692,7 @@ def synthesize(project, config, voices, progress):
                 key=hashlib.sha256((role+digest(text)+sample_hashes[role]+voices.QWEN_TTS_MODEL).encode()).hexdigest()[:24]
                 path=folder/(key+".mp3")
                 if not path.exists():jobs.append((clean,role,path))
-                parts.append({"scene_id":scene["id"],"turn":t,"part":p,"speaker":role,"script_sha256":digest(text),"path":str(path),"text":text})
+                parts.append({"scene_id":scene["id"],"turn":t,"part":p,"speaker":role,"script_sha256":digest(text),"path":str(path),"text":text,"voice_identity":sample_hashes[role]})
     progress(f"Generating {len(jobs)} exact host voice parts using original local MLX engine.")
     prior={key:os.environ.get(key) for key in ("HF_HUB_OFFLINE","TRANSFORMERS_OFFLINE","JINXD_TTS_PROVIDER")}
     os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",JINXD_TTS_PROVIDER="local")
@@ -898,7 +902,12 @@ def build_private(project, config, media, records, voice_parts, work, progress):
     report["render_validation"]=validate_render(output,review.total_duration(),notice_seconds=opening_end)
     report["errors"].extend(report["render_validation"]["warnings"])
     target=float(project.target_duration or 1800)
+    from production_fulfillment import flexible_private_runtime
+    flexible=flexible_private_runtime(project)
     short=measured["duration"]+1<target and not project.case_info.get("urgent_short_report_approved")
+    report.update(runtime_target_seconds=target, runtime_target_advisory=flexible,
+                  runtime_shortfall_seconds=max(0,target-measured["duration"]))
+    short=short and not flexible
     if abs(measured["duration"]-review.total_duration())>1.5:
         raise ValueError("Private render duration differs from measured timeline.")
     report.update(status="partial_private_review" if incomplete else ("private_review_short_of_target" if short else "private_review_rendered"),
@@ -907,7 +916,7 @@ def build_private(project, config, media, records, voice_parts, work, progress):
         report["errors"].append(f"Measured private cut is {measured['duration']/60:.1f} minutes against a {target/60:.1f}-minute target; further substantive evidence needed. No padding.")
     return report
 
-def build(project_root, progress=print, *, polish=False, redraft=False, plan_only=False, resume_acquisition=None):
+def build(project_root, progress=print, *, polish=False, redraft=False, plan_only=False, resume_acquisition=None, writer_draft=None):
     project=Project.load(str(project_root))
     fast_mode = project.case_info.get("production_mode") == "fast"
     if not project.scenes and not fast_mode and not project.case_info.get("local_first_batch"):raise ValueError("Draft the chosen case before building its media.")
@@ -997,11 +1006,16 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 write_new(snapshot_path,fresh_snapshot)
                 report["source_snapshot"]=str(snapshot_path)
                 report["fresh_discovery"]={"leads":len(leads),"new_record_urls":len(set(by_url)-{r["url"] for r in prior_snapshot.get("sources",[])}),"publication_approved":False}
+                if not redraft:
+                    from crushd_editorial_handoff import verify_reviewed_sources
+                    original=json.loads(Path(json.loads(Path(resume_acquisition).read_text())["source_snapshot"]).read_text())
+                    checkpoint()
+                    verify_reviewed_sources(original,fresh_snapshot)
                 from crushd_evidence_inventory import video_id
                 urls={r.get("url") for r in report["media"]}
                 ids={video_id(u) for u in urls}-{None}
                 hashes={r.get("sha256") for r in report["media"]}
-                for lead in leads:
+                for lead in (leads if redraft else []):
                     url=lead["url"];vid=video_id(url)
                     if url in urls or (vid and vid in ids):continue
                     try:
@@ -1125,6 +1139,12 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
+        from crushd_runtime_expansion import expansion
+        report["runtime_expansion"]=expansion(report["media"])
+        save_json(work/"runtime_expansion.json",report["runtime_expansion"])
+        if report["runtime_expansion"]["required"]:
+            progress("Raw footage below 10 minutes: additional evidence, roundtable and CrUsH-3d work orders activated.")
+        checkpoint()
         edit=None
         if project.case_info.get("local_first_batch") or plan_only:
             report["stage"]="source_first_planning";checkpoint()
@@ -1142,6 +1162,11 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             report["source_first_timeline"]=str(plan_path)
             report["planned_source_seconds"]=source_plan["planned_source_seconds"]
             report["known_audio_source_seconds"]=source_plan["known_audio_source_seconds"]
+            if resume_acquisition and not redraft:
+                from crushd_editorial_handoff import verify_reviewed_cuts
+                original_plan=json.loads(Path(json.loads(Path(resume_acquisition).read_text())["source_first_timeline"]).read_text())
+                checkpoint()
+                verify_reviewed_cuts(original_plan,source_plan)
             from crushd_evidence_priority import audit_selected_cuts
             report["source_mix_audit"]=audit_selected_cuts(source_plan["selected_cuts"],report["media"])
             from diamond_source_edit import prepare_source_edit
@@ -1209,8 +1234,16 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             # Blueprint hints are acquisition/navigation metadata only. Do not send
             # raw tracker headings, selection rationale or blueprint notes to TTS drafting.
             instruction="Write a natural, sourced host conversation using only supplied case records. No production labels, repeated introductions, or padding. Do not repeat fictional host backstories. A machine transcript may contain third-party narration; never attribute unidentified speakers to police, witnesses or the accused without review."
+            if report["runtime_expansion"]["required"]:
+                instruction+=" Raw footage is under ten minutes: develop distinct sourced analysis, roundtable questions and explanatory visual requests, preserving the assigned cast. Never fabricate evidence or repeat facts merely to reach runtime."
             if scope:instruction+=" Incident scope: "+scope["subject"]+"; "+scope["jurisdiction"]+"; "+scope["incident"]+". Ignore same-name records from other incidents or jurisdictions."
-            if project.case_info.get("local_first_batch"):
+            if writer_draft is not None:
+                from crushd_writer_handoff import load_draft
+                scenes,gaps,receipt=load_draft(writer_draft,project,sources,source_plan if edit else {},report["media"])
+                report["writer_profile"]=receipt
+                save_json(work/"external_writer_handoff.json",receipt)
+                progress("External source-linked writer draft validated; independent editorial review still required.")
+            elif project.case_info.get("local_first_batch"):
                 from urllib.request import urlopen
                 try:
                     with urlopen("http://127.0.0.1:11434/api/tags",timeout=8) as response:
@@ -1236,7 +1269,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                     report["hook_candidates"]=str(work/"hook_candidates.json")
                     if shortlist:
                         instruction+=" Opening candidate transcript navigation lead (unverified; do not assert visuals): "+shortlist[0]["candidate_transcript"][:600]
-                    stages,contexts=flow_tasks(source_plan,report["media"],target_seconds=project.target_duration)
+                    stages,contexts=flow_tasks(source_plan,report["media"],target_seconds=project.target_duration,expand_short=True)
                     save_json(work/"evidence_flow_plan.json",{"private_only":True,"publication_approved":False,"tasks":[{"kind":k,"goal":g,"context":c} for (k,g),c in zip(stages,contexts)]})
                     report["evidence_flow_plan"]=str(work/"evidence_flow_plan.json")
                     checkpoint()
@@ -1433,6 +1466,11 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 report["caption_validation"]={"status":"failed","error":str(exc)[:300]}
                 report["errors"].append("Caption validation: "+str(exc)[:300])
         if result.get("output"):
+            report["runtime_expansion"]=expansion(report["media"],result["measured_media"]["duration"])
+            save_json(work/"runtime_expansion.json",report["runtime_expansion"])
+            if report["runtime_expansion"]["runtime_gap_seconds"]>0:
+                report["status"]="private_review_expansion_required"
+                report["errors"].append("Finished-episode minimum not met; complete source-linked expansion work orders before final review.")
             report.update(output=result["output"],measured_media=result["measured_media"])
             project.case_info["latest_private_review"]=result["output"]
             project.case_info["latest_build_report"]=str(destination)

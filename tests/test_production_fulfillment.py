@@ -17,6 +17,21 @@ class FulfillmentTests(unittest.TestCase):
             self.assertEqual(runtime_floor(p), 0)
             self.assertTrue(inspect_project(p)["preview_blockers"])
 
+    def test_flexible_private_cut_keeps_all_other_gates(self):
+        with TemporaryDirectory() as d:
+            p = Project("test", d)
+            p.add_scene("Test", 120, dialogue=[{"speaker":"karma","text":"Test."}])
+            p.build_scene_timeline()
+            p.case_info.update(private_review_only=True, publication_hold=True)
+            self.assertEqual(runtime_floor(p), 0)
+            r=inspect_project(p)
+            self.assertFalse(any("planned minutes" in b for b in r["preview_blockers"]))
+            self.assertIn("Cleared scene visuals missing.",r["preview_blockers"])
+            self.assertIn("Exact approved host narration missing.",r["preview_blockers"])
+            self.assertIn("Newsroom hold active.",r["release_blockers"])
+            p.case_info["publication_hold"]=False
+            self.assertEqual(runtime_floor(p),1800)
+
     def test_manifest_refuses_wrong_script(self):
         with TemporaryDirectory() as d:
             p = Project("test", d)

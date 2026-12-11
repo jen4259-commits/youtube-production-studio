@@ -47,6 +47,23 @@ def find_files(roots: Iterable[Path], extensions: set[str]) -> list[Path]:
     return found
 
 
+def caption_ffmpeg() -> str:
+    """Use an existing libass-capable binary; never silently drop captions."""
+    candidates = [shutil.which("ffmpeg"), "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg",
+                  "/usr/local/opt/ffmpeg-full/bin/ffmpeg"]
+    for candidate in dict.fromkeys(candidates):
+        if not candidate or not Path(candidate).is_file():
+            continue
+        try:
+            result = subprocess.run([candidate, "-hide_banner", "-filters"],
+                                    capture_output=True, text=True, timeout=10, check=True)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if any("subtitles" in line.split()[:3] for line in result.stdout.splitlines()):
+            return candidate
+    raise RuntimeError("No installed FFmpeg supports burned subtitles.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="JiN-Xd all-speech caption assembler")
     parser.add_argument("--ep", help="Target episode, for example EP-01")
@@ -230,17 +247,33 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         print("[DRY-RUN] " + " ".join(ffmpeg_command))
-    else:
-        try:
-            result = subprocess.run(ffmpeg_command)
-        except OSError as exc:
-            print(f"[ERROR] Could not start ffmpeg: {exc}", file=sys.stderr)
-            return 2
-        if result.returncode != 0:
-            print(f"[ERROR] ffmpeg exited with status {result.returncode}.", file=sys.stderr)
-            return result.returncode
+        print("[PLAN ONLY] No media rendered or verified.")
+        return 0
 
-    print(f"[OK] Episode {episode} picture-lock rendered.")
+    if subtitle is None:
+        print("[ERROR] Caption source required for a captions-burned master.", file=sys.stderr)
+        return 4
+
+    if __package__:
+        from . import studio_media_gate as gate
+    else:
+        import studio_media_gate as gate
+
+    receipt = export_path.with_suffix(".media-receipt.json")
+    try:
+        ffmpeg_command[0] = caption_ffmpeg()
+    except RuntimeError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 4
+    ffmpeg_command[1] = "-n"
+    try:
+        gate.run_producer("master", export_path, receipt, ffmpeg_command,
+                          expected_duration=args.duration)
+        gate.verify("master", export_path, receipt)
+    except (gate.MediaRejected, OSError, ValueError) as exc:
+        print(f"[ERROR] Unverified render: {exc}", file=sys.stderr)
+        return 4
+    print(f"[OK] Episode {episode} picture-lock media verified; private review required.")
     return 0
 
 

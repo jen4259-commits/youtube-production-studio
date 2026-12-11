@@ -1,3 +1,6 @@
+import Foundation
+
+#if canImport(SwiftUI) && canImport(WebKit)
 import SwiftUI
 import WebKit
 
@@ -69,14 +72,11 @@ struct StudioHostView: View {
 
             HStack(spacing: 8) {
                 Button("Local :3001") {
-                    studioURL = URL(string: "http://localhost:3001")!
-                }
-                Button("LAN iPad") {
-                    studioURL = URL(string: "http://192.168.12.134:3001")!
+                    studioURL = StudioEndpointValidator.resolveTargetURL(preferredRaw: "http://localhost:3001")
                 }
                 Button("Bundled HTML") {
                     if let bundled = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "frontend") {
-                        studioURL = bundled
+                        studioURL = StudioEndpointValidator.resolveTargetURL(preferredRaw: "", bundledHTML: bundled)
                     }
                 }
             }
@@ -88,3 +88,4 @@ struct StudioHostView: View {
         }
     }
 }
+#endif

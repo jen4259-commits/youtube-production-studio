@@ -1139,6 +1139,12 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                     rights_status="unverified",release_status="private_archive",copy_to_project=False,
                     attribution=row["title"],rights_notes="Automatically retrieved private research lead; factual and rights review required.")
         project.save()
+        from crushd_runtime_expansion import expansion
+        report["runtime_expansion"]=expansion(report["media"])
+        save_json(work/"runtime_expansion.json",report["runtime_expansion"])
+        if report["runtime_expansion"]["required"]:
+            progress("Raw footage below 10 minutes: additional evidence, roundtable and CrUsH-3d work orders activated.")
+        checkpoint()
         edit=None
         if project.case_info.get("local_first_batch") or plan_only:
             report["stage"]="source_first_planning";checkpoint()
@@ -1228,6 +1234,8 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
             # Blueprint hints are acquisition/navigation metadata only. Do not send
             # raw tracker headings, selection rationale or blueprint notes to TTS drafting.
             instruction="Write a natural, sourced host conversation using only supplied case records. No production labels, repeated introductions, or padding. Do not repeat fictional host backstories. A machine transcript may contain third-party narration; never attribute unidentified speakers to police, witnesses or the accused without review."
+            if report["runtime_expansion"]["required"]:
+                instruction+=" Raw footage is under ten minutes: develop distinct sourced analysis, roundtable questions and explanatory visual requests, preserving the assigned cast. Never fabricate evidence or repeat facts merely to reach runtime."
             if scope:instruction+=" Incident scope: "+scope["subject"]+"; "+scope["jurisdiction"]+"; "+scope["incident"]+". Ignore same-name records from other incidents or jurisdictions."
             if writer_draft is not None:
                 from crushd_writer_handoff import load_draft
@@ -1458,6 +1466,11 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                 report["caption_validation"]={"status":"failed","error":str(exc)[:300]}
                 report["errors"].append("Caption validation: "+str(exc)[:300])
         if result.get("output"):
+            report["runtime_expansion"]=expansion(report["media"],result["measured_media"]["duration"])
+            save_json(work/"runtime_expansion.json",report["runtime_expansion"])
+            if report["runtime_expansion"]["runtime_gap_seconds"]>0:
+                report["status"]="private_review_expansion_required"
+                report["errors"].append("Finished-episode minimum not met; complete source-linked expansion work orders before final review.")
             report.update(output=result["output"],measured_media=result["measured_media"])
             project.case_info["latest_private_review"]=result["output"]
             project.case_info["latest_build_report"]=str(destination)

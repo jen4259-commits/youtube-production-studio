@@ -56,6 +56,11 @@ def flow_tasks(plan,media,*,target_seconds=1800):
         next_url=by_path.get(str(Path(cuts[i]["path"]).resolve()),{}).get("url") if i<len(cuts) else None
         if pending>=interval or next_url!=row.get("url") or i==len(cuts):
             emit();pending=0.
+    from crushd_runtime_expansion import expansion
+    if expansion(media)["required"]:
+        for kind in ("recognition","law_enforcement_perspective","defense_perspective","legal_analysis","ripple_effect","public_questions"):
+            tasks.append((kind,goals[kind]+" Add only a distinct supported beat; request a brief approved-host or labeled explanatory visual when useful."))
+            contexts.append(None)
     tasks.append(("closing_resources",goals["closing_resources"]));contexts.append(None)
     return tasks,contexts
 

@@ -45,6 +45,11 @@ class SourceFirstTests(unittest.TestCase):
         self.assertIsNone(contexts[-1])
         self.assertEqual([x["anchor"]["after_cut"] for x in contexts[1:-1]],list(range(1,7)))
         self.assertTrue(any(x["chapter_change_candidate"] for x in contexts[1:-1]))
+        expanded, expanded_contexts=flow_tasks({"selected_cuts":cuts},media,expand_short=True)
+        self.assertEqual([x["anchor"]["after_cut"] for x in expanded_contexts if x],list(range(1,7)))
+        self.assertEqual(expanded[-1][0],"closing_resources")
+        self.assertIn("legal_analysis",[k for k,g in expanded])
+        self.assertEqual(len(expanded),len(expanded_contexts))
 
 if __name__=="__main__":
     unittest.main()

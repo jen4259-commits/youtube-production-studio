@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-def flow_tasks(plan,media,*,target_seconds=1800):
+def flow_tasks(plan,media,*,target_seconds=1800,expand_short=False):
     from staged_documentary import STAGES
     goals=dict(STAGES)
     by_path={str(Path(r["path"]).resolve()):r for r in media}
@@ -57,7 +57,7 @@ def flow_tasks(plan,media,*,target_seconds=1800):
         if pending>=interval or next_url!=row.get("url") or i==len(cuts):
             emit();pending=0.
     from crushd_runtime_expansion import expansion
-    if expansion(media)["required"]:
+    if expand_short and expansion(media)["required"]:
         for kind in ("recognition","law_enforcement_perspective","defense_perspective","legal_analysis","ripple_effect","public_questions"):
             tasks.append((kind,goals[kind]+" Add only a distinct supported beat; request a brief approved-host or labeled explanatory visual when useful."))
             contexts.append(None)

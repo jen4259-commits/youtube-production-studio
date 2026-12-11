@@ -1269,7 +1269,7 @@ def build(project_root, progress=print, *, polish=False, redraft=False, plan_onl
                     report["hook_candidates"]=str(work/"hook_candidates.json")
                     if shortlist:
                         instruction+=" Opening candidate transcript navigation lead (unverified; do not assert visuals): "+shortlist[0]["candidate_transcript"][:600]
-                    stages,contexts=flow_tasks(source_plan,report["media"],target_seconds=project.target_duration)
+                    stages,contexts=flow_tasks(source_plan,report["media"],target_seconds=project.target_duration,expand_short=True)
                     save_json(work/"evidence_flow_plan.json",{"private_only":True,"publication_approved":False,"tasks":[{"kind":k,"goal":g,"context":c} for (k,g),c in zip(stages,contexts)]})
                     report["evidence_flow_plan"]=str(work/"evidence_flow_plan.json")
                     checkpoint()

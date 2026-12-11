@@ -52,6 +52,13 @@ class DirectorBridgeTest(unittest.TestCase):
             self.assertEqual(r["video_sha256"],digest(p/"animation.mp4"))
             self.assertFalse((p/"render.lock").exists())
             with self.assertRaises(FileExistsError):process(p,renderer=fixture)
+    def test_frame_rounded_duration_covers_narration(self):
+        p=self.queue()
+        def fixture(image,wav,out):
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=c=blue:s=160x90:r=25:d=1","-c:v","libx264","-pix_fmt","yuv420p",str(out)],check=True)
+        with patch("crushd_director_bridge.shutil.disk_usage",return_value=SimpleNamespace(free=20_000_000_000)):
+            r=process(p,renderer=fixture)
+            self.assertEqual(r["duration"],1.0)
     def test_invalid_output_retains_attempt_and_unlocks(self):
         p=self.queue()
         def fixture(image,wav,out):out.write_bytes(b"not video")

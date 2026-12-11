@@ -81,7 +81,7 @@ def process(folder, renderer=local_render):
             if len(streams)!=1:
                 raise ValueError("Expected one video stream")
             length = min(float(info["format"]["duration"]),float(streams[0].get("duration", info["format"]["duration"])))
-            if not math.isfinite(length) or not float(job["duration"])+.01 <= length <= float(job["duration"])+.75:
+            if not math.isfinite(length) or not float(job["duration"]) <= length <= float(job["duration"])+.75:
                 raise ValueError("Animation does not cover exact narration; no padding or stretching")
             run(["ffmpeg","-nostdin","-v","error","-xerror","-i",raw,"-map","0:v:0","-f","null","-"])
             validate(folder)

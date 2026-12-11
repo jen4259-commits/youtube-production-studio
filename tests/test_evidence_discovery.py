@@ -35,3 +35,37 @@ class EvidenceDiscoveryTests(unittest.TestCase):
     def test_auditor_video_search_is_an_independent_pass(self):
         self.assertTrue(any("auditor" in suffix for suffix in VIDEO_SEARCH_SUFFIXES))
         self.assertIn("auditor_footage",[lane for lane,_,_ in lanes_for("case")])
+
+    def test_legal_research_searches_historical_and_named_publishers(self):
+        engine=SimpleNamespace(research_topic=AsyncMock(return_value=SimpleNamespace(sources=[],provider_errors={})))
+        asyncio.run(search_evidence(engine,"Fictional Example",legal=True))
+        calls=engine.research_topic.call_args_list
+        for domain in ("lawandcrime.com","courttv.com","nbcnews.com","cnn.com","cbc.ca"):
+            self.assertTrue(any(domain in c.args[0] and "historical_news" in c.kwargs["providers"] for c in calls),domain)
+        self.assertTrue(any("recent_news" in c.kwargs["providers"] for c in calls))
+        self.assertTrue(any("historical_news" in c.kwargs["providers"] for c in calls))
+
+    def test_raw_publisher_recordings_have_independent_historical_lane(self):
+        engine=SimpleNamespace(research_topic=AsyncMock(return_value=SimpleNamespace(sources=[],provider_errors={})))
+        asyncio.run(search_evidence(engine,"Fictional Example",legal=True))
+        calls=engine.research_topic.call_args_list
+        matches=[call for call in calls if '"raw video"' in call.args[0] and '"raw interview"' in call.args[0]]
+        self.assertEqual(len(matches),1)
+        self.assertIn("Fictional Example",matches[0].args[0])
+        self.assertIn("historical_news",matches[0].kwargs["providers"])
+
+    def test_historical_news_does_not_change_recent_news_cutoff(self):
+        from unittest.mock import patch,MagicMock
+        from source_research import search_recent_news
+        response=MagicMock()
+        response.__enter__.return_value=response
+        response.status_code=200
+        response.iter_content.return_value=[b"""<rss><channel><item>
+          <title>Fictional Example</title><link>https://example.invalid/report</link>
+          <pubDate>Mon, 01 Jan 2001 12:00:00 GMT</pubDate>
+          <source>Example reporting</source></item></channel></rss>"""]
+        with patch("source_research.requests.get",return_value=response):
+            self.assertEqual(search_recent_news("Fictional Example",3),[])
+            rows=search_recent_news("Fictional Example",3,historical=True)
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["url"],"https://example.invalid/report")

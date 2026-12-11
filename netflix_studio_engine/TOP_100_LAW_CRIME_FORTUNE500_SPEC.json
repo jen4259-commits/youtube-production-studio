@@ -1,0 +1,156 @@
+{
+  "catalog": "Top 100 Law&Crime, Automated Investigative Script & Fortune 500 Media Retention/Legal Secrets",
+  "total_count": 100,
+  "departments": [
+    {
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "items": [
+        {"id": 1, "name": "Zero-Throat-Clearing 5-Second Cold Open", "gate": "linter"},
+        {"id": 2, "name": "In-Media-Res Peak Testimony/911 Hook", "gate": "linter"},
+        {"id": 3, "name": "Immediate Stakes Question Before Title Card", "gate": "linter"},
+        {"id": 4, "name": "Prosecution vs. Defense Dual-Lens Framing", "gate": "linter"},
+        {"id": 5, "name": "Chronological Spine with Tactical Flashbacks", "gate": "script"},
+        {"id": 6, "name": "Turning-Point Cross-Examination Beat Highlight", "gate": "script"},
+        {"id": 7, "name": "Real-Time Case Timeline Anchor Cards", "gate": "render"},
+        {"id": 8, "name": "Jury-Perspective Reframing ('If You Were in the Box')", "gate": "script"},
+        {"id": 9, "name": "Cliffhanger Tease Before Every Mid-Roll Window", "gate": "linter"},
+        {"id": 10, "name": "Verdict & Aftermath Systemic Takeaway", "gate": "script"}
+      ]
+    },
+    {
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "items": [
+        {"id": 11, "name": "Fair Report Privilege Anchoring to Official Filings", "gate": "linter"},
+        {"id": 12, "name": "Strict Allegation vs. Adjudicated Fact Separation", "gate": "linter"},
+        {"id": 13, "name": "Never Confuse Requests/Motions with Court Orders", "gate": "linter"},
+        {"id": 14, "name": "Public-Record Docket & Citation Stamp on Exhibits", "gate": "render"},
+        {"id": 15, "name": "Minor & Non-Public PII Hard-Block Redaction", "gate": "linter"},
+        {"id": 16, "name": "Protected Opinion vs. Verifiable Fact Framing", "gate": "script"},
+        {"id": 17, "name": "Right-of-Reply & All-Sides Balance Logging", "gate": "linter"},
+        {"id": 18, "name": "Sealed-Record & Active Gag-Order Pre-Check", "gate": "linter"},
+        {"id": 19, "name": "Verbatim Controlling Statute & Precedent Check", "gate": "script"},
+        {"id": 20, "name": "Transformative Fair Use Commentary Ratio Guard", "gate": "render"}
+      ]
+    },
+    {
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "items": [
+        {"id": 21, "name": "3-Archetype Friction Engine (People / Law / Insider)", "gate": "linter"},
+        {"id": 22, "name": "Socratic Pushback Loops (Challenge Jargon Immediately)", "gate": "script"},
+        {"id": 23, "name": "45-Second Conversational Ping-Pong Ceiling", "gate": "linter"},
+        {"id": 24, "name": "Inline Visual-Director Cue Tags ([EXHIBIT]/[RECON]/[BROLL])", "gate": "linter"},
+        {"id": 25, "name": "Named Speaker Handoff Continuity", "gate": "script"},
+        {"id": 26, "name": "Contrastive Perspective Swaps ('Now Flip the Badge')", "gate": "script"},
+        {"id": 27, "name": "Plain-English Legal Translation After Every Statute", "gate": "script"},
+        {"id": 28, "name": "Micro-Reaction Interjections (Natural Conversational Pace)", "gate": "script"},
+        {"id": 29, "name": "Word-Count-to-Measured-WPM Runtime Solver (30-Min Lock)", "gate": "linter"},
+        {"id": 30, "name": "Zero-Monologue Wall Rule (Break Any Block > 90 Words)", "gate": "linter"}
+      ]
+    },
+    {
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "items": [
+        {"id": 31, "name": "Animated Highlighter Sweep on Exact Affidavit Lines", "gate": "render"},
+        {"id": 32, "name": "Redacted-Line Reveal Overlays", "gate": "render"},
+        {"id": 33, "name": "Split-Screen Testimony vs. Bodycam/Exhibit Comparison", "gate": "render"},
+        {"id": 34, "name": "Interactive Map & Distance/Sightline Pins", "gate": "render"},
+        {"id": 35, "name": "Synced 911 / Dispatch Transcript Scroller + Waveform", "gate": "render"},
+        {"id": 36, "name": "Charge-Sheet & Statutory-Penalty Scorecard Plates", "gate": "render"},
+        {"id": 37, "name": "Chain-of-Custody & Evidence-Tag Corner Badges", "gate": "render"},
+        {"id": 38, "name": "Forensic Timeline Scrubber Bar Along Upper/Lower Edge", "gate": "render"},
+        {"id": 39, "name": "Quote Pull-Cards with Source Document Attribution", "gate": "render"},
+        {"id": 40, "name": "Side-by-Side Contradiction Tracker ('Statement A vs B')", "gate": "render"}
+      ]
+    },
+    {
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "items": [
+        {"id": 41, "name": "Zeigarnik Open-Loop Stacking (Close 1, Open 1)", "gate": "linter"},
+        {"id": 42, "name": "90-to-120-Second Micro-Payoff Cadence", "gate": "linter"},
+        {"id": 43, "name": "Stakes-Escalation Ladder Across 5 Acts", "gate": "script"},
+        {"id": 44, "name": "Anti-Drop-Off Visual Reset Every 6-10 Seconds", "gate": "render"},
+        {"id": 45, "name": "Curiosity-Gap Bridge Phrases Between Segments", "gate": "script"},
+        {"id": 46, "name": "Emotional-Anchor Callback to Human Impact", "gate": "script"},
+        {"id": 47, "name": "Zero-Farewell-Fluff Ending (Roll Directly Into Next Hook)", "gate": "linter"},
+        {"id": 48, "name": "Mid-Episode 'Wait—Look Closer' Re-Engagement Twist", "gate": "script"},
+        {"id": 49, "name": "Cognitive-Load Pacing (Alternate Heavy Law with Story)", "gate": "script"},
+        {"id": 50, "name": "Retention-Heatmap Drop-Off Autopsy Loop", "gate": "ops"}
+      ]
+    },
+    {
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "items": [
+        {"id": 51, "name": "Mandatory 'AI/Animated Reconstruction' Glass Watermark", "gate": "render"},
+        {"id": 52, "name": "Dark-Noir Silhouette Visual Language for Dramatizations", "gate": "render"},
+        {"id": 53, "name": "3-Angle Coverage Rule (Wide / Medium / Detail Insert)", "gate": "render"},
+        {"id": 54, "name": "Freeze-Frame Tactical Breakdown with Callout Arrows", "gate": "render"},
+        {"id": 55, "name": "Non-Graphic Stylized Substitution (Advertiser-Safe)", "gate": "linter"},
+        {"id": 56, "name": "Color-Coded Party/Role Tracking (Consistent Palette)", "gate": "render"},
+        {"id": 57, "name": "Diagram-to-3D-Scene Camera Morphs", "gate": "render"},
+        {"id": 58, "name": "Courtroom-Sketch Stylized Transition Plates", "gate": "render"},
+        {"id": 59, "name": "Lip-Sync & Micro-Gesture Emphasis on Key Quotes", "gate": "render"},
+        {"id": 60, "name": "Strict Visual Separation Between Real Footage & Recon", "gate": "render"}
+      ]
+    },
+    {
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "items": [
+        {"id": 61, "name": "Line-by-Line Annotated Script with Primary Source URLs", "gate": "ops"},
+        {"id": 62, "name": "Red-Team Devil's Advocate Pre-Render Audit", "gate": "ops"},
+        {"id": 63, "name": "Two-Independent-Source Corroboration Rule", "gate": "ops"},
+        {"id": 64, "name": "Docket/Case-Number & Jurisdiction Verification Pass", "gate": "ops"},
+        {"id": 65, "name": "Automated Pre-TTS Legal-Risk & Libel Linter", "gate": "linter"},
+        {"id": 66, "name": "SHA-256 Golden-Script Freeze Before Voice Generation", "gate": "linter"},
+        {"id": 67, "name": "Public Corrections & Update Addendum Protocol", "gate": "ops"},
+        {"id": 68, "name": "Multi-Jurisdiction Statute Cross-Check (State vs Federal)", "gate": "ops"},
+        {"id": 69, "name": "Full-Context Quote Verification (No Out-of-Context Clips)", "gate": "ops"},
+        {"id": 70, "name": "Local/Cloud Archival Snapshot of All Cited Public Records", "gate": "ops"}
+      ]
+    },
+    {
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "items": [
+        {"id": 71, "name": "3-Element Thumbnail Rule (Face + Evidence + 2-4 Words)", "gate": "ops"},
+        {"id": 72, "name": "Title-Thumbnail Complementarity (Never Repeat Same Text)", "gate": "ops"},
+        {"id": 73, "name": "Day-Before 9:16 Vertical Shorts Cliffhanger Funnel", "gate": "render"},
+        {"id": 74, "name": "Pinned-Comment Legal Debate Trigger Question", "gate": "ops"},
+        {"id": 75, "name": "Pre-Release Community-Tab Verdict Poll Priming", "gate": "ops"},
+        {"id": 76, "name": "Scripted End-Screen Verbal Bridge to Next Case", "gate": "script"},
+        {"id": 77, "name": "Binge-Ordered Case-Series Playlist Architecture", "gate": "ops"},
+        {"id": 78, "name": "A/B Thumbnail & Title CTR Telemetry Rotation", "gate": "ops"},
+        {"id": 79, "name": "Audio-First Podcast Cold-Open Adaptation", "gate": "render"},
+        {"id": 80, "name": "Platform Brand-Suitability / Ad-Safety Word Sanitizer", "gate": "linter"}
+      ]
+    },
+    {
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "items": [
+        {"id": 81, "name": "Strict JSON/Markdown Structured Episode Schema", "gate": "linter"},
+        {"id": 82, "name": "Automated Legal-Hedging Regex & Context Checker", "gate": "linter"},
+        {"id": 83, "name": "Automated Demonetization Trigger-Word Scanner", "gate": "linter"},
+        {"id": 84, "name": "Automated Minor-Name/DOB/Address PII Scrubber", "gate": "linter"},
+        {"id": 85, "name": "Automated 3-Host Speaking-Share Balance Auditor", "gate": "linter"},
+        {"id": 86, "name": "Automated Visual-Cue Density Validator (Min Cues/Min)", "gate": "linter"},
+        {"id": 87, "name": "Automated Open-Loop & Hook Presence Detector", "gate": "linter"},
+        {"id": 88, "name": "Automated Source-Citation Overlay Generator", "gate": "render"},
+        {"id": 89, "name": "Automated Pronunciation-Lexicon Pre-Flight Pass", "gate": "linter"},
+        {"id": 90, "name": "Machine-Signed Pre-Production Compliance Certificate", "gate": "linter"}
+      ]
+    },
+    {
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "items": [
+        {"id": 91, "name": "Show Bible Enforced as Executable Code (Zero Drift)", "gate": "linter"},
+        {"id": 92, "name": "Signature 2-Second Sonic Brand Mnemonic", "gate": "render"},
+        {"id": 93, "name": "Recurring Signature Segments & Catchphrase Anchors", "gate": "script"},
+        {"id": 94, "name": "Locked Visual-Identity System Across Every Episode", "gate": "render"},
+        {"id": 95, "name": "Comment-Section Case-Mining & Audience-Feedback Loop", "gate": "ops"},
+        {"id": 96, "name": "Breaking-Legal-News vs. Evergreen Case Release Cadence", "gate": "ops"},
+        {"id": 97, "name": "Cross-Episode Precedent & Callback Continuity", "gate": "script"},
+        {"id": 98, "name": "Advertiser-Safe Brand-Suitability Tiering", "gate": "linter"},
+        {"id": 99, "name": "Compounding Reusable B-Roll, Exhibit & 3D Asset Library", "gate": "ops"},
+        {"id": 100, "name": "Executive Weekly Retention, CTR & Legal-QC Scorecard", "gate": "ops"}
+      ]
+    }
+  ]
+}

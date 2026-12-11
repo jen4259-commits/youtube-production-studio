@@ -1,0 +1,2713 @@
+{
+  "schema": "JINXD_IMPLEMENTATION_TRACKER_V1",
+  "generated_at_utc": "2026-12-11T04:12:28.597477+00:00",
+  "total_rules": 300,
+  "summary_counts": {
+    "IMPLEMENTED": 209,
+    "OPS_HUMAN_REQUIRED": 33,
+    "IN_PROGRESS": 8,
+    "PENDING": 50
+  },
+  "rules": {
+    "N001": {
+      "id": "N001",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "ACES / OpenColorIO (OCIO) Color Management",
+      "hook": "netflix_color_grade",
+      "status": "PENDING",
+      "implementation": "Planned hook (netflix_color_grade) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N002": {
+      "id": "N002",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "3D .cube Show LUT Pipeline",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (lut3d)"
+    },
+    "N003": {
+      "id": "N003",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "Optical Film Halation",
+      "hook": "netflix_color_grade",
+      "status": "PENDING",
+      "implementation": "Planned hook (netflix_color_grade) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N004": {
+      "id": "N004",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "Synthetic Film Grain Modeling (FGS)",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (noise FGS)"
+    },
+    "N005": {
+      "id": "N005",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "Highlight Rolloff & Shadow Toe Shaping",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (curves toe/rolloff)"
+    },
+    "N006": {
+      "id": "N006",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "Broadcast Legal-Range Clamping (Rec.709 16-235)",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_imf_stem_packager (bt709 tv range)"
+    },
+    "N007": {
+      "id": "N007",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "Temporal Deflicker Pass",
+      "hook": "netflix_color_grade",
+      "status": "PENDING",
+      "implementation": "Planned hook (netflix_color_grade) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N008": {
+      "id": "N008",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "Chromatic Aberration & Subtle Lens Breathing",
+      "hook": "netflix_color_grade",
+      "status": "PENDING",
+      "implementation": "Planned hook (netflix_color_grade) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N009": {
+      "id": "N009",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "Automated Shot-to-Shot Exposure Matching",
+      "hook": "netflix_color_grade",
+      "status": "PENDING",
+      "implementation": "Planned hook (netflix_color_grade) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N010": {
+      "id": "N010",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "1. Color Science, HDR & Film Emulation",
+      "name": "False-Color & Waveform QA Telemetry",
+      "hook": "photon_qc_gate",
+      "status": "PENDING",
+      "implementation": "Planned hook (photon_qc_gate) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N011": {
+      "id": "N011",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "Per-Shot Convex-Hull Encoding (Dynamic Optimizer)",
+      "hook": "imf_stem_packager",
+      "status": "PENDING",
+      "implementation": "Planned hook (imf_stem_packager) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N012": {
+      "id": "N012",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "VMAF Perceptual Quality Gating (libvmaf)",
+      "hook": "photon_qc_gate",
+      "status": "PENDING",
+      "implementation": "Planned hook (photon_qc_gate) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N013": {
+      "id": "N013",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "10-Bit 4:2:2 Internal Processing Pipeline",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade"
+    },
+    "N014": {
+      "id": "N014",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "IMF-Style Modular Supplemental Packaging",
+      "hook": "imf_stem_packager",
+      "status": "IN_PROGRESS",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_imf_stem_packager (modular stems; full SMPTE IMF CPL pending)"
+    },
+    "N015": {
+      "id": "N015",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "Mezzanine Intermediate Mastering (ProRes/FFV1)",
+      "hook": "imf_stem_packager",
+      "status": "IN_PROGRESS",
+      "implementation": "netflix_studio_engine/studio_config.json (H.264/ProRes profiles; FFV1 mezzanine pending)"
+    },
+    "N016": {
+      "id": "N016",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "Zero-Copy Hardware Filtergraphs (VideoToolbox)",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_hardware_adaptive (VideoToolbox)"
+    },
+    "N017": {
+      "id": "N017",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "Temporal Debanding (gradfun / f3kdb)",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (gradfun)"
+    },
+    "N018": {
+      "id": "N018",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "Strict Constant Frame Rate (CFR) Cadence Lock",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (CFR fps lock)"
+    },
+    "N019": {
+      "id": "N019",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "Chunked Parallel Render with Atomic SHA-256 Checkpoints",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:stage_cache_key & sha256_file"
+    },
+    "N020": {
+      "id": "N020",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "2. Netflix-Grade Mastering, Encoding & Render Engineering",
+      "name": "Psychovisual AQ & Lookahead Rate Control",
+      "hook": "imf_stem_packager",
+      "status": "PENDING",
+      "implementation": "Planned hook (imf_stem_packager) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N021": {
+      "id": "N021",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Dual-Pass EBU R128 / ITU-R BS.1770-4 Loudness",
+      "hook": "broadcast_audio_master",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_broadcast_audio_master (2-pass EBU R128)"
+    },
+    "N022": {
+      "id": "N022",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Netflix Dialog-Gated Anchor Loudness",
+      "hook": "broadcast_audio_master",
+      "status": "PENDING",
+      "implementation": "Planned hook (broadcast_audio_master) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N023": {
+      "id": "N023",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "True-Peak Brickwall Limiting (-1.0 dBTP)",
+      "hook": "broadcast_audio_master",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_broadcast_audio_master (alimiter -1.0 dB)"
+    },
+    "N024": {
+      "id": "N024",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Frequency-Selective Sidechain Ducking (1-4 kHz)",
+      "hook": "broadcast_audio_master",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py:_ducked_audio (DUCK_LEVEL)"
+    },
+    "N025": {
+      "id": "N025",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Multiband Broadcast Dynamics Compression",
+      "hook": "broadcast_audio_master",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_broadcast_audio_master (acompressor)"
+    },
+    "N026": {
+      "id": "N026",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Surgical De-Essing & Plosive Attenuation",
+      "hook": "broadcast_audio_master",
+      "status": "PENDING",
+      "implementation": "Planned hook (broadcast_audio_master) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N027": {
+      "id": "N027",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Continuous Room-Tone Bed Synthesis",
+      "hook": "broadcast_audio_master",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_broadcast_audio_master (pink room-tone)"
+    },
+    "N028": {
+      "id": "N028",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Convolution Reverb Acoustic Matching",
+      "hook": "broadcast_audio_master",
+      "status": "PENDING",
+      "implementation": "Planned hook (broadcast_audio_master) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N029": {
+      "id": "N029",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Mid/Side Stereo Mastering",
+      "hook": "broadcast_audio_master",
+      "status": "PENDING",
+      "implementation": "Planned hook (broadcast_audio_master) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N030": {
+      "id": "N030",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "3. Broadcast & Theatrical Audio Mastering",
+      "name": "Broadcast DME Stem Exporting",
+      "hook": "imf_stem_packager",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_imf_stem_packager (video + podcast stems)"
+    },
+    "N031": {
+      "id": "N031",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Micro-Breath & Cadence Pause Injection",
+      "hook": "post_tts",
+      "status": "IN_PROGRESS",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py (markup validation; TTS breath synthesizer pending)"
+    },
+    "N032": {
+      "id": "N032",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Dynamic Prosody Tension Curve",
+      "hook": "post_tts",
+      "status": "PENDING",
+      "implementation": "Planned hook (post_tts) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N033": {
+      "id": "N033",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Automated J-Cut & L-Cut Audio Pre-Lapping",
+      "hook": "post_tts",
+      "status": "PENDING",
+      "implementation": "Planned hook (post_tts) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N034": {
+      "id": "N034",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Acoustic Perspective Filter Bank (911/Courtroom/Bodycam)",
+      "hook": "post_tts",
+      "status": "PENDING",
+      "implementation": "Planned hook (post_tts) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N035": {
+      "id": "N035",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Phonetic & Proper-Noun Override Lexicon",
+      "hook": "pre_script",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_pronunciation_lexicon.py"
+    },
+    "N036": {
+      "id": "N036",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Per-Host EQ & Harmonic Warmth Signatures",
+      "hook": "broadcast_audio_master",
+      "status": "IMPLEMENTED",
+      "implementation": "crushd_voice_identity.py & diamond_opening_audio_finish.py"
+    },
+    "N037": {
+      "id": "N037",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Cross-Chunk Formant & Pitch Consistency Gate",
+      "hook": "post_tts",
+      "status": "IN_PROGRESS",
+      "implementation": "crushd_voice_identity.py & crushd_director_bridge.py (SHA-256 voice identity lock; formant drift analyzer pending)"
+    },
+    "N038": {
+      "id": "N038",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Equal-Power Micro-Crossfades (acrossfade)",
+      "hook": "post_tts",
+      "status": "IMPLEMENTED",
+      "implementation": "diamond_opening_seam_polish.py & diamond_opening_audio_finish.py"
+    },
+    "N039": {
+      "id": "N039",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Real-Time WPM Pacing Telemetry",
+      "hook": "post_tts",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py (WPM telemetry)"
+    },
+    "N040": {
+      "id": "N040",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "4. Adaptive Voice, Dialogue & TTS Realism",
+      "name": "Phoneme-to-Viseme Lip-Sync Alignment",
+      "hook": "post_tts",
+      "status": "IMPLEMENTED",
+      "implementation": "crushd_cue_timing.py & crushd_director_bridge.py"
+    },
+    "N041": {
+      "id": "N041",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "True Optical Frosted-Glass Compositing",
+      "hook": "frosted_glass_hud",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py:_glass_hud_frame & plugin_engine.py:plugin_frosted_glass_hud (Clear HUD)"
+    },
+    "N042": {
+      "id": "N042",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Cubic-Bezier Kinetic Typography",
+      "hook": "frosted_glass_hud",
+      "status": "PENDING",
+      "implementation": "Planned hook (frosted_glass_hud) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N043": {
+      "id": "N043",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Animated Evidence & Document Highlight Sweeps",
+      "hook": "frosted_glass_hud",
+      "status": "IN_PROGRESS",
+      "implementation": "render.py:_glass_hud_frame (reviewed pointers; animated sweep keyframes pending)"
+    },
+    "N044": {
+      "id": "N044",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "2.5D Depth-Map Parallax",
+      "hook": "frosted_glass_hud",
+      "status": "PENDING",
+      "implementation": "Planned hook (frosted_glass_hud) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N045": {
+      "id": "N045",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Audio-Reactive Oscilloscope & Waveform Plates",
+      "hook": "frosted_glass_hud",
+      "status": "PENDING",
+      "implementation": "Planned hook (frosted_glass_hud) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N046": {
+      "id": "N046",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Motion-Blurred Upper/Lower-Third Glass Cards",
+      "hook": "frosted_glass_hud",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py:_glass_hud_frame & plugin_department_100_enforcer.py"
+    },
+    "N047": {
+      "id": "N047",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Adaptive Vignette & Edge Falloff",
+      "hook": "netflix_color_grade",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (vignette)"
+    },
+    "N048": {
+      "id": "N048",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Procedural Noir Atmosphere Layers",
+      "hook": "frosted_glass_hud",
+      "status": "PENDING",
+      "implementation": "Planned hook (frosted_glass_hud) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N049": {
+      "id": "N049",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Saliency-Guided 9:16 Auto-Reframing",
+      "hook": "imf_stem_packager",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_shorts_saliency_matrix.py & short_candidate_export.py"
+    },
+    "N050": {
+      "id": "N050",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "5. Motion Graphics, Compositing & Broadcast HUDs",
+      "name": "Beat-Synced Act-Break Stingers",
+      "hook": "frosted_glass_hud",
+      "status": "PENDING",
+      "implementation": "Planned hook (frosted_glass_hud) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N051": {
+      "id": "N051",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Transient & Beat-Grid Cutting",
+      "hook": "pre_render",
+      "status": "IN_PROGRESS",
+      "implementation": "crushd_cue_timing.py (measured scene timing; transient beat-grid cutter pending)"
+    },
+    "N052": {
+      "id": "N052",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Max-Static-Shot Pattern-Interrupt Enforcer",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N053": {
+      "id": "N053",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Semantic B-Roll Matcher with Cooldown Lock",
+      "hook": "pre_render",
+      "status": "IN_PROGRESS",
+      "implementation": "jinxd_production.py:_match_scene_broll (topical B-roll; semantic cooldown lock pending)"
+    },
+    "N054": {
+      "id": "N054",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Shot-Scale Alternation Engine",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N055": {
+      "id": "N055",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Cold-Open Hook Extractor",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N056": {
+      "id": "N056",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Retention Tension-Arc Pacing Map",
+      "hook": "pre_script",
+      "status": "IMPLEMENTED",
+      "implementation": "crushd_retention.py"
+    },
+    "N057": {
+      "id": "N057",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Auto-Generated YouTube Chapter Markers",
+      "hook": "post_publish",
+      "status": "IMPLEMENTED",
+      "implementation": "youtube_chapters.py & plugin_youtube_chapters_and_seo.py"
+    },
+    "N058": {
+      "id": "N058",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Dynamic Aspect-Ratio Shifts",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N059": {
+      "id": "N059",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Curated Transition Matrix (xfade/dip/L-cut)",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N060": {
+      "id": "N060",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "6. Editorial Pacing, Rhythm & Retention Engineering",
+      "name": "Micro-Zoom Reveal Emphasis",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N061": {
+      "id": "N061",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Black-Frame & Freeze-Frame Scanner",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_photon_qc_gate & production_validation.py (blackdetect/freezedetect)"
+    },
+    "N062": {
+      "id": "N062",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Audio Phase, Clipping & Silence Auditor",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "production_validation.py:inspect_loudness & plugin_photon_qc_gate"
+    },
+    "N063": {
+      "id": "N063",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Long-Form A/V Sync Drift Verifier",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "production_validation.py:validate_render & render.py:_validate_voice_sync"
+    },
+    "N064": {
+      "id": "N064",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Caption Safe-Zone & Reading-Speed (CPS) Gate",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_caption_qc_and_ass.py & crushd_caption_qc.py"
+    },
+    "N065": {
+      "id": "N065",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Automated PII & Minor-Privacy Redaction Audit",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py & crushd_private_finishing.py:privacy_leads"
+    },
+    "N066": {
+      "id": "N066",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Macroblocking & Bitrate-Spike Anomaly Detector",
+      "hook": "photon_qc_gate",
+      "status": "PENDING",
+      "implementation": "Planned hook (photon_qc_gate) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N067": {
+      "id": "N067",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Dialogue-to-Background SNR Check",
+      "hook": "photon_qc_gate",
+      "status": "PENDING",
+      "implementation": "Planned hook (photon_qc_gate) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N068": {
+      "id": "N068",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Content-Advisory Slate & Runtime Compliance Gate",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py:_opening_notice_frame & production_validation.py"
+    },
+    "N069": {
+      "id": "N069",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "Complete FFprobe Schema Manifest",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "scripts/studio_media_gate.py & delivery_tools.py:media_info"
+    },
+    "N070": {
+      "id": "N070",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "7. Automated QC, Compliance & Netflix Photon-Style Verification",
+      "name": "SHA-256 Byte-Verification & Archive Proof",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "scripts/studio_media_gate.py & plugin_engine.py (_MASTER_SHIP_MANIFEST.json)"
+    },
+    "N071": {
+      "id": "N071",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "Headless GPU Batch Rendering (Blender EEVEE Next)",
+      "hook": "pre_render",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_million_dollar_stack.py & crushd_blender_scene.py"
+    },
+    "N072": {
+      "id": "N072",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "USD Modular Scene Assembly",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N073": {
+      "id": "N073",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "AOV / Cryptomatte Multi-Pass Compositing",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N074": {
+      "id": "N074",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "Physically Based Noir Lighting Presets",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N075": {
+      "id": "N075",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "Rack-Focus & Physical Depth-of-Field",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N076": {
+      "id": "N076",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "Procedural Handheld Camera Trauma",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N077": {
+      "id": "N077",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "Temporal Consistency Smoothing",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N078": {
+      "id": "N078",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "Stylized Dark-Noir Reconstruction Shader",
+      "hook": "pre_render",
+      "status": "IN_PROGRESS",
+      "implementation": "render.py:_silhouette_frame (dark-noir silhouette gap mode)"
+    },
+    "N079": {
+      "id": "N079",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "Clean Matte Keying & Edge-Light Wrap",
+      "hook": "pre_render",
+      "status": "PENDING",
+      "implementation": "Planned hook (pre_render) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N080": {
+      "id": "N080",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "8. 3D / Neural VFX & Reconstruction Pipeline",
+      "name": "JSON-Driven Scene Graph Assembly",
+      "hook": "pre_render",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_million_dollar_stack.py (PROGRAMMATIC_PLAN.json)"
+    },
+    "N081": {
+      "id": "N081",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Drop-In Plugin Hook Registry",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:PluginRegistry"
+    },
+    "N082": {
+      "id": "N082",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Hardware-Aware Adaptive Encoder Selector",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_hardware_adaptive"
+    },
+    "N083": {
+      "id": "N083",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Disk-Pressure Guardian",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_hardware_adaptive & legacy_production_bridge.py (disk reserve)"
+    },
+    "N084": {
+      "id": "N084",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Resumable DAG Pipeline with Content-Addressed Cache",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:stage_cache_key"
+    },
+    "N085": {
+      "id": "N085",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Memory & Thermal Throttling Guard",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py (max_ffmpeg_threads <= 4)"
+    },
+    "N086": {
+      "id": "N086",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Hot-Swappable JSON Theme & Style Packs",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/studio_config.json"
+    },
+    "N087": {
+      "id": "N087",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Multi-Platform Transcoding Matrix",
+      "hook": "imf_stem_packager",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_shorts_saliency_matrix.py & plugin_imf_stem_packager"
+    },
+    "N088": {
+      "id": "N088",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Self-Healing Retry & Fallback Wrapper",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py & legacy_production_bridge.py (recovery/fallback)"
+    },
+    "N089": {
+      "id": "N089",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Structured Failure-Autopsy Logger",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "legacy_production_bridge.py (build_report.json) & crushd_director_bridge.py"
+    },
+    "N090": {
+      "id": "N090",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "9. Adaptive Plugins, Orchestration & Self-Healing Automation",
+      "name": "Fast-Proxy Preview Mode (--proxy)",
+      "hook": "hardware_adaptive",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py (--proxy)"
+    },
+    "N091": {
+      "id": "N091",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Dual Netflix Timed-Text (TTML/ASS) + SRT Export",
+      "hook": "post_publish",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_caption_qc_and_ass.py (ASS + SRT)"
+    },
+    "N092": {
+      "id": "N092",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Speaker-Diarized & Sound-Cue SDH Captions",
+      "hook": "post_publish",
+      "status": "PENDING",
+      "implementation": "Planned hook (post_publish) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N093": {
+      "id": "N093",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Word-Level Karaoke Highlight Timing for Shorts",
+      "hook": "post_publish",
+      "status": "PENDING",
+      "implementation": "Planned hook (post_publish) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N094": {
+      "id": "N094",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Smart Linguistic Line-Breaking",
+      "hook": "post_publish",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_caption_qc_and_ass.py:balance_two_lines"
+    },
+    "N095": {
+      "id": "N095",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Automated High-Contrast Thumbnail Compositor",
+      "hook": "post_publish",
+      "status": "PENDING",
+      "implementation": "Planned hook (post_publish) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N096": {
+      "id": "N096",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Chaptered Podcast Master Packaging",
+      "hook": "imf_stem_packager",
+      "status": "IMPLEMENTED",
+      "implementation": "podcast_export.py & plugin_engine.py (podcast MP3 stem)"
+    },
+    "N097": {
+      "id": "N097",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Clean M&E (Music & Effects) Track Export",
+      "hook": "imf_stem_packager",
+      "status": "PENDING",
+      "implementation": "Planned hook (imf_stem_packager) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N098": {
+      "id": "N098",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Automated Platform Metadata & SEO Packager",
+      "hook": "post_publish",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_youtube_chapters_and_seo.py & delivery_metadata.py"
+    },
+    "N099": {
+      "id": "N099",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "Upload-Quota Queue & Retry Scheduler",
+      "hook": "post_publish",
+      "status": "PENDING",
+      "implementation": "Planned hook (post_publish) in netflix_studio_engine/plugin_engine.py"
+    },
+    "N100": {
+      "id": "N100",
+      "catalog": "TOP_100_NETFLIX_STUDIO_SPEC",
+      "department": "10. Accessibility, Localization & Distribution Intelligence",
+      "name": "One-Command Master Ship Proof Manifest",
+      "hook": "photon_qc_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/unified_jinxd_orchestrator.py & BUILD_RECEIPT.json"
+    },
+    "L001": {
+      "id": "L001",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Zero-Throat-Clearing 5-Second Cold Open",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L002": {
+      "id": "L002",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "In-Media-Res Peak Testimony/911 Hook",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L003": {
+      "id": "L003",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Immediate Stakes Question Before Title Card",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L004": {
+      "id": "L004",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Prosecution vs. Defense Dual-Lens Framing",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L005": {
+      "id": "L005",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Chronological Spine with Tactical Flashbacks",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L006": {
+      "id": "L006",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Turning-Point Cross-Examination Beat Highlight",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L007": {
+      "id": "L007",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Real-Time Case Timeline Anchor Cards",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L008": {
+      "id": "L008",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Jury-Perspective Reframing ('If You Were in the Box')",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L009": {
+      "id": "L009",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Cliffhanger Tease Before Every Mid-Roll Window",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L010": {
+      "id": "L010",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "1. Law&Crime Courtroom Storytelling & Cold-Open Architecture",
+      "name": "Verdict & Aftermath Systemic Takeaway",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L011": {
+      "id": "L011",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Fair Report Privilege Anchoring to Official Filings",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L012": {
+      "id": "L012",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Strict Allegation vs. Adjudicated Fact Separation",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L013": {
+      "id": "L013",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Never Confuse Requests/Motions with Court Orders",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L014": {
+      "id": "L014",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Public-Record Docket & Citation Stamp on Exhibits",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L015": {
+      "id": "L015",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Minor & Non-Public PII Hard-Block Redaction",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L016": {
+      "id": "L016",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Protected Opinion vs. Verifiable Fact Framing",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L017": {
+      "id": "L017",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Right-of-Reply & All-Sides Balance Logging",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L018": {
+      "id": "L018",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Sealed-Record & Active Gag-Order Pre-Check",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L019": {
+      "id": "L019",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Verbatim Controlling Statute & Precedent Check",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L020": {
+      "id": "L020",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "2. Legal-Proofing, Defamation Armor & Compliance Engineering",
+      "name": "Transformative Fair Use Commentary Ratio Guard",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L021": {
+      "id": "L021",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "3-Archetype Friction Engine (People / Law / Insider)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L022": {
+      "id": "L022",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Socratic Pushback Loops (Challenge Jargon Immediately)",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L023": {
+      "id": "L023",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "45-Second Conversational Ping-Pong Ceiling",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L024": {
+      "id": "L024",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Inline Visual-Director Cue Tags ([EXHIBIT]/[RECON]/[BROLL])",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L025": {
+      "id": "L025",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Named Speaker Handoff Continuity",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L026": {
+      "id": "L026",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Contrastive Perspective Swaps ('Now Flip the Badge')",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L027": {
+      "id": "L027",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Plain-English Legal Translation After Every Statute",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L028": {
+      "id": "L028",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Micro-Reaction Interjections (Natural Conversational Pace)",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L029": {
+      "id": "L029",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Word-Count-to-Measured-WPM Runtime Solver (30-Min Lock)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L030": {
+      "id": "L030",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "3. Animated & Automated Multi-Host Script Mechanics",
+      "name": "Zero-Monologue Wall Rule (Break Any Block > 90 Words)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L031": {
+      "id": "L031",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Animated Highlighter Sweep on Exact Affidavit Lines",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L032": {
+      "id": "L032",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Redacted-Line Reveal Overlays",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L033": {
+      "id": "L033",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Split-Screen Testimony vs. Bodycam/Exhibit Comparison",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L034": {
+      "id": "L034",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Interactive Map & Distance/Sightline Pins",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L035": {
+      "id": "L035",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Synced 911 / Dispatch Transcript Scroller + Waveform",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L036": {
+      "id": "L036",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Charge-Sheet & Statutory-Penalty Scorecard Plates",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L037": {
+      "id": "L037",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Chain-of-Custody & Evidence-Tag Corner Badges",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L038": {
+      "id": "L038",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Forensic Timeline Scrubber Bar Along Upper/Lower Edge",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L039": {
+      "id": "L039",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Quote Pull-Cards with Source Document Attribution",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L040": {
+      "id": "L040",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "4. Evidence, Exhibits & Court-Document Visual Mastery",
+      "name": "Side-by-Side Contradiction Tracker ('Statement A vs B')",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L041": {
+      "id": "L041",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Zeigarnik Open-Loop Stacking (Close 1, Open 1)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L042": {
+      "id": "L042",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "90-to-120-Second Micro-Payoff Cadence",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L043": {
+      "id": "L043",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Stakes-Escalation Ladder Across 5 Acts",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L044": {
+      "id": "L044",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Anti-Drop-Off Visual Reset Every 6-10 Seconds",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L045": {
+      "id": "L045",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Curiosity-Gap Bridge Phrases Between Segments",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L046": {
+      "id": "L046",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Emotional-Anchor Callback to Human Impact",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L047": {
+      "id": "L047",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Zero-Farewell-Fluff Ending (Roll Directly Into Next Hook)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L048": {
+      "id": "L048",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Mid-Episode 'Wait—Look Closer' Re-Engagement Twist",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L049": {
+      "id": "L049",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Cognitive-Load Pacing (Alternate Heavy Law with Story)",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L050": {
+      "id": "L050",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "5. Fortune 500 Audience Retention Psychology & Drop-Off Killers",
+      "name": "Retention-Heatmap Drop-Off Autopsy Loop",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L051": {
+      "id": "L051",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Mandatory 'AI/Animated Reconstruction' Glass Watermark",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L052": {
+      "id": "L052",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Dark-Noir Silhouette Visual Language for Dramatizations",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L053": {
+      "id": "L053",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "3-Angle Coverage Rule (Wide / Medium / Detail Insert)",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L054": {
+      "id": "L054",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Freeze-Frame Tactical Breakdown with Callout Arrows",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L055": {
+      "id": "L055",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Non-Graphic Stylized Substitution (Advertiser-Safe)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L056": {
+      "id": "L056",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Color-Coded Party/Role Tracking (Consistent Palette)",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L057": {
+      "id": "L057",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Diagram-to-3D-Scene Camera Morphs",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L058": {
+      "id": "L058",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Courtroom-Sketch Stylized Transition Plates",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L059": {
+      "id": "L059",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Lip-Sync & Micro-Gesture Emphasis on Key Quotes",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L060": {
+      "id": "L060",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "6. Animated Reconstruction & Procedural Scene Direction",
+      "name": "Strict Visual Separation Between Real Footage & Recon",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L061": {
+      "id": "L061",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Line-by-Line Annotated Script with Primary Source URLs",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L062": {
+      "id": "L062",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Red-Team Devil's Advocate Pre-Render Audit",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L063": {
+      "id": "L063",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Two-Independent-Source Corroboration Rule",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L064": {
+      "id": "L064",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Docket/Case-Number & Jurisdiction Verification Pass",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L065": {
+      "id": "L065",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Automated Pre-TTS Legal-Risk & Libel Linter",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L066": {
+      "id": "L066",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "SHA-256 Golden-Script Freeze Before Voice Generation",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L067": {
+      "id": "L067",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Public Corrections & Update Addendum Protocol",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L068": {
+      "id": "L068",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Multi-Jurisdiction Statute Cross-Check (State vs Federal)",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L069": {
+      "id": "L069",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Full-Context Quote Verification (No Out-of-Context Clips)",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L070": {
+      "id": "L070",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "7. Fortune 500 Editorial Ops, Fact-Checking & Legal Sign-Off",
+      "name": "Local/Cloud Archival Snapshot of All Cited Public Records",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L071": {
+      "id": "L071",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "3-Element Thumbnail Rule (Face + Evidence + 2-4 Words)",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L072": {
+      "id": "L072",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Title-Thumbnail Complementarity (Never Repeat Same Text)",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L073": {
+      "id": "L073",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Day-Before 9:16 Vertical Shorts Cliffhanger Funnel",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L074": {
+      "id": "L074",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Pinned-Comment Legal Debate Trigger Question",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L075": {
+      "id": "L075",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Pre-Release Community-Tab Verdict Poll Priming",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L076": {
+      "id": "L076",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Scripted End-Screen Verbal Bridge to Next Case",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L077": {
+      "id": "L077",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Binge-Ordered Case-Series Playlist Architecture",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L078": {
+      "id": "L078",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "A/B Thumbnail & Title CTR Telemetry Rotation",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L079": {
+      "id": "L079",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Audio-First Podcast Cold-Open Adaptation",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L080": {
+      "id": "L080",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "8. High-CTR Packaging, Packaging Psychology & Multi-Platform Funnel",
+      "name": "Platform Brand-Suitability / Ad-Safety Word Sanitizer",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L081": {
+      "id": "L081",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Strict JSON/Markdown Structured Episode Schema",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L082": {
+      "id": "L082",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated Legal-Hedging Regex & Context Checker",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L083": {
+      "id": "L083",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated Demonetization Trigger-Word Scanner",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L084": {
+      "id": "L084",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated Minor-Name/DOB/Address PII Scrubber",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L085": {
+      "id": "L085",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated 3-Host Speaking-Share Balance Auditor",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L086": {
+      "id": "L086",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated Visual-Cue Density Validator (Min Cues/Min)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L087": {
+      "id": "L087",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated Open-Loop & Hook Presence Detector",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L088": {
+      "id": "L088",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated Source-Citation Overlay Generator",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L089": {
+      "id": "L089",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Automated Pronunciation-Lexicon Pre-Flight Pass",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L090": {
+      "id": "L090",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "9. Automated Script-to-Render Tagging & Machine-Enforced Compliance",
+      "name": "Machine-Signed Pre-Production Compliance Certificate",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L091": {
+      "id": "L091",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Show Bible Enforced as Executable Code (Zero Drift)",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L092": {
+      "id": "L092",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Signature 2-Second Sonic Brand Mnemonic",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L093": {
+      "id": "L093",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Recurring Signature Segments & Catchphrase Anchors",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L094": {
+      "id": "L094",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Locked Visual-Identity System Across Every Episode",
+      "gate": "render",
+      "status": "IMPLEMENTED",
+      "implementation": "render.py, netflix_studio_engine/plugin_engine.py & plugin_shorts_saliency_matrix.py"
+    },
+    "L095": {
+      "id": "L095",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Comment-Section Case-Mining & Audience-Feedback Loop",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L096": {
+      "id": "L096",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Breaking-Legal-News vs. Evergreen Case Release Cadence",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L097": {
+      "id": "L097",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Cross-Episode Precedent & Callback Continuity",
+      "gate": "script",
+      "status": "IMPLEMENTED",
+      "implementation": "staged_documentary.py, crushd_writer_handoff.py & crushd_production_standards.py"
+    },
+    "L098": {
+      "id": "L098",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Advertiser-Safe Brand-Suitability Tiering",
+      "gate": "linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/script_legal_retention_linter.py, crushd_script_gate.py & studio_engine_bridge.py"
+    },
+    "L099": {
+      "id": "L099",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Compounding Reusable B-Roll, Exhibit & 3D Asset Library",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "L100": {
+      "id": "L100",
+      "catalog": "TOP_100_LAW_CRIME_FORTUNE500_SPEC",
+      "department": "10. Fortune 500 Brand Moat, Franchise Consistency & Scale",
+      "name": "Executive Weekly Retention, CTR & Legal-QC Scorecard",
+      "gate": "ops",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_retention.py, delivery_journal.py & crushd_editorial_handoff.py"
+    },
+    "D001": {
+      "id": "D001",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Line-by-Line Script Annotation Guide",
+      "slug": "line_by_line_annotation_guide",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D002": {
+      "id": "D002",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "12-Point Media E&O Pre-Exhibition Clearance Matrix",
+      "slug": "eo_12_point_matrix",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D003": {
+      "id": "D003",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Fair Reporting Privilege Anchor",
+      "slug": "fair_reporting_privilege_anchor",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D004": {
+      "id": "D004",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Defamation Per Se Linter",
+      "slug": "defamation_per_se_linter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D005": {
+      "id": "D005",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Public-Official vs. Private-Figure Matrix",
+      "slug": "public_official_vs_private_figure_matrix",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D006": {
+      "id": "D006",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Four-Factor Fair Use Written Memo Log",
+      "slug": "four_factor_fair_use_log",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D007": {
+      "id": "D007",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Transformative Commentary Ratio Gate",
+      "slug": "transformative_commentary_ratio_gate",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D008": {
+      "id": "D008",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Master Rights & Clearances Log (Copyright Bible)",
+      "slug": "master_rights_clearances_log",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D009": {
+      "id": "D009",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Primary-Over-Secondary Source Enforcer",
+      "slug": "primary_over_secondary_source_enforcer",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D010": {
+      "id": "D010",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Automated PII Redaction Sweeper",
+      "slug": "pii_redaction_sweeper",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D011": {
+      "id": "D011",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Juvenile & Protected-Victim Shield",
+      "slug": "juvenile_protected_victim_shield",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D012": {
+      "id": "D012",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Sealed-Docket & Protective-Order Scanner",
+      "slug": "sealed_docket_protective_order_scanner",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D013": {
+      "id": "D013",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Right-of-Reply Outreach Ledger",
+      "slug": "right_of_reply_ledger",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D014": {
+      "id": "D014",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Right-of-Publicity Commercial Guard",
+      "slug": "right_of_publicity_commercial_guard",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D015": {
+      "id": "D015",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "False-Light Juxtaposition Audit",
+      "slug": "false_light_juxtaposition_audit",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D016": {
+      "id": "D016",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "DRAMATIZED RECONSTRUCTION Chyron Lock",
+      "slug": "dramatized_reconstruction_chyron_lock",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D017": {
+      "id": "D017",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Synthetic Voice / Digital Host Disclosure Slate",
+      "slug": "synthetic_voice_digital_host_disclosure",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D018": {
+      "id": "D018",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Expungement & Vacated-Conviction Check",
+      "slug": "expungement_vacated_conviction_check",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D019": {
+      "id": "D019",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Jury-Pool / Pending-Retrial Taint Review",
+      "slug": "jury_pool_pending_retrial_taint_review",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D020": {
+      "id": "D020",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Federal vs. State Public-Domain Verifier",
+      "slug": "federal_vs_state_public_domain_verifier",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D021": {
+      "id": "D021",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Courtroom Camera & Pool-Feed Terms Checker",
+      "slug": "courtroom_camera_pool_feed_terms_checker",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D022": {
+      "id": "D022",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Mugshot Takedown & State Privacy Statute Filter",
+      "slug": "mugshot_takedown_state_privacy_filter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D023": {
+      "id": "D023",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Two-Party vs. One-Party Consent Audio Check",
+      "slug": "two_party_vs_one_party_consent_audio_check",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D024": {
+      "id": "D024",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "FOIA Statutory Deadline & Appeal Tracker",
+      "slug": "foia_statutory_deadline_appeal_tracker",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D025": {
+      "id": "D025",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Chain-of-Title Literary Ownership File",
+      "slug": "chain_of_title_literary_ownership_file",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D026": {
+      "id": "D026",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Trademark & Incidental Logo Blur Rules",
+      "slug": "trademark_incidental_logo_blur_rules",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D027": {
+      "id": "D027",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Sync & Master Music Cue Sheet (ASCAP/BMI)",
+      "slug": "sync_master_music_cue_sheet",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D028": {
+      "id": "D028",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Confidential Source / Whistleblower Metadata Stripper",
+      "slug": "confidential_source_metadata_stripper",
+      "status": "PENDING",
+      "implementation": "Spec rule 'confidential_source_metadata_stripper' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D029": {
+      "id": "D029",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Presumption-of-Innocence Mandatory Qualifier Pass",
+      "slug": "presumption_of_innocence_qualifier_pass",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D030": {
+      "id": "D030",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Victim-Dignity Graphic-Violence Threshold",
+      "slug": "victim_dignity_graphic_violence_threshold",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D031": {
+      "id": "D031",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Title Report & Series Trademark Check",
+      "slug": "title_report_series_trademark_check",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D032": {
+      "id": "D032",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Cross-Border EU/UK Defamation Risk Tag",
+      "slug": "cross_border_eu_uk_defamation_risk_tag",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D033": {
+      "id": "D033",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Retraction & Post-Publication Correction Protocol",
+      "slug": "retraction_post_publication_correction_protocol",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D034": {
+      "id": "D034",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Archival Document Chain-of-Custody SHA-256 Ledger",
+      "slug": "sha256_chain_of_custody",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_legal_integrity_and_departments.py, crushd_legal_desk.py & script_legal_retention_linter.py"
+    },
+    "D035": {
+      "id": "D035",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Legal E&O & Pre-Exhibition Clearance Department",
+      "name": "Final E&O Opinion Letter Packager",
+      "slug": "final_eo_opinion_letter_packager",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py"
+    },
+    "D036": {
+      "id": "D036",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "The 30-Second Why-Watch Cold-Open Hook",
+      "slug": "30_sec_why_watch_cold_open",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D037": {
+      "id": "D037",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "15-Cut Structural Episode Blueprint",
+      "slug": "15_cut_structural_blueprint",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D038": {
+      "id": "D038",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Tri-Host Cognitive Split (Karma / Justice / Anon)",
+      "slug": "tri_host_cognitive_split",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D039": {
+      "id": "D039",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Steelman Prosecution Setup",
+      "slug": "steelman_prosecution_setup",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D040": {
+      "id": "D040",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Smoking-Gun Exhibit Placement Clock",
+      "slug": "smoking_gun_exhibit_placement_clock",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D041": {
+      "id": "D041",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Verbatim Court-Quote Integrity Diff",
+      "slug": "verbatim_court_quote_diff",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D042": {
+      "id": "D042",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Conversational Broadcast Readability Index",
+      "slug": "conversational_broadcast_readability_index",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D043": {
+      "id": "D043",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Phonetic Pronunciation Lexicon (IPA / Respelling Dict)",
+      "slug": "ipa_pronunciation_lexicon",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D044": {
+      "id": "D044",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Dual-Column AV Teleprompter Script Format",
+      "slug": "dual_column_av_teleprompter_format",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D045": {
+      "id": "D045",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Pass-Off Pivot Lines Between Cameras",
+      "slug": "multi_cam_pass_off_pivots",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D046": {
+      "id": "D046",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Act-Break Open-Loop Cliffhangers",
+      "slug": "act_break_open_loop_cliffhangers",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D047": {
+      "id": "D047",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Jargon-to-Jury Plain-English Translator",
+      "slug": "jargon_to_jury_plain_english_translator",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D048": {
+      "id": "D048",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Chronological vs. Investigative Dual-Timeline Map",
+      "slug": "chronological_vs_investigative_dual_timeline",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D049": {
+      "id": "D049",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Witness Credibility & Incentive Matrix",
+      "slug": "witness_credibility_incentive_matrix",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D050": {
+      "id": "D050",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Junk-Science & Forensic-Limitation Explainer Cards",
+      "slug": "junk_science_forensic_limitation_cards",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D051": {
+      "id": "D051",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Interrogation Coercion & Reid-Technique Breakdown",
+      "slug": "interrogation_coercion_reid_breakdown",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D052": {
+      "id": "D052",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Breath, Beat & Emphasis Markup Tags",
+      "slug": "breath_beat_emphasis_markup_tags",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D053": {
+      "id": "D053",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Lower-Third Character-Count Enforcer",
+      "slug": "lower_third_character_count_enforcer",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D054": {
+      "id": "D054",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Photo-First Evidence Card Cueing",
+      "slug": "photo_first_evidence_card_cueing",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D055": {
+      "id": "D055",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Institutional Failure Systemic Zoom-Out",
+      "slug": "institutional_failure_systemic_zoom_out",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D056": {
+      "id": "D056",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Victim-Centered Humanity Beat",
+      "slug": "victim_centered_humanity_beat",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D057": {
+      "id": "D057",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Speculation Firewall Check",
+      "slug": "speculation_firewall_check",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D058": {
+      "id": "D058",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Number & Timestamp Spoken-Clarity Formatter",
+      "slug": "number_timestamp_spoken_clarity_formatter",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D059": {
+      "id": "D059",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Contradiction Split-Screen Dialogue Table",
+      "slug": "contradiction_split_screen_dialogue_table",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D060": {
+      "id": "D060",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Cold-Case Actionable Tip / Docket Callout Closer",
+      "slug": "cold_case_actionable_tip_docket_closer",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D061": {
+      "id": "D061",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "60-Second Vertical Shorts / Reels Cutdown Script",
+      "slug": "60_sec_vertical_shorts_cutdown_script",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D062": {
+      "id": "D062",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Master 100-Episode Catalog Continuity Tracker",
+      "slug": "master_100_episode_catalog_continuity_tracker",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D063": {
+      "id": "D063",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Cold-Read Table Pacing Timer",
+      "slug": "cold_read_table_pacing_timer",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D064": {
+      "id": "D064",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Red-Herring Pruning Pass",
+      "slug": "red_herring_pruning_pass",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D065": {
+      "id": "D065",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Title & Thumbnail Curiosity-Gap Pairing",
+      "slug": "title_thumbnail_curiosity_gap_pairing",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D066": {
+      "id": "D066",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Audio-Only Podcast Comprehension Check",
+      "slug": "audio_only_podcast_comprehension_check",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D067": {
+      "id": "D067",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "End-Card Citation Bibliography Generator",
+      "slug": "end_card_citation_bibliography_generator",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D068": {
+      "id": "D068",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Script & Narrative Architecture Department",
+      "name": "Locked Shooting-Script Freeze Hash",
+      "slug": "locked_shooting_script_freeze_hash",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_department_100_enforcer.py, staged_documentary.py & plugin_pronunciation_lexicon.py"
+    },
+    "D069": {
+      "id": "D069",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Radio-Cut / Assembly-First Workflow",
+      "slug": "radio_cut_assembly_first_workflow",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D070": {
+      "id": "D070",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "4-to-6 Second Visual Momentum Rule",
+      "slug": "4_to_6_sec_visual_momentum_rule",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D071": {
+      "id": "D071",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "J-Cut & L-Cut Conversational Overlap (0.35s-0.5s)",
+      "slug": "j_cut_l_cut_conversational_overlap",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D072": {
+      "id": "D072",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Eye-Trace Screen-Coordinate Matching",
+      "slug": "eye_trace_screen_coordinate_matching",
+      "status": "PENDING",
+      "implementation": "Spec rule 'eye_trace_screen_coordinate_matching' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D073": {
+      "id": "D073",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Multi-Camera Virtual Studio Switching (Wide / 2-Shot / 85mm)",
+      "slug": "multi_camera_virtual_studio_switching",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D074": {
+      "id": "D074",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Reaction & Active-Listening Cutaways (CrUsH-3d)",
+      "slug": "listening_reaction_cutaways",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D075": {
+      "id": "D075",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Clear-HUD Upper/Lower-Third 90% Safe-Zone Lock (Zero Blur)",
+      "slug": "clear_hud_90pct_title_safe",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D076": {
+      "id": "D076",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Sapphire / Platinum / Rose Gold Color-Harmony Enforcement",
+      "slug": "sapphire_platinum_rose_gold_color_harmony",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D077": {
+      "id": "D077",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Sidechain Dynamic Score Ducking (-14 dB at 15ms attack)",
+      "slug": "sidechain_ducking_minus_14db",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D078": {
+      "id": "D078",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Continuous -52 dB Studio Room-Tone Bed",
+      "slug": "room_tone_minus_52db",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D079": {
+      "id": "D079",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Subtle Forensic UI Micro-Foley",
+      "slug": "subtle_forensic_ui_micro_foley",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D080": {
+      "id": "D080",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Whisper Forced-Alignment Word-Synced Captions",
+      "slug": "whisper_forced_alignment_word_synced_captions",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D081": {
+      "id": "D081",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Dual-Deliverable Caption Export (.srt + styled .ass / CEA-608)",
+      "slug": "dual_deliverable_caption_export",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D082": {
+      "id": "D082",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Unintelligible-Audio Bracket Protocol ([inaudible HH:MM:SS])",
+      "slug": "unintelligible_audio_bracket_protocol",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D083": {
+      "id": "D083",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Geographic Orientation Map Pass",
+      "slug": "geographic_orientation_map_pass",
+      "status": "PENDING",
+      "implementation": "Spec rule 'geographic_orientation_map_pass' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D084": {
+      "id": "D084",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Synchronized Scrubber Timeline Bar",
+      "slug": "synchronized_scrubber_timeline_bar",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D085": {
+      "id": "D085",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Split-Screen Audio-vs-Transcript Contradiction View",
+      "slug": "split_screen_audio_vs_transcript_contradiction",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D086": {
+      "id": "D086",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Archival Aspect-Ratio Pillarboxing",
+      "slug": "archival_aspect_ratio_pillarboxing",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D087": {
+      "id": "D087",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Cubic Bezier Ease-In/Ease-Out Document Choreography",
+      "slug": "cubic_bezier_document_choreography",
+      "status": "PENDING",
+      "implementation": "Spec rule 'cubic_bezier_document_choreography' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D088": {
+      "id": "D088",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Pixar -66ms (+2 Frame) Viseme Lead Alignment",
+      "slug": "pixar_minus_66ms_viseme_lead",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D089": {
+      "id": "D089",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Temporal Neural Flicker Suppression (hqdn3d)",
+      "slug": "hqdn3d_temporal_deflicker",
+      "status": "PENDING",
+      "implementation": "Spec rule 'hqdn3d_temporal_deflicker' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D090": {
+      "id": "D090",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Flash-Frame & 1-Frame Black-Gap Scanner",
+      "slug": "flash_frame_black_gap_scanner",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D091": {
+      "id": "D091",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Two-Pass EBU R128 Loudness Master (-14 to -16 LUFS / -1.0 to -1.5 dBTP)",
+      "slug": "ebu_r128_loudness_master",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D092": {
+      "id": "D092",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Stereo-to-Mono Smartphone Phase Check (aphasemeter)",
+      "slug": "stereo_to_mono_smartphone_phase_check",
+      "status": "PENDING",
+      "implementation": "Spec rule 'stereo_to_mono_smartphone_phase_check' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D093": {
+      "id": "D093",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "BT.709 Color-Matrix Metadata Lock (1-1-1 tagging)",
+      "slug": "bt709_gamma_lock",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D094": {
+      "id": "D094",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Pixar 5x4 Colorboard Episode Contact Sheet",
+      "slug": "pixar_5x4_colorboard_contact_sheet",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D095": {
+      "id": "D095",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "YouTube Interactive Chapter Timestamp Generator",
+      "slug": "youtube_interactive_chapter_timestamps",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D096": {
+      "id": "D096",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "OpenTimelineIO (.otio / .fcpxml) NLE Interchange",
+      "slug": "opentimelineio_nle_interchange",
+      "status": "PENDING",
+      "implementation": "Spec rule 'opentimelineio_nle_interchange' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D097": {
+      "id": "D097",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Multi-Track DME Archival Master (Dialogue / Music / Exhibits)",
+      "slug": "multi_track_dme_archival_master",
+      "status": "PENDING",
+      "implementation": "Spec rule 'multi_track_dme_archival_master' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D098": {
+      "id": "D098",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Automated 5 TB Cloud Archive Sync (rclone + iCloud Vault)",
+      "slug": "rclone_cloud_vault_sync",
+      "status": "PENDING",
+      "implementation": "Spec rule 'rclone_cloud_vault_sync' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+    },
+    "D099": {
+      "id": "D099",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Deterministic Build Receipt (BUILD_RECEIPT.json)",
+      "slug": "deterministic_build_receipt",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "D100": {
+      "id": "D100",
+      "catalog": "DEPARTMENT_100_RULES",
+      "department": "Broadcast Editorial & Post-Production Finishing Department",
+      "name": "Final Showrunner + Episode Gate Greenlight Lock",
+      "slug": "final_showrunner_greenlight_lock",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    }
+  }
+}

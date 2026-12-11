@@ -50,6 +50,20 @@ def preferred_queries(preferred):
 def mentions(source, preferred):
     return bool(preferred.strip() and SearchQuery(preferred).matches(source))
 
+def video_leads(records):
+    """Provider-returned media URLs are leads, never verified footage."""
+    out=[]
+    for record in records:
+        for url in [record.url, *(getattr(record,"metadata",{}) or {}).get("media_candidates",[])]:
+            if not isinstance(url,str):continue
+            p=urlsplit(url)
+            if p.scheme!="https" or p.username or p.password:continue
+            if p.path.lower().endswith((".mp4",".mov",".webm",".mkv",".m4v")) or (
+                p.hostname in {"youtube.com","www.youtube.com","youtu.be","vimeo.com","player.vimeo.com"}
+                and (p.hostname=="youtu.be" or any(x in p.path for x in ("/watch","/embed/","/video/")))):
+                if url not in out:out.append(url)
+    return out[:12]
+
 def rank_groups(groups, sources, preferred="", existing_titles=()):
     """Validate model-proposed groups against retrieved records; never trust invented IDs."""
     by_id = {s.source_id: s for s in sources if s.content.strip()
@@ -89,6 +103,7 @@ def rank_groups(groups, sources, preferred="", existing_titles=()):
                        "evidence_leads": [{"url":s.url,"title":getattr(s,"title",s.url),
                            "kind":evidence_kind(s),"lanes":(getattr(s,"metadata",{}) or {}).get("discovery_lanes",[])}
                            for s in records],
+                       "video_leads": video_leads(records),
                        "retrieved_word_proxy": words,
                        "urgency_review": str(group.get("urgency_reason", ""))[:500],
                        "status": "research_candidate", "runtime": "undetermined",
@@ -107,6 +122,7 @@ def rank_groups(groups, sources, preferred="", existing_titles=()):
             "score": round(10 * len(hosts) + 2 * len(urls) + min(material, 4000)/400, 2),
             "preferred_match": True, "source_urls": urls, "source_count": len(urls),
             "distinct_hosts": len(hosts), "retrieved_word_proxy": material,
+            "video_leads": list(dict.fromkeys(url for row in preferred_rows for url in row.get("video_leads",[])))[:12],
             "urgency_review": "", "status": "research_dossier_unverified",
             "runtime": "undetermined", "requires_fact_and_rights_review": True,
             "incident_relationship_review_required": True,

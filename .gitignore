@@ -31,3 +31,5 @@ credentials*.json
 *.key
 # Local environments and caches
 .pytest_cache/
+netflix_studio_engine/.work_cache/
+netflix_studio_engine/foia_transcript_index.db

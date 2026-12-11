@@ -1,0 +1,70 @@
+{
+  "studio": "JiN-Xd Productions",
+  "engine_version": "1.0.0-netflix-adaptive",
+  "hardware_guard": {
+    "min_free_ssd_gb": 4.0,
+    "max_ffmpeg_threads": 4,
+    "prefer_videotoolbox": true,
+    "fallback_encoder": "libx264",
+    "proxy_height": 480
+  },
+  "video_master": {
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "pix_fmt": "yuv420p",
+    "color_range": "tv",
+    "color_primaries": "bt709",
+    "color_trc": "bt709",
+    "colorspace": "bt709",
+    "deband_strength": 1.2,
+    "film_grain_strength": 4,
+    "lut_3d_path": "",
+    "video_bitrate": "12M",
+    "maxrate": "16M",
+    "bufsize": "24M",
+    "crf_fallback": 18
+  },
+  "audio_master": {
+    "target_lufs": -14.0,
+    "true_peak_dbtp": -1.0,
+    "lra": 11.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "audio_bitrate": "256k",
+    "highpass_hz": 75,
+    "room_tone_db": -54.0,
+    "export_imf_stems": true
+  },
+  "hud_glass": {
+    "enabled": true,
+    "style": "clear_hud",
+    "y_offset": 36,
+    "height": 54,
+    "margin_x": 48,
+    "blur_radius": 0,
+    "tint_hex": "0x0B0C12@0.12",
+    "rim_hex": "0xFFFFFF@0.30",
+    "border_thickness": 1,
+    "headline": "THE OTHER SIDE  |  EVIDENCE RECORD",
+    "font_size": 24,
+    "opening_advisory_sec": 6.0,
+    "opening_advisory_rating": "18+ MATURE AUDIENCES"
+  },
+  "qc_gate": {
+    "max_black_sec": 6.0,
+    "max_freeze_sec": 8.0,
+    "min_duration_sec": 1.0,
+    "lufs_tolerance": 2.5,
+    "require_audio_stream": true,
+    "require_video_stream": true
+  },
+  "enabled_plugins": [
+    "hardware_adaptive",
+    "broadcast_audio_master",
+    "netflix_color_grade",
+    "frosted_glass_hud",
+    "imf_stem_packager",
+    "photon_qc_gate"
+  ]
+}

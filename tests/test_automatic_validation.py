@@ -17,3 +17,18 @@ class AutomaticValidationTests(unittest.TestCase):
     def test_decode_failure_is_not_success(self):
         with patch("delivery_tools.media_info",return_value={"duration":20}),patch("production_validation.shutil.which",return_value="ffmpeg"),patch("production_validation.subprocess.run",return_value=SimpleNamespace(returncode=1,stderr="broken stream")):
             with self.assertRaises(RuntimeError):validate_render("bad.mp4",20)
+
+    def test_qt_backend_matches_platform(self):
+        from production_validation import regression_environment
+        with patch("production_validation.sys.platform","darwin"),patch("importlib.util.find_spec",return_value=None):
+            self.assertEqual(regression_environment()["QT_QPA_PLATFORM"],"cocoa")
+        with patch("production_validation.sys.platform","linux"):
+            self.assertEqual(regression_environment()["QT_QPA_PLATFORM"],"offscreen")
+    def test_aborted_test_reports_qt_error(self):
+        from production_validation import validate_code
+        def abort(*args,**kwargs):
+            kwargs["stdout"].write("qt.qpa.plugin: plugin unavailable\n")
+            return SimpleNamespace(returncode=-6)
+        with TemporaryDirectory() as temp,patch("production_validation.subprocess.run",side_effect=abort):
+            with self.assertRaisesRegex(RuntimeError,"plugin unavailable"):
+                validate_code(temp,Path(temp)/"tests.log")

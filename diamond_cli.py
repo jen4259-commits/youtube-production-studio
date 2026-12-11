@@ -20,9 +20,16 @@ def main():
     p=sub.add_parser("sync-private-tracker");p.add_argument("snapshot")
     p=sub.add_parser("short-private");p.add_argument("project");p.add_argument("package");p.add_argument("approval");p.add_argument("--channel",required=True)
     p=sub.add_parser("build-private");p.add_argument("project")
-    p=sub.add_parser("studio-audit", help="Run 300-rule Law&Crime + Fortune 500 + Departmental audit on a project");p.add_argument("project");p.add_argument("--work-dir",type=Path);p.add_argument("--strict-runtime",action="store_true")
+    p=sub.add_parser("studio-audit", help="Run 400-rule Law&Crime + Fortune 500 + Departmental + Cloud-5TB audit on a project");p.add_argument("project");p.add_argument("--work-dir",type=Path);p.add_argument("--strict-runtime",action="store_true")
     p=sub.add_parser("studio-master", help="Run Netflix Clear-HUD mastering, EBU R128 -14 LUFS & Photon QC");p.add_argument("input");p.add_argument("output");p.add_argument("--work-dir",type=Path);p.add_argument("--proxy",action="store_true")
-    p=sub.add_parser("studio-selftest", help="Run full 8-gate 300-rule unified studio self-test");p.add_argument("--episode",default="EP-23");p.add_argument("--out-dir",type=Path);p.add_argument("--proxy",action="store_true")
+    p=sub.add_parser("studio-selftest", help="Run full 9-gate 400-rule unified studio self-test");p.add_argument("--episode",default="EP-23");p.add_argument("--out-dir",type=Path);p.add_argument("--proxy",action="store_true")
+    sub.add_parser("cloud-status", help="Inspect 5 TB Cloud Drive mount, quota, tools vault, and 100 cloud enhancement rules")
+    sub.add_parser("cloud-sync-spec", help="Build 600-rule tracker and sync studio specs/policies into 5 TB Cloud Drive")
+    p=sub.add_parser("cloud-pull", help="Pull one episode's immutable exhibits from 5 TB Cloud Case_Exhibits into ephemeral staging");p.add_argument("episode");p.add_argument("--staging-root",type=Path,required=True)
+    p=sub.add_parser("cloud-reclaim", help="Archive finished artifacts SHA-256 verified to 5 TB Episode_Masters and reclaim ephemeral staging");p.add_argument("episode");p.add_argument("staging_dir",type=Path);p.add_argument("masters",nargs="+",type=Path);p.add_argument("--keep-local",action="store_true")
+    p=sub.add_parser("retention-audit", help="Run Top 100 Viewer Retention audit on a master MP4 or script");p.add_argument("--video",type=Path);p.add_argument("--title",default="Public Record Documentary")
+    sub.add_parser("crush3d-assets", help="Inspect and stage the Top 100 CrUsH-3D Blender 5.3.1 assets, cameras, rigs & plugins")
+    sub.add_parser("cloud-slate-201-300", help="Build Consolidated JiN-Xd_Production_Library + EP-201..300 buzzword slate in 5 TB Vault")
     args=parser.parse_args()
     if args.command=="preflight":
         from diamond_preflight import audit
@@ -89,6 +96,27 @@ def main():
     elif args.command=="studio-selftest":
         from netflix_studio_engine.unified_jinxd_orchestrator import run_orchestrator
         result=run_orchestrator(episode=args.episode,out_dir=str(args.out_dir) if args.out_dir else None,self_test=True,proxy=args.proxy)
+    elif args.command=="cloud-status":
+        from cloud_5tb_tier import cloud_tier_status
+        result=cloud_tier_status(include_remote_quota=True)
+    elif args.command=="cloud-sync-spec":
+        from studio_engine_bridge import sync_cloud_specs
+        result=sync_cloud_specs()
+    elif args.command=="cloud-pull":
+        from cloud_5tb_tier import pull_episode_for_production
+        result=pull_episode_for_production(args.episode,args.staging_root)
+    elif args.command=="cloud-reclaim":
+        from cloud_5tb_tier import archive_and_reclaim_episode
+        result=archive_and_reclaim_episode(args.episode,args.staging_dir,args.masters,reclaim_local=not args.keep_local)
+    elif args.command=="retention-audit":
+        from viewer_retention_100 import audit_media_retention, status_summary as ret_status
+        result=audit_media_retention(args.video) if args.video else ret_status()
+    elif args.command=="crush3d-assets":
+        from crush3d_animation_100 import status_summary as crush_status
+        result=crush_status()
+    elif args.command=="cloud-slate-201-300":
+        from scripts.build_ep201_300_cloud_vault import build_ep201_300_and_consolidate
+        result=build_ep201_300_and_consolidate()
     else:
         import sys
         from legacy_production_bridge import build

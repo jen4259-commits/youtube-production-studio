@@ -1,0 +1,160 @@
+{
+  "catalog": "100 Zero-Cost Pixar, Disney, Legal, Roundtable & 5TB Cloud-Primary Studio Enhancements",
+  "version": "1.0.0",
+  "total_count": 100,
+  "prefix": "C",
+  "storage_architecture": "cloud_5tb_primary_ephemeral_local",
+  "zero_cost_only": true,
+  "departments": [
+    {
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "items": [
+        {"id": 1, "name": "Pixar OpenUSD (usd-core) Scene Layering", "hook": "openusd_layer_assembly", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 2, "name": "Disney MaterialX (mtlx) Shared Shader Library", "hook": "materialx_shader_library", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 3, "name": "Hydra / Storm / Cycles Delegate Switching", "hook": "hydra_render_delegate", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 4, "name": "Pixar OpenSubdiv Character Rigging (Karma/Anon/Justice)", "hook": "opensubdiv_host_rigs", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 5, "name": "ARKit 52-Blendshape Face Controller + Rhubarb Visemes", "hook": "arkit_viseme_driver", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 6, "name": "Multi-Actor 3-Host Roundtable Look-At Stage Rig", "hook": "roundtable_3host_rig", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 7, "name": "16-Bit Half-Float OpenEXR (DWAA) Intermediates", "hook": "openexr_dwaa_pipeline", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 8, "name": "Blender Principled Volume Atmospheric Fog Rig", "hook": "principled_volume_noir", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 9, "name": "Procedural Cloth & Hair Secondary Spring-Bone Motion", "hook": "procedural_secondary_motion", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 10, "name": "ASWF OpenVDB Weather & Fog Asset Cache", "hook": "openvdb_cloud_assets", "tier": "cloud_5tb_primary", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "items": [
+        {"id": 11, "name": "OpenStreetMap + USGS 3DEP Auto-Terrain Builder", "hook": "osm_3dep_terrain", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 12, "name": "Metric CAD Evidence-Pin Coordinate Solver", "hook": "cad_coordinate_solver", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 13, "name": "Line-of-Sight Dashcam & Bodycam Frustum Projector", "hook": "camera_frustum_cone", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 14, "name": "Local Photogrammetry 3D Evidence Prop Scanner", "hook": "photogrammetry_props", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 15, "name": "Cruiser & Subject Trajectory Spline Animator", "hook": "trajectory_spline_solver", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 16, "name": "Astronomical Sun-Angle & Twilight Sky Verifier", "hook": "nishita_sun_verifier", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 17, "name": "Acoustic-vs-Flash Speed-of-Sound Sync Visualizer", "hook": "acoustic_flash_sync", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 18, "name": "Satellite-to-Dashcam Camera Morph Transition", "hook": "map_to_dashcam_morph", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 19, "name": "Non-Graphic Stylized Wireframe Silhouette Filter", "hook": "silhouette_safe_shader", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 20, "name": "USD Prop-Citation Provenance Lock", "hook": "usd_provenance_lock", "tier": "ephemeral_single_episode", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "items": [
+        {"id": 21, "name": "Pre-Render TTL=0 Live Docket & Appeal Refresh", "hook": "cloud_5tb_tier", "tier": "live_network_no_cache", "never_cache_mutable": true},
+        {"id": 22, "name": "RECAP / CourtListener Sealed-Lift & Verdict Watcher", "hook": "recap_docket_watcher", "tier": "live_network_no_cache", "never_cache_mutable": true},
+        {"id": 23, "name": "Immutable Archive vs Mutable Legal Status Partitioner", "hook": "cloud_5tb_tier", "tier": "live_network_no_cache", "never_cache_mutable": true},
+        {"id": 24, "name": "Strict Allegation-vs-Adjudication NLP Linter", "hook": "adjudication_nlp_linter", "tier": "ephemeral_single_episode", "never_cache_mutable": true},
+        {"id": 25, "name": "Automated Minor, Plate & Witness PII Redactor", "hook": "presidio_pii_redactor", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 26, "name": "FFmpeg & ExifTool Confidential Source Scrubber", "hook": "metadata_scrubber", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 27, "name": "Local WARC & PDF Timestamped Evidence Archiver", "hook": "warc_cloud_snapshot", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 28, "name": "Cross-Exam Report-vs-Bodycam Contradiction Matrix", "hook": "contradiction_matrix", "tier": "ephemeral_single_episode", "never_cache_mutable": true},
+        {"id": 29, "name": "State-Specific Defamation & Right-of-Reply Tracker", "hook": "right_of_reply_tracker", "tier": "live_network_no_cache", "never_cache_mutable": true},
+        {"id": 30, "name": "Four-Factor Fair Use Transformative Ratio Gate", "hook": "fair_use_ratio_gate", "tier": "ephemeral_single_episode", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "items": [
+        {"id": 31, "name": "Dynamic J-Cut (-0.25s) & L-Cut (+0.3s) Pre-Lapper", "hook": "roundtable_j_l_cuts", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 32, "name": "Silence-Aware Reaction-Shot Roundtable Switcher", "hook": "roundtable_reaction_cuts", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 33, "name": "Per-Turn Emotional Prosody Delivery Envelope", "hook": "tts_prosody_envelope", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 34, "name": "Praat/Parselmouth Cross-Chunk Formant Stability Gate", "hook": "formant_stability_gate", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 35, "name": "Local DeepFilterNet / RNNoise Field Audio Clarifier", "hook": "deepfilternet_clarifier", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 36, "name": "911 / Courtroom Acoustic Perspective Filter Bank", "hook": "acoustic_perspective_bank", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 37, "name": "Surgical De-Esser, Plosive Guard & -14/-16 LUFS Lock", "hook": "deess_plosive_master", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 38, "name": "Stereo-to-Mono Smartphone Collapse Phase Checker", "hook": "photon_qc_gate", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 39, "name": "Forced Word-Level Audio Alignment (WhisperX/Aeneas)", "hook": "word_forced_alignment", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 40, "name": "Four-Stem DME Archival Master Packager", "hook": "imf_stem_packager", "tier": "cloud_5tb_primary", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "items": [
+        {"id": 41, "name": "ACES / OpenColorIO Unified Transform Pipeline", "hook": "ocio_color_pipeline", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 42, "name": "Automated Shot-to-Shot Exposure & WB Matcher", "hook": "exposure_wb_matcher", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 43, "name": "Subtle Optical Halation, Bloom & Film Grain Finish", "hook": "optical_halation_bloom", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 44, "name": "QCTools (qcli) Broadcast Signal Integrity Audit", "hook": "qctools_signal_audit", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 45, "name": "Netflix libvmaf Perceptual Quality Gate", "hook": "libvmaf_quality_gate", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 46, "name": "Per-Shot Convex-Hull YouTube Bitrate Optimizer", "hook": "convex_hull_encoder", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 47, "name": "libvips Gigapixel FOIA Document Zoompan Tile Engine", "hook": "libvips_doc_zoompan", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 48, "name": "Cubic-Bezier Animated Filing Highlight Sweeps", "hook": "cubic_bezier_highlights", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 49, "name": "Dead-Air, Black-Frame & Freeze Watchdog (>1.5s)", "hook": "photon_qc_gate", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 50, "name": "Cryptomatte & Alpha Clean-Edge Light-Wrap", "hook": "cryptomatte_lightwrap", "tier": "colab_free_gpu", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "items": [
+        {"id": 51, "name": "5 TB Cloud-Primary Tier Auto-Mount & Vault Provisioner", "hook": "cloud_5tb_tier", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 52, "name": "Cloud-Stored Tool & Enhancement PATH/PYTHONPATH Resolver", "hook": "cloud_5tb_tier", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 53, "name": "On-Demand Single-Episode Cloud Pull & Ephemeral Staging", "hook": "cloud_5tb_tier", "tier": "ephemeral_single_episode", "never_cache_mutable": true},
+        {"id": 54, "name": "Fail-Closed SHA-256 Push-to-5TB & Local Staging Reclaim", "hook": "cloud_5tb_tier", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 55, "name": "GitHub Actions CI Matrix on Direct Main Pushes", "hook": "ci_main_regression", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 56, "name": "DuckDB + SQLite FTS5 Cross-Case Evidence Index on 5TB", "hook": "duckdb_cloud_fts5", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 57, "name": "OCRmyPDF + PyMuPDF Batch Docket Table Extractor", "hook": "ocrmypdf_docket_parser", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 58, "name": "Patch-Only Verdict Lower-Third Hot-Swapper", "hook": "patch_only_rerender", "tier": "ephemeral_single_episode", "never_cache_mutable": true},
+        {"id": 59, "name": "Fail-Closed Colab Free GPU Dispatch & Media Verifier", "hook": "cloud_5tb_tier", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 60, "name": "Academy OpenTimelineIO (.otio/.fcpxml) NLE Interchange", "hook": "otio_nle_interchange", "tier": "cloud_5tb_primary", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "items": [
+        {"id": 61, "name": "90-Second Cold-Open Pattern-Interrupt Cadence Scanner", "hook": "cold_open_cadence", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 62, "name": "6-Second Max-Static-Shot Pattern-Interrupt Guard", "hook": "max_static_shot_guard", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 63, "name": "Narrative Tension-Curve & Open-Loop Act Plotter", "hook": "tension_curve_plotter", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 64, "name": "Audio-Synced YouTube Chapters & Key-Moment Schema", "hook": "plugin_youtube_chapters_and_seo", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 65, "name": "Active-Word Karaoke 9:16 Vertical Shorts Slicer", "hook": "karaoke_shorts_slicer", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 66, "name": "Speaker-Diarized & Sound-Cue SDH Subtitles", "hook": "sdh_speaker_captions", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 67, "name": "Title-vs-Thumbnail Complementarity Linter", "hook": "thumbnail_complement_guard", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 68, "name": "Mobile Feed 168px 3-Thumbnail Grid Previewer", "hook": "mobile_thumb_grid", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 69, "name": "Final-20s End-Screen Safe-Zone Overlay Guide", "hook": "endscreen_safe_zone", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 70, "name": "Advertiser / Yellow-Dollar Spoken & Metadata Linter", "hook": "monetization_ad_safety", "tier": "ephemeral_single_episode", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "items": [
+        {"id": 71, "name": "Local Multilingual Subtitle Exporter (ES/PT/FR)", "hook": "multilingual_srt_export", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 72, "name": "Pinned-Comment Source Index & Neutral Debate Prompt", "hook": "pinned_comment_compiler", "tier": "ephemeral_single_episode", "never_cache_mutable": true},
+        {"id": 73, "name": "YouTube Studio Retention CSV Drop-Off Autopsy", "hook": "retention_csv_autopsy", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 74, "name": "Neon Case Tracker Binge-Cluster Episode Linker", "hook": "binge_cluster_linker", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 75, "name": "Audio-First Podcast RSS Visual-Cue Context Adapter", "hook": "podcast_audio_adapter", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 76, "name": "Community Tab Pre-Release Verdict Poll Drafter", "hook": "community_poll_drafter", "tier": "live_network_no_cache", "never_cache_mutable": true},
+        {"id": 77, "name": "OpenCV Face & Document Smart-Crop Reframer (9:16)", "hook": "opencv_smart_reframer", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 78, "name": "C2PA & OpenTimestamps Tamper-Evident Custody Receipt", "hook": "c2pa_custody_receipt", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 79, "name": "Cloud Spec & Enhancement Vault Mirror Sync", "hook": "cloud_5tb_tier", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 80, "name": "Clean Advertiser vs Unredacted Vault Split Packager", "hook": "tier_split_packager", "tier": "cloud_5tb_primary", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "items": [
+        {"id": 81, "name": "FFmpeg Single-Command Scene Contact-Sheet & Grid QA", "hook": "cloud_5tb_tier", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 82, "name": "Dual-Pane Original-vs-Cut Browser Scrubbing Player", "hook": "dual_pane_qc_player", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 83, "name": "Unified Mac RAM, Swap, Local SSD & 5TB Cloud Telemetry", "hook": "cloud_5tb_tier", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 84, "name": "Strict Ollama Model Unload Guard Before Heavy Renders", "hook": "ollama_oom_guard", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 85, "name": "WebSocket Render Progress & ETA Console (Mac + iPad)", "hook": "ws_render_console", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 86, "name": "Click-to-Seek Script, WAV Hash & Source PDF Auditor", "hook": "script_seek_auditor", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 87, "name": "Quarantined Ephemeral Staging & Stale-Cache Sweeper", "hook": "cloud_5tb_tier", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 88, "name": "Legal-Diff Line Reviewer for Fast Pre-Render Clearance", "hook": "legal_diff_reviewer", "tier": "live_network_no_cache", "never_cache_mutable": true},
+        {"id": 89, "name": "Headless Playwright UI & Tracker Asset Sanity Check", "hook": "playwright_ui_sanity", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 90, "name": "Consolidated CrUsH-3D Package & Unittest Suite", "hook": "crush3d_consolidator", "tier": "cloud_5tb_primary", "never_cache_mutable": false}
+      ]
+    },
+    {
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "items": [
+        {"id": 91, "name": "Local Raw Bodycam Speaker Diarization (Officer/Caller)", "hook": "bodycam_diarizer", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 92, "name": "Siren, Gunshot & Raised-Voice Acoustic Event Indexer", "hook": "acoustic_event_indexer", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 93, "name": "Local CLIP Semantic Search Over 5TB B-Roll Vault", "hook": "clip_broll_search", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 94, "name": "Zero-Hallucination Verbatim Quote-to-Source Verifier", "hook": "verbatim_quote_verifier", "tier": "ephemeral_single_episode", "never_cache_mutable": true},
+        {"id": 95, "name": "State & Federal Statute Citation Index Cross-Check", "hook": "statute_citation_check", "tier": "live_network_no_cache", "never_cache_mutable": true},
+        {"id": 96, "name": "Motion-Vector Optical-Flow FPS Retimer (CCTV Rescue)", "hook": "minterpolate_retimer", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 97, "name": "Audio-Reactive 911 & Dispatch Waveform Plates", "hook": "audio_reactive_waveforms", "tier": "ephemeral_single_episode", "never_cache_mutable": false},
+        {"id": 98, "name": "Procedural Handheld Camera Trauma & Rack-Focus Rig", "hook": "camera_trauma_rackfocus", "tier": "colab_free_gpu", "never_cache_mutable": false},
+        {"id": 99, "name": "Self-Healing Cloud Symlink & macOS Hidden-Flag Repair", "hook": "cloud_symlink_repair", "tier": "cloud_5tb_primary", "never_cache_mutable": false},
+        {"id": 100, "name": "60-Second End-to-End Golden Canary CI Release Build", "hook": "golden_canary_build", "tier": "ephemeral_single_episode", "never_cache_mutable": false}
+      ]
+    }
+  ]
+}

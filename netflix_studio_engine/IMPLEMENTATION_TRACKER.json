@@ -1,12 +1,21 @@
 {
-  "schema": "JINXD_IMPLEMENTATION_TRACKER_V1",
-  "generated_at_utc": "2026-12-11T04:12:28.597477+00:00",
-  "total_rules": 300,
+  "schema": "JINXD_IMPLEMENTATION_TRACKER_V3_600RULES",
+  "generated_at_utc": "2026-12-11T07:50:42.805165+00:00",
+  "storage_architecture": "cloud_5tb_primary_ephemeral_local",
+  "core_rules": 300,
+  "cloud_enhancement_rules": 100,
+  "retention_rules": 100,
+  "crush3d_asset_rules": 100,
+  "total_rules": 600,
   "summary_counts": {
-    "IMPLEMENTED": 209,
-    "OPS_HUMAN_REQUIRED": 33,
+    "IMPLEMENTED": 306,
+    "CONFIG_WIRED": 24,
+    "BLENDER_53_BUILTIN": 19,
+    "STUDIO_IMPLEMENTED": 68,
+    "5TB_STAGEABLE_FREE": 13,
+    "OPS_HUMAN_REQUIRED": 34,
     "IN_PROGRESS": 8,
-    "PENDING": 50
+    "PENDING": 128
   },
   "rules": {
     "N001": {
@@ -69,8 +78,8 @@
       "department": "1. Color Science, HDR & Film Emulation",
       "name": "Temporal Deflicker Pass",
       "hook": "netflix_color_grade",
-      "status": "PENDING",
-      "implementation": "Planned hook (netflix_color_grade) in netflix_studio_engine/plugin_engine.py"
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (hqdn3d temporal_deflicker)"
     },
     "N008": {
       "id": "N008",
@@ -2058,8 +2067,8 @@
       "department": "Legal E&O & Pre-Exhibition Clearance Department",
       "name": "Confidential Source / Whistleblower Metadata Stripper",
       "slug": "confidential_source_metadata_stripper",
-      "status": "PENDING",
-      "implementation": "Spec rule 'confidential_source_metadata_stripper' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:scrub_media_metadata & plugin_engine.py (-map_metadata -1)"
     },
     "D029": {
       "id": "D029",
@@ -2607,8 +2616,8 @@
       "department": "Broadcast Editorial & Post-Production Finishing Department",
       "name": "Temporal Neural Flicker Suppression (hqdn3d)",
       "slug": "hqdn3d_temporal_deflicker",
-      "status": "PENDING",
-      "implementation": "Spec rule 'hqdn3d_temporal_deflicker' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (hqdn3d temporal_deflicker)"
     },
     "D090": {
       "id": "D090",
@@ -2634,8 +2643,8 @@
       "department": "Broadcast Editorial & Post-Production Finishing Department",
       "name": "Stereo-to-Mono Smartphone Phase Check (aphasemeter)",
       "slug": "stereo_to_mono_smartphone_phase_check",
-      "status": "PENDING",
-      "implementation": "Spec rule 'stereo_to_mono_smartphone_phase_check' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_photon_qc_gate (aphasemeter)"
     },
     "D093": {
       "id": "D093",
@@ -2688,8 +2697,8 @@
       "department": "Broadcast Editorial & Post-Production Finishing Department",
       "name": "Automated 5 TB Cloud Archive Sync (rclone + iCloud Vault)",
       "slug": "rclone_cloud_vault_sync",
-      "status": "PENDING",
-      "implementation": "Spec rule 'rclone_cloud_vault_sync' tracked in DEPARTMENT_100_RULES.json; full automation pending"
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:sync_specs_to_5tb & archive_and_reclaim_episode"
     },
     "D099": {
       "id": "D099",
@@ -2708,6 +2717,2906 @@
       "slug": "final_showrunner_greenlight_lock",
       "status": "IMPLEMENTED",
       "implementation": "netflix_studio_engine/plugin_engine.py, plugin_million_dollar_stack.py, plugin_caption_qc_and_ass.py & render.py"
+    },
+    "C001": {
+      "id": "C001",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "Pixar OpenUSD (usd-core) Scene Layering",
+      "hook": "openusd_layer_assembly",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (openusd_layer_assembly, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C002": {
+      "id": "C002",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "Disney MaterialX (mtlx) Shared Shader Library",
+      "hook": "materialx_shader_library",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (materialx_shader_library, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C003": {
+      "id": "C003",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "Hydra / Storm / Cycles Delegate Switching",
+      "hook": "hydra_render_delegate",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (hydra_render_delegate, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C004": {
+      "id": "C004",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "Pixar OpenSubdiv Character Rigging (Karma/Anon/Justice)",
+      "hook": "opensubdiv_host_rigs",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (opensubdiv_host_rigs, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C005": {
+      "id": "C005",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "ARKit 52-Blendshape Face Controller + Rhubarb Visemes",
+      "hook": "arkit_viseme_driver",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (arkit_viseme_driver, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C006": {
+      "id": "C006",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "Multi-Actor 3-Host Roundtable Look-At Stage Rig",
+      "hook": "roundtable_3host_rig",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (roundtable_3host_rig, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C007": {
+      "id": "C007",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "16-Bit Half-Float OpenEXR (DWAA) Intermediates",
+      "hook": "openexr_dwaa_pipeline",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (openexr_dwaa_pipeline, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C008": {
+      "id": "C008",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "Blender Principled Volume Atmospheric Fog Rig",
+      "hook": "principled_volume_noir",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (principled_volume_noir, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C009": {
+      "id": "C009",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "Procedural Cloth & Hair Secondary Spring-Bone Motion",
+      "hook": "procedural_secondary_motion",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (procedural_secondary_motion, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C010": {
+      "id": "C010",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "1. Pixar & Disney ASWF 3D Standards (Cloud Asset Vault)",
+      "name": "ASWF OpenVDB Weather & Fog Asset Cache",
+      "hook": "openvdb_cloud_assets",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (openvdb_cloud_assets, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C011": {
+      "id": "C011",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "OpenStreetMap + USGS 3DEP Auto-Terrain Builder",
+      "hook": "osm_3dep_terrain",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (osm_3dep_terrain, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C012": {
+      "id": "C012",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Metric CAD Evidence-Pin Coordinate Solver",
+      "hook": "cad_coordinate_solver",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (cad_coordinate_solver, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C013": {
+      "id": "C013",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Line-of-Sight Dashcam & Bodycam Frustum Projector",
+      "hook": "camera_frustum_cone",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (camera_frustum_cone, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C014": {
+      "id": "C014",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Local Photogrammetry 3D Evidence Prop Scanner",
+      "hook": "photogrammetry_props",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (photogrammetry_props, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C015": {
+      "id": "C015",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Cruiser & Subject Trajectory Spline Animator",
+      "hook": "trajectory_spline_solver",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (trajectory_spline_solver, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C016": {
+      "id": "C016",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Astronomical Sun-Angle & Twilight Sky Verifier",
+      "hook": "nishita_sun_verifier",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (nishita_sun_verifier, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C017": {
+      "id": "C017",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Acoustic-vs-Flash Speed-of-Sound Sync Visualizer",
+      "hook": "acoustic_flash_sync",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (acoustic_flash_sync, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C018": {
+      "id": "C018",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Satellite-to-Dashcam Camera Morph Transition",
+      "hook": "map_to_dashcam_morph",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (map_to_dashcam_morph, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C019": {
+      "id": "C019",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "Non-Graphic Stylized Wireframe Silhouette Filter",
+      "hook": "silhouette_safe_shader",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (silhouette_safe_shader, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C020": {
+      "id": "C020",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "2. Forensic 3D Crime-Scene & GIS Reconstruction",
+      "name": "USD Prop-Citation Provenance Lock",
+      "hook": "usd_provenance_lock",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (usd_provenance_lock, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C021": {
+      "id": "C021",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "Pre-Render TTL=0 Live Docket & Appeal Refresh",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "live_network_no_cache",
+      "never_cache_mutable": true,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:partition_episode_legal_state (mutable_legal_ttl_sec=0)"
+    },
+    "C022": {
+      "id": "C022",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "RECAP / CourtListener Sealed-Lift & Verdict Watcher",
+      "hook": "recap_docket_watcher",
+      "storage_tier": "live_network_no_cache",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (recap_docket_watcher, tier=live_network_no_cache) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C023": {
+      "id": "C023",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "Immutable Archive vs Mutable Legal Status Partitioner",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "live_network_no_cache",
+      "never_cache_mutable": true,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:partition_episode_legal_state"
+    },
+    "C024": {
+      "id": "C024",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "Strict Allegation-vs-Adjudication NLP Linter",
+      "hook": "adjudication_nlp_linter",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (adjudication_nlp_linter, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C025": {
+      "id": "C025",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "Automated Minor, Plate & Witness PII Redactor",
+      "hook": "presidio_pii_redactor",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (presidio_pii_redactor, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C026": {
+      "id": "C026",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "FFmpeg & ExifTool Confidential Source Scrubber",
+      "hook": "metadata_scrubber",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:scrub_media_metadata & plugin_engine.py (-map_metadata -1)"
+    },
+    "C027": {
+      "id": "C027",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "Local WARC & PDF Timestamped Evidence Archiver",
+      "hook": "warc_cloud_snapshot",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (warc_cloud_snapshot, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C028": {
+      "id": "C028",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "Cross-Exam Report-vs-Bodycam Contradiction Matrix",
+      "hook": "contradiction_matrix",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (contradiction_matrix, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C029": {
+      "id": "C029",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "State-Specific Defamation & Right-of-Reply Tracker",
+      "hook": "right_of_reply_tracker",
+      "storage_tier": "live_network_no_cache",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (right_of_reply_tracker, tier=live_network_no_cache) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C030": {
+      "id": "C030",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "3. Live Legal Freshness, Redaction & Source Shielding",
+      "name": "Four-Factor Fair Use Transformative Ratio Gate",
+      "hook": "fair_use_ratio_gate",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (fair_use_ratio_gate, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C031": {
+      "id": "C031",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Dynamic J-Cut (-0.25s) & L-Cut (+0.3s) Pre-Lapper",
+      "hook": "roundtable_j_l_cuts",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (roundtable_j_l_cuts, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C032": {
+      "id": "C032",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Silence-Aware Reaction-Shot Roundtable Switcher",
+      "hook": "roundtable_reaction_cuts",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (roundtable_reaction_cuts, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C033": {
+      "id": "C033",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Per-Turn Emotional Prosody Delivery Envelope",
+      "hook": "tts_prosody_envelope",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (tts_prosody_envelope, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C034": {
+      "id": "C034",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Praat/Parselmouth Cross-Chunk Formant Stability Gate",
+      "hook": "formant_stability_gate",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (formant_stability_gate, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C035": {
+      "id": "C035",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Local DeepFilterNet / RNNoise Field Audio Clarifier",
+      "hook": "deepfilternet_clarifier",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (deepfilternet_clarifier, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C036": {
+      "id": "C036",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "911 / Courtroom Acoustic Perspective Filter Bank",
+      "hook": "acoustic_perspective_bank",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (acoustic_perspective_bank, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C037": {
+      "id": "C037",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Surgical De-Esser, Plosive Guard & -14/-16 LUFS Lock",
+      "hook": "deess_plosive_master",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (deess_plosive_master, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C038": {
+      "id": "C038",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Stereo-to-Mono Smartphone Collapse Phase Checker",
+      "hook": "photon_qc_gate",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_photon_qc_gate (aphasemeter)"
+    },
+    "C039": {
+      "id": "C039",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Forced Word-Level Audio Alignment (WhisperX/Aeneas)",
+      "hook": "word_forced_alignment",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (word_forced_alignment, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C040": {
+      "id": "C040",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "4. Multi-Host Roundtable Banter & Broadcast Voice Craft",
+      "name": "Four-Stem DME Archival Master Packager",
+      "hook": "imf_stem_packager",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_imf_stem_packager (modular stems)"
+    },
+    "C041": {
+      "id": "C041",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "ACES / OpenColorIO Unified Transform Pipeline",
+      "hook": "ocio_color_pipeline",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (ocio_color_pipeline, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C042": {
+      "id": "C042",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "Automated Shot-to-Shot Exposure & WB Matcher",
+      "hook": "exposure_wb_matcher",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (exposure_wb_matcher, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C043": {
+      "id": "C043",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "Subtle Optical Halation, Bloom & Film Grain Finish",
+      "hook": "optical_halation_bloom",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (optical_halation_bloom, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C044": {
+      "id": "C044",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "QCTools (qcli) Broadcast Signal Integrity Audit",
+      "hook": "qctools_signal_audit",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (qctools_signal_audit, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C045": {
+      "id": "C045",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "Netflix libvmaf Perceptual Quality Gate",
+      "hook": "libvmaf_quality_gate",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (libvmaf_quality_gate, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C046": {
+      "id": "C046",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "Per-Shot Convex-Hull YouTube Bitrate Optimizer",
+      "hook": "convex_hull_encoder",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (convex_hull_encoder, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C047": {
+      "id": "C047",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "libvips Gigapixel FOIA Document Zoompan Tile Engine",
+      "hook": "libvips_doc_zoompan",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (libvips_doc_zoompan, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C048": {
+      "id": "C048",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "Cubic-Bezier Animated Filing Highlight Sweeps",
+      "hook": "cubic_bezier_highlights",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (cubic_bezier_highlights, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C049": {
+      "id": "C049",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "Dead-Air, Black-Frame & Freeze Watchdog (>1.5s)",
+      "hook": "photon_qc_gate",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugin_engine.py:plugin_photon_qc_gate (blackdetect/freezedetect/ebur128)"
+    },
+    "C050": {
+      "id": "C050",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "5. Academy Color Science, QCTools & Smart Compositing",
+      "name": "Cryptomatte & Alpha Clean-Edge Light-Wrap",
+      "hook": "cryptomatte_lightwrap",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (cryptomatte_lightwrap, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C051": {
+      "id": "C051",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "5 TB Cloud-Primary Tier Auto-Mount & Vault Provisioner",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:resolve_cloud_5tb_root & ensure_cloud_5tb_layout"
+    },
+    "C052": {
+      "id": "C052",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "Cloud-Stored Tool & Enhancement PATH/PYTHONPATH Resolver",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:cloud_tool_env & resolve_tool"
+    },
+    "C053": {
+      "id": "C053",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "On-Demand Single-Episode Cloud Pull & Ephemeral Staging",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": true,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:pull_episode_for_production"
+    },
+    "C054": {
+      "id": "C054",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "Fail-Closed SHA-256 Push-to-5TB & Local Staging Reclaim",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:archive_and_reclaim_episode"
+    },
+    "C055": {
+      "id": "C055",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "GitHub Actions CI Matrix on Direct Main Pushes",
+      "hook": "ci_main_regression",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": ".github/workflows/production-regression.yml (main push + PR regression CI)"
+    },
+    "C056": {
+      "id": "C056",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "DuckDB + SQLite FTS5 Cross-Case Evidence Index on 5TB",
+      "hook": "duckdb_cloud_fts5",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (duckdb_cloud_fts5, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C057": {
+      "id": "C057",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "OCRmyPDF + PyMuPDF Batch Docket Table Extractor",
+      "hook": "ocrmypdf_docket_parser",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (ocrmypdf_docket_parser, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C058": {
+      "id": "C058",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "Patch-Only Verdict Lower-Third Hot-Swapper",
+      "hook": "patch_only_rerender",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (patch_only_rerender, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C059": {
+      "id": "C059",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "Fail-Closed Colab Free GPU Dispatch & Media Verifier",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:stage_colab_gpu_job & verify_colab_render"
+    },
+    "C060": {
+      "id": "C060",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "6. 5 TB Cloud-Primary Asset Tier & Ephemeral Single-Episode Engine",
+      "name": "Academy OpenTimelineIO (.otio/.fcpxml) NLE Interchange",
+      "hook": "otio_nle_interchange",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (otio_nle_interchange, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C061": {
+      "id": "C061",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "90-Second Cold-Open Pattern-Interrupt Cadence Scanner",
+      "hook": "cold_open_cadence",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (cold_open_cadence, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C062": {
+      "id": "C062",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "6-Second Max-Static-Shot Pattern-Interrupt Guard",
+      "hook": "max_static_shot_guard",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (max_static_shot_guard, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C063": {
+      "id": "C063",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Narrative Tension-Curve & Open-Loop Act Plotter",
+      "hook": "tension_curve_plotter",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (tension_curve_plotter, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C064": {
+      "id": "C064",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Audio-Synced YouTube Chapters & Key-Moment Schema",
+      "hook": "plugin_youtube_chapters_and_seo",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_youtube_chapters_and_seo.py"
+    },
+    "C065": {
+      "id": "C065",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Active-Word Karaoke 9:16 Vertical Shorts Slicer",
+      "hook": "karaoke_shorts_slicer",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (karaoke_shorts_slicer, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C066": {
+      "id": "C066",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Speaker-Diarized & Sound-Cue SDH Subtitles",
+      "hook": "sdh_speaker_captions",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (sdh_speaker_captions, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C067": {
+      "id": "C067",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Title-vs-Thumbnail Complementarity Linter",
+      "hook": "thumbnail_complement_guard",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (thumbnail_complement_guard, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C068": {
+      "id": "C068",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Mobile Feed 168px 3-Thumbnail Grid Previewer",
+      "hook": "mobile_thumb_grid",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (mobile_thumb_grid, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C069": {
+      "id": "C069",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Final-20s End-Screen Safe-Zone Overlay Guide",
+      "hook": "endscreen_safe_zone",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (endscreen_safe_zone, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C070": {
+      "id": "C070",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "7. YouTube Algorithm Retention & Packaging Telemetry",
+      "name": "Advertiser / Yellow-Dollar Spoken & Metadata Linter",
+      "hook": "monetization_ad_safety",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (monetization_ad_safety, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C071": {
+      "id": "C071",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "Local Multilingual Subtitle Exporter (ES/PT/FR)",
+      "hook": "multilingual_srt_export",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (multilingual_srt_export, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C072": {
+      "id": "C072",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "Pinned-Comment Source Index & Neutral Debate Prompt",
+      "hook": "pinned_comment_compiler",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (pinned_comment_compiler, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C073": {
+      "id": "C073",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "YouTube Studio Retention CSV Drop-Off Autopsy",
+      "hook": "retention_csv_autopsy",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (retention_csv_autopsy, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C074": {
+      "id": "C074",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "Neon Case Tracker Binge-Cluster Episode Linker",
+      "hook": "binge_cluster_linker",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (binge_cluster_linker, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C075": {
+      "id": "C075",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "Audio-First Podcast RSS Visual-Cue Context Adapter",
+      "hook": "podcast_audio_adapter",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (podcast_audio_adapter, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C076": {
+      "id": "C076",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "Community Tab Pre-Release Verdict Poll Drafter",
+      "hook": "community_poll_drafter",
+      "storage_tier": "live_network_no_cache",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (community_poll_drafter, tier=live_network_no_cache) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C077": {
+      "id": "C077",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "OpenCV Face & Document Smart-Crop Reframer (9:16)",
+      "hook": "opencv_smart_reframer",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (opencv_smart_reframer, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C078": {
+      "id": "C078",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "C2PA & OpenTimestamps Tamper-Evident Custody Receipt",
+      "hook": "c2pa_custody_receipt",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (c2pa_custody_receipt, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C079": {
+      "id": "C079",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "Cloud Spec & Enhancement Vault Mirror Sync",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:sync_specs_to_5tb"
+    },
+    "C080": {
+      "id": "C080",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "8. Cross-Platform Funnel, Custody & Vault Sync",
+      "name": "Clean Advertiser vs Unredacted Vault Split Packager",
+      "hook": "tier_split_packager",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (tier_split_packager, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C081": {
+      "id": "C081",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "FFmpeg Single-Command Scene Contact-Sheet & Grid QA",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:generate_contact_sheet"
+    },
+    "C082": {
+      "id": "C082",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Dual-Pane Original-vs-Cut Browser Scrubbing Player",
+      "hook": "dual_pane_qc_player",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (dual_pane_qc_player, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C083": {
+      "id": "C083",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Unified Mac RAM, Swap, Local SSD & 5TB Cloud Telemetry",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:cloud_tier_status & studio_runner.py:status"
+    },
+    "C084": {
+      "id": "C084",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Strict Ollama Model Unload Guard Before Heavy Renders",
+      "hook": "ollama_oom_guard",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (ollama_oom_guard, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C085": {
+      "id": "C085",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "WebSocket Render Progress & ETA Console (Mac + iPad)",
+      "hook": "ws_render_console",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (ws_render_console, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C086": {
+      "id": "C086",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Click-to-Seek Script, WAV Hash & Source PDF Auditor",
+      "hook": "script_seek_auditor",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (script_seek_auditor, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C087": {
+      "id": "C087",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Quarantined Ephemeral Staging & Stale-Cache Sweeper",
+      "hook": "cloud_5tb_tier",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:archive_and_reclaim_episode (reclaim guard)"
+    },
+    "C088": {
+      "id": "C088",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Legal-Diff Line Reviewer for Fast Pre-Render Clearance",
+      "hook": "legal_diff_reviewer",
+      "storage_tier": "live_network_no_cache",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (legal_diff_reviewer, tier=live_network_no_cache) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C089": {
+      "id": "C089",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Headless Playwright UI & Tracker Asset Sanity Check",
+      "hook": "playwright_ui_sanity",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (playwright_ui_sanity, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C090": {
+      "id": "C090",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "9. Live Visual Workbench & 8 GB Mac Resource Guard",
+      "name": "Consolidated CrUsH-3D Package & Unittest Suite",
+      "hook": "crush3d_consolidator",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (crush3d_consolidator, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C091": {
+      "id": "C091",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Local Raw Bodycam Speaker Diarization (Officer/Caller)",
+      "hook": "bodycam_diarizer",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (bodycam_diarizer, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C092": {
+      "id": "C092",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Siren, Gunshot & Raised-Voice Acoustic Event Indexer",
+      "hook": "acoustic_event_indexer",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (acoustic_event_indexer, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C093": {
+      "id": "C093",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Local CLIP Semantic Search Over 5TB B-Roll Vault",
+      "hook": "clip_broll_search",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (clip_broll_search, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C094": {
+      "id": "C094",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Zero-Hallucination Verbatim Quote-to-Source Verifier",
+      "hook": "verbatim_quote_verifier",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (verbatim_quote_verifier, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C095": {
+      "id": "C095",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "State & Federal Statute Citation Index Cross-Check",
+      "hook": "statute_citation_check",
+      "storage_tier": "live_network_no_cache",
+      "never_cache_mutable": true,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (statute_citation_check, tier=live_network_no_cache) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C096": {
+      "id": "C096",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Motion-Vector Optical-Flow FPS Retimer (CCTV Rescue)",
+      "hook": "minterpolate_retimer",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (minterpolate_retimer, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C097": {
+      "id": "C097",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Audio-Reactive 911 & Dispatch Waveform Plates",
+      "hook": "audio_reactive_waveforms",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (audio_reactive_waveforms, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C098": {
+      "id": "C098",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Procedural Handheld Camera Trauma & Rack-Focus Rig",
+      "hook": "camera_trauma_rackfocus",
+      "storage_tier": "colab_free_gpu",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (camera_trauma_rackfocus, tier=colab_free_gpu) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C099": {
+      "id": "C099",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "Self-Healing Cloud Symlink & macOS Hidden-Flag Repair",
+      "hook": "cloud_symlink_repair",
+      "storage_tier": "cloud_5tb_primary",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (cloud_symlink_repair, tier=cloud_5tb_primary) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "C100": {
+      "id": "C100",
+      "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+      "department": "10. Zero-Cost Local/Colab AI & Release Verification",
+      "name": "60-Second End-to-End Golden Canary CI Release Build",
+      "hook": "golden_canary_build",
+      "storage_tier": "ephemeral_single_episode",
+      "never_cache_mutable": false,
+      "status": "PENDING",
+      "implementation": "Planned 5TB/Cloud hook (golden_canary_build, tier=ephemeral_single_episode) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py"
+    },
+    "R001": {
+      "id": "R001",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "3.5-Second Forensic Hook Window",
+      "metric": "cold_open_max_sec <= 3.5",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R002": {
+      "id": "R002",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Clear-HUD Case Stakes Pill in First 5 Seconds",
+      "metric": "blur_radius == 0, stakes_entry_sec <= 5.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R003": {
+      "id": "R003",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Audio-First Evidence Tension Hook (-14 LUFS Dialogue Priority)",
+      "metric": "target_lufs == -14.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R004": {
+      "id": "R004",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Title-to-Frame 0.0s Visual Payoff Alignment",
+      "metric": "title_visual_lock == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R005": {
+      "id": "R005",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Zero Long Branding Intro Before Hook Peak (<= 2.5s Sting Only)",
+      "metric": "bumper_max_sec <= 2.5",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R006": {
+      "id": "R006",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Central Contradiction Question Stated by 0:18",
+      "metric": "thesis_by_sec <= 18.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R007": {
+      "id": "R007",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Dual-Screen Exhibit Flash Preview (0.6s-1.2s) Before Act 1",
+      "metric": "tease_flash_sec in [0.6, 1.2]",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R008": {
+      "id": "R008",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Zero Dead-Air Frame-0 Entry (Leading Silence <= 120ms)",
+      "metric": "leading_silence_ms <= 120",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R009": {
+      "id": "R009",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "Non-Intrusive 18+/TV-MA & Public-Record Seal Pill",
+      "metric": "rating_pill == '18+ | TV-MA'",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R010": {
+      "id": "R010",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Cold Open & First-30s Hook",
+      "name": "0:28 Act-1 Cliffhanger Open Loop",
+      "metric": "act1_hook_loop_sec <= 30.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R011": {
+      "id": "R011",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "16-Second Maximum Static-Hold Pattern Interrupt Ceiling",
+      "metric": "max_shot_hold_sec <= 16.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R012": {
+      "id": "R012",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "Variable Shot-Length Rhythm (Short-Short-Medium-Resolve)",
+      "metric": "cadence_variance > 0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R013": {
+      "id": "R013",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "Automated Dead-Air & Breath-Gap Compression (> 350ms Trimmed)",
+      "metric": "max_gap_ms <= 350",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R014": {
+      "id": "R014",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "Subtle 1.04x-1.08x Documentary Dolly Push-In on Stills/Cam",
+      "metric": "push_zoom_factor in [1.04, 1.08]",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R015": {
+      "id": "R015",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "Animated Document Phrase Highlight Sweep Synced to Narration",
+      "metric": "doc_highlighter_sync == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R016": {
+      "id": "R016",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "Delta-Timestamp Stopwatch Overlay During Contested Action",
+      "metric": "delta_clock_hud == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R017": {
+      "id": "R017",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "Side-by-Side Official Report vs Timecoded Video Exhibit Split",
+      "metric": "split_discrepancy_template == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R018": {
+      "id": "R018",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "Spatial Map-to-Bodycam Kinetic Locator Pin",
+      "metric": "spatial_pin_transition == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R019": {
+      "id": "R019",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "1.2-Second Minimalist Act-Transition Chapter Sting",
+      "metric": "act_sting_sec == 1.2",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R020": {
+      "id": "R020",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Micro-Pacing & Pattern Interrupts",
+      "name": "90-Second Procedural Digest Visual Recap Anchor",
+      "metric": "recap_interval_sec <= 90",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R021": {
+      "id": "R021",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "0.40s Dialogue J-Cut Audio Pre-Roll Across Cuts",
+      "metric": "j_cut_overlap_sec == 0.40",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R022": {
+      "id": "R022",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "0.35s Ambient Room-Tone L-Cut Sustain Across Scene Switches",
+      "metric": "l_cut_tail_sec == 0.35",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R023": {
+      "id": "R023",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Sub-Bass Riser (55-90Hz Capped -18dB) Before Exhibit Reveals",
+      "metric": "riser_ceiling_db <= -18",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R024": {
+      "id": "R024",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Crisp Transient Stamp/Document SFX on Lower-Third Swaps",
+      "metric": "sfx_transient_cue == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R025": {
+      "id": "R025",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Voice Presence Shelf (+2dB @ 2.8kHz, 80Hz High-Pass) for Mobile",
+      "metric": "ffmpeg_presence_eq == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R026": {
+      "id": "R026",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Dialogue-Priority Music/Ambience Sidechain Ducking (-10dB)",
+      "metric": "sidechain_duck_db <= -10",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R027": {
+      "id": "R027",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Mono-Compatibility Phase Telemetry Gate (aphasemeter >= 0.0)",
+      "metric": "mono_phase_mean >= 0.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R028": {
+      "id": "R028",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Integrated Broadcast Loudness Lock (-14.0 LUFS / -1.0 dBTP)",
+      "metric": "loudnorm_i == -14.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R029": {
+      "id": "R029",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Continuous Room-Tone Noise-Floor Bed (-48dBFS) Preventing Hard Dropouts",
+      "metric": "room_tone_dbfs == -48",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R030": {
+      "id": "R030",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "J/L-Cuts & Broadcast Psychoacoustics",
+      "name": "Host Handover Pacing Tightening (<= 220ms Turnaround Gap)",
+      "metric": "host_turn_gap_ms <= 220",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R031": {
+      "id": "R031",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Zero Outcome/Settlement/Verdict Spoiler in Title or First 70%",
+      "metric": "spoiler_free_first_70pct == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R032": {
+      "id": "R032",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Nested Loop Chaining (Open Loop B Before Closing Loop A)",
+      "metric": "nested_open_loops >= 2",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R033": {
+      "id": "R033",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Pre-Midroll Stakes Bump 15 Seconds Before Act Boundaries",
+      "metric": "pre_break_stakes_lead_sec == 15",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R034": {
+      "id": "R034",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Speaker Role Orientation Pill for Every Witness/Detective Entry",
+      "metric": "speaker_role_pill == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R035": {
+      "id": "R035",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Progressive Anomaly Scoreboard ('Exhibit 1 of 3 Unanswered')",
+      "metric": "anomaly_counter_hud == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R036": {
+      "id": "R036",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Three-Host Cognitive Contrast (Karma Narrative -> Anon Forensics -> Justice Law)",
+      "metric": "roundtable_triad_handoff == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R037": {
+      "id": "R037",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Claim-vs-Record Contradiction Meter Tracking Verified Discrepancies",
+      "metric": "contradiction_meter == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R038": {
+      "id": "R038",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Second-Camera Angle Holdback Until Official Narrative Established",
+      "metric": "cam2_holdback == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R039": {
+      "id": "R039",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Four-Act Escalation Curve (Claim -> Footage -> Systemic Pattern -> Docket)",
+      "metric": "four_act_arc == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R040": {
+      "id": "R040",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Curiosity Loops & Spoiler Discipline",
+      "name": "Current Legal/Appellate Epilogue Quarantined to Final 10% (Live-Refreshed)",
+      "metric": "mutable_legal_ttl_sec == 0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R041": {
+      "id": "R041",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "Zero Frosted Blur Policy (blur_radius=0, 12% Tint, 30% Rim)",
+      "metric": "blur_radius == 0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R042": {
+      "id": "R042",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "10% Title-Safe & Mobile UI Edge Margins",
+      "metric": "safe_margin_pct >= 10",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R043": {
+      "id": "R043",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "9-Word Maximum Lower-Third Glance Ceiling",
+      "metric": "lower_third_max_words <= 9",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R044": {
+      "id": "R044",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "Speaker-Color Encoded Kinetic Captions (2-Line Hard Wrap)",
+      "metric": "subtitle_max_lines <= 2",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R045": {
+      "id": "R045",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "Color-Blind Safe Icon+Tint Dual Encoding (AA Contrast >= 4.5:1)",
+      "metric": "wcag_aa_contrast >= 4.5",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R046": {
+      "id": "R046",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "Persistent Corner Record-ID Badge (<= 5% Viewport Budget)",
+      "metric": "corner_badge_pct <= 5",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R047": {
+      "id": "R047",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "Micro-Docket Callout Zoom Card (>= 18pt Mobile Equivalent)",
+      "metric": "callout_min_pt >= 18",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R048": {
+      "id": "R048",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "Frictionless 18+/TV-MA Advisory Badge Without Audio Mute Dip",
+      "metric": "advisory_non_blocking == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R049": {
+      "id": "R049",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "45-Second Identical-Banner Cooldown Guard",
+      "metric": "banner_cooldown_sec >= 45",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R050": {
+      "id": "R050",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Clear-HUD Typography & Mobile Readability",
+      "name": "Subtitle Sync Drift Tolerance <= 200ms vs Burn-In Parity",
+      "metric": "subtitle_drift_ms <= 200",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R051": {
+      "id": "R051",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "Title-Thumbnail Visual-Text Mutual Reinforcement (Zero Clickbait)",
+      "metric": "clickbait_disconnect == false",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R052": {
+      "id": "R052",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "Daily Live Buzzword Tag & Query Injection",
+      "metric": "buzzword_tags_synced == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R053": {
+      "id": "R053",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "3-Word Max Thumbnail Power Phrase + 4.5:1 Rim Contrast",
+      "metric": "thumb_text_max_words <= 3",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R054": {
+      "id": "R054",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "SEO Timestamp Chapters (>= 5 Verified Story Beats)",
+      "metric": "min_chapters >= 5",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R055": {
+      "id": "R055",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "Above-the-Fold 2-Line Description Hook + Case Board Shortlink",
+      "metric": "case_board_link == 'https://jinxd-case-tracker.web.app'",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R056": {
+      "id": "R056",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "Auto-Pinned Comment Discussion Question + Playlist Bridge",
+      "metric": "pinned_comment_hook == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R057": {
+      "id": "R057",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "3-Concept Thumbnail A/B Pack (Exhibit vs Courtroom vs Host Split)",
+      "metric": "thumb_ab_variants >= 3",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R058": {
+      "id": "R058",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "52-68 Char Mobile-First Title Clamp (< 100 Hard Cap)",
+      "metric": "title_ideal_chars in [52, 68]",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R059": {
+      "id": "R059",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "YouTube Saturation Audit & Unique Forensic Angle Differentiation",
+      "metric": "saturation_gate == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R060": {
+      "id": "R060",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "CTR Packaging & First-30s Satisfaction Sync",
+      "name": "128px Phone-Feed Downscale & Grayscale Clarity Check",
+      "metric": "thumb_128px_legible == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R061": {
+      "id": "R061",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Automated 3-Clip 9:16 (1080x1920) Vertical Saliency Extraction",
+      "metric": "shorts_per_episode >= 3",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R062": {
+      "id": "R062",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Frame-0 Vertical Scroll-Stopper Transient Hook (< 1.5s)",
+      "metric": "short_hook_sec <= 1.5",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R063": {
+      "id": "R063",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Seamless Tail-to-Head Infinite Loop Audio/Visual Bridge",
+      "metric": "short_loop_splice == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R064": {
+      "id": "R064",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "UI-Deadzone Safe Caption Band (y=55%-72% Clear of Likes/Bio)",
+      "metric": "short_caption_safe_y == '55-72%'",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R065": {
+      "id": "R065",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Top Completion Momentum Progress Bar Overlay on 9:16 Clips",
+      "metric": "short_progress_bar == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R066": {
+      "id": "R066",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Final 2.5s '@JiN-XdProductions' Feature Funnel Callout",
+      "metric": "short_feature_cta == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R067": {
+      "id": "R067",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Day-Before Teaser Short Drop Kit (24h Pre-Release Warmup)",
+      "metric": "day_before_shorts_kit == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R068": {
+      "id": "R068",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Heavy Investigation + Viral Family/Accountability Contrast Mix",
+      "metric": "slate_mood_balance == 'hybrid_gripping_and_viral'",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R069": {
+      "id": "R069",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "Smoothed Pan-and-Scan 16:9->9:16 Saliency Crop Tracking",
+      "metric": "saliency_crop_matrix == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R070": {
+      "id": "R070",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Shorts/TikTok/Reels 9:16 Saliency Funnel",
+      "name": "85%+ Muted Mobile Auto-Play Sound-Off Readability Parity",
+      "metric": "sound_off_comprehension == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R071": {
+      "id": "R071",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Zero Premature Goodbye/Sign-Off Cues Before Final 4 Seconds",
+      "metric": "no_early_goodbye_cue == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R072": {
+      "id": "R072",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "In-Video Spoken & Visual Bridge to Connected Next Episode",
+      "metric": "next_ep_bridge_required == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R073": {
+      "id": "R073",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Clean Last-15s YouTube End-Screen Dual Card Safe Layout",
+      "metric": "endscreen_safe_sec == 15",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R074": {
+      "id": "R074",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Binge-Ordered Thematic Season Arcs & Playlists",
+      "metric": "playlist_series_linking == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R075": {
+      "id": "R075",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Companion Podcast MP3 Strip Funneling Audio Listeners to Case Board",
+      "metric": "podcast_mirror_single_canon == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R076": {
+      "id": "R076",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Neon Case Tracker Interactive Search Sync Per Episode",
+      "metric": "neon_tracker_synced == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R077": {
+      "id": "R077",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Cross-Episode Ledger Easter-Egg & Docket Callbacks",
+      "metric": "ledger_callbacks >= 1",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R078": {
+      "id": "R078",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Pending-Appeal Follow-Up Trigger Keeping Subscribers Anchored",
+      "metric": "live_appeal_watchlist == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R079": {
+      "id": "R079",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Alternating Depth & Fast-Paced Viral Case Cadence Without Fatigue",
+      "metric": "cadence_diversity == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R080": {
+      "id": "R080",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Binge Loops & Session-Time Multipliers",
+      "name": "Clean Companion Deep-Dive / Unredacted Bridge Compliance",
+      "metric": "rumble_vault_cta_compliant == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R081": {
+      "id": "R081",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "Strict Rec.709 / AgX Consistent Color Normalization Across FOIA Clips",
+      "metric": "colorspace == 'bt709'",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R082": {
+      "id": "R082",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "Temporal Deflicker & Macroblock Smoothing (hqdn3d=1.2:1.2:2.5:2.5)",
+      "metric": "hqdn3d_enabled == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R083": {
+      "id": "R083",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "CrUsH-3D Key/Rim Separation & EEVEE Next Subsurface Skin Warmth",
+      "metric": "blender_eevee_rim_lighting == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R084": {
+      "id": "R084",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "Rhubarb 1.14.0 Phoneme Lip-Sync + Procedural Blink/Head-Nod Life",
+      "metric": "rhubarb_viseme_sync == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R085": {
+      "id": "R085",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "2.5D Parallax Diagramming for 911 Audio & Sealed Witness Moments",
+      "metric": "parallax_audio_scenes == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R086": {
+      "id": "R086",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "Micro-Vignette & Unified Grain Binding Animated/Real Segments",
+      "metric": "unified_cinema_texture == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R087": {
+      "id": "R087",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "Foot-Pursuit Bodycam Motion-Sickness Horizon Stabilization Clamp",
+      "metric": "bwc_stabilize_pass == true",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R088": {
+      "id": "R088",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "Blurred Ambient Pillarbox Fill on 4:3 Footage (Zero Raw Black Bars)",
+      "metric": "ambient_pillarbox_fill == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R089": {
+      "id": "R089",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "Visual Variety Index >= 3 Distinct Textures Per 60 Seconds",
+      "metric": "textures_per_min >= 3",
+      "status": "CONFIG_WIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R090": {
+      "id": "R090",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Broadcast Visual Grade & Comfort",
+      "name": "5x4 Automated Storyboard Contact Sheet Visual Proof Pre-Ship",
+      "metric": "contact_sheet_5x4 == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R091": {
+      "id": "R091",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "Automated 0-100 Script & Timeline Retention Readiness Gate (>= 75)",
+      "metric": "retention_score >= 75",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R092": {
+      "id": "R092",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "FFmpeg Silence-Detect Drop-Off Scanner (Pauses > 0.45s Flagged)",
+      "metric": "silence_threshold_sec == 0.45",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R093": {
+      "id": "R093",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "Optimal 145-185 WPM Narration Cadence Window Check",
+      "metric": "target_wpm in [145, 185]",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R094": {
+      "id": "R094",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "First-30s Early-Dip Risk Guard (Title/Card Slates <= 8.0s Total)",
+      "metric": "first_30s_overhead_sec <= 8.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R095": {
+      "id": "R095",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "Static Visual Freeze-Frame Guard (> 8.0s Hold Alert)",
+      "metric": "freeze_alert_sec <= 8.0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R096": {
+      "id": "R096",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "Next-Episode Outro Bridge Presence Assertion",
+      "metric": "outro_bridge_verified == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R097": {
+      "id": "R097",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "9:16 Cover Frame + Loop-Point Parity Pre-Export Verification",
+      "metric": "shorts_retention_verified == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R098": {
+      "id": "R098",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "Pre-Publish Live Docket Currency Re-Verification (Zero Stale Facts)",
+      "metric": "mutable_legal_ttl_sec == 0",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R099": {
+      "id": "R099",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "Post-Publish Retention Curve Analytics Ingestion Slot",
+      "metric": "youtube_analytics_oauth_sync",
+      "status": "OPS_HUMAN_REQUIRED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "R100": {
+      "id": "R100",
+      "catalog": "RETENTION_100_SPEC",
+      "department": "Pre-Publish Retention Audit & Drop-Off Loop",
+      "name": "Signed retention_audit.json Receipt Adjacent to _MASTER_SHIP_MANIFEST",
+      "metric": "retention_receipt_written == true",
+      "status": "IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json"
+    },
+    "A001": {
+      "id": "A001",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Node Wrangler",
+      "module": "node_wrangler",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A002": {
+      "id": "A002",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Rigify Meta-Rigging Suite",
+      "module": "rigify",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A003": {
+      "id": "A003",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "LoopTools Edge/Circle/Relax",
+      "module": "mesh_looptools",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A004": {
+      "id": "A004",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "F2 Fast Polygon Modeling",
+      "module": "mesh_f2",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A005": {
+      "id": "A005",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Add Mesh Extra Objects",
+      "module": "add_mesh_extra_objects",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A006": {
+      "id": "A006",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Add Curve Extra Objects",
+      "module": "add_curve_extra_objects",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A007": {
+      "id": "A007",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Bool Tool Hard-Surface Prop Cutter",
+      "module": "object_boolean_tools",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A008": {
+      "id": "A008",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Copy Attributes Menu",
+      "module": "space_view3d_copy_attributes",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A009": {
+      "id": "A009",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Sun Position Architectural Day/Night",
+      "module": "sun_position",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A010": {
+      "id": "A010",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Blender Core Add-ons",
+      "name": "Camera Rig (Dolly & Crane Rigs)",
+      "module": "add_camera_rigs",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A011": {
+      "id": "A011",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Karma Stylized Lead Host Procedural Rig",
+      "module": "crush3d.karma_rig",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A012": {
+      "id": "A012",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Anon Forensic Analyst Procedural Rig",
+      "module": "crush3d.anon_rig",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A013": {
+      "id": "A013",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Justice Legal Counsel Procedural Rig",
+      "module": "crush3d.justice_rig",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A014": {
+      "id": "A014",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Luna / Milo / Pip Core Animated Cast",
+      "module": "crush3d.v4_cast",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A015": {
+      "id": "A015",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Preston Blair A-H/X Phoneme Mouth Shapekeys",
+      "module": "crush3d.visemes",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A016": {
+      "id": "A016",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Natural Micro-Blink & Saccade Eye Driver",
+      "module": "crush3d.eye_life",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A017": {
+      "id": "A017",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "2.5D PNG Puppet Cutout Armature System",
+      "module": "crush3d.png_puppet",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A018": {
+      "id": "A018",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Squash-and-Stretch Pixar Lattice Modifier",
+      "module": "crush3d.squash_stretch",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A019": {
+      "id": "A019",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "FACS 52-Blendshape Face Template Registry",
+      "module": "crush3d.facs52",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A020": {
+      "id": "A020",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Wiggle Bones 2 Spring Hair/Coat Secondary Physics",
+      "module": "wiggle_2",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A021": {
+      "id": "A021",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Mixamo Auto-Converter to GLB/USD (batch_mixamo_to_glb.py)",
+      "module": "batch_mixamo_to_glb",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A022": {
+      "id": "A022",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "BlenRig 6 Advanced Cage Biped System (Free)",
+      "module": "blenrig_6",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A023": {
+      "id": "A023",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "IK/FK Snapping & Elbow Pole Handle Drivers",
+      "module": "crush3d.ik_fk_handles",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A024": {
+      "id": "A024",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Manual X/Y/Yaw/Scale & Head-Tilt UI Handles",
+      "module": "crush3d.manual_handles",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A025": {
+      "id": "A025",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Character & Facial Rigs",
+      "name": "Hand Gesture Presets (Point, Open, Hold Folder, Desk Tap)",
+      "module": "crush3d.hand_poses",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A026": {
+      "id": "A026",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "8-Angle Camera Rig Suite (Wide/Med/Close/OTS/Low/High/Dolly/Orbit)",
+      "module": "crush3d.camera_suite_8",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A027": {
+      "id": "A027",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "User Adjustable Focal Length Handle (24mm-85mm FOV)",
+      "module": "crush3d.fov_handle",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A028": {
+      "id": "A028",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Cinema Shallow DOF f/2.8 Auto-Track Eye Focus",
+      "module": "crush3d.dof_focus",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A029": {
+      "id": "A029",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Handheld Documentary Camera Breathing Driver",
+      "module": "crush3d.handheld_breath",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A030": {
+      "id": "A030",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Multi-Actor Look-At Gaze Switching Automation",
+      "module": "crush3d.gaze_switch",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A031": {
+      "id": "A031",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Drag-and-Drop Cast/Set/Backdrop/Audio Stage Pipeline",
+      "module": "crush3d.drag_drop_ui",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A032": {
+      "id": "A032",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Drag-and-Drop Storyboard Card Reordering",
+      "module": "crush3d.drag_storyboard",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A033": {
+      "id": "A033",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Drag-and-Drop Dialogue Line Sequencer Reordering",
+      "module": "crush3d.drag_dialogue",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A034": {
+      "id": "A034",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Rule-of-Thirds & 16:9->9:16 Safe Frame Camera Guides",
+      "module": "crush3d.camera_guides",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A035": {
+      "id": "A035",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Camera & Automation",
+      "name": "Shot Manager Multi-Camera Batch Marker Switcher",
+      "module": "crush3d.shot_manager",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A036": {
+      "id": "A036",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Luxury Purple-Lit Roundtable Newsroom Set",
+      "module": "crush3d.set_studio",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A037": {
+      "id": "A037",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Federal/State Courtroom Bench, Witness Box & Divider Set",
+      "module": "crush3d.set_courtroom",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A038": {
+      "id": "A038",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Precinct Interrogation Room + Metal Table & Two-Way Mirror Set",
+      "module": "crush3d.set_interrogation",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A039": {
+      "id": "A039",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "911 Emergency Dispatch Dual-Monitor Console Set",
+      "module": "crush3d.set_dispatch",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A040": {
+      "id": "A040",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Warm Cozy Podcast Booth Set",
+      "module": "crush3d.set_cozy",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A041": {
+      "id": "A041",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Exterior Garden & Daylight Crime-Walkthrough Set",
+      "module": "crush3d.set_garden",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A042": {
+      "id": "A042",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Sci-Fi Forensic Data-Vault / Space Hologram Set",
+      "module": "crush3d.set_space",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A043": {
+      "id": "A043",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Evidence Wall Monitor Frame + Case Exhibit Podium",
+      "module": "crush3d.prop_podium",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A044": {
+      "id": "A044",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "Manila Case File Folder & Redacted Exhibit Prop Pack",
+      "module": "crush3d.prop_casefolder",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A045": {
+      "id": "A045",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Studio & Documentary Sets",
+      "name": "15+ Core Scene Props (Arch, Books, Sofa, Desk, Lamp, Moon, Trees)",
+      "module": "crush3d.props_15",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A046": {
+      "id": "A046",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Subsurface Scattering Stylized Warm Skin Shader",
+      "module": "crush3d.shader_sss_skin",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A047": {
+      "id": "A047",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Velvet / Tailored Wool Suit Fabric Shader",
+      "module": "crush3d.shader_fabric",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A048": {
+      "id": "A048",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Luxury Purple-Veined Polishes Marble Floor & Wall Shader",
+      "module": "crush3d.shader_marble",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A049": {
+      "id": "A049",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Brushed Gold/Brass Trim & Mahogany Courtroom Wood Shader",
+      "module": "crush3d.shader_court_wood",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A050": {
+      "id": "A050",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Pixar Cornea Eye Gloss + Wet Tearline Specular Shader",
+      "module": "crush3d.shader_eye_gloss",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A051": {
+      "id": "A051",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Zero-Blowout Anti-Moire Broadcast Evidence Screen Shader",
+      "module": "crush3d.shader_screen",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A052": {
+      "id": "A052",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Frosted/Tinted Legal Partition Glass Shader",
+      "module": "crush3d.shader_glass",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A053": {
+      "id": "A053",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Edge-Wear Bevel Procedural Pixar Roundness Shader",
+      "module": "crush3d.shader_bevel",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A054": {
+      "id": "A054",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Nishita Atmospheric Sky & Sun Lighting World",
+      "module": "crush3d.shader_nishita",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A055": {
+      "id": "A055",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "PBR & Pixar Shaders",
+      "name": "Studio Three-Point + Warm Rose/Violet Rim Key Setup + Gain Slider",
+      "module": "crush3d.lighting_rim_handle",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A056": {
+      "id": "A056",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "3D Bullet/Path/Pursuit Trajectory Spline Arrow Nodes",
+      "module": "crush3d.geo_trajectory_arrow",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A057": {
+      "id": "A057",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "3D Architectural Floorplan Wall Extruder Node Group",
+      "module": "crush3d.geo_floorplan",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A058": {
+      "id": "A058",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Volumetric Gobo Spotlight Haze & Dust Motes Rig",
+      "module": "crush3d.vfx_volumetrics",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A059": {
+      "id": "A059",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Procedural 3D Audio Waveform Bars Driven by Speech WAV",
+      "module": "crush3d.geo_waveform",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A060": {
+      "id": "A060",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Grease Pencil 3.0 Forensic Blueprint Line-Art Overlay",
+      "module": "crush3d.gpencil_blueprint",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A061": {
+      "id": "A061",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Rain & Streetlamp Bokeh Exterior Window Overlay Pass",
+      "module": "crush3d.vfx_rain_bokeh",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A062": {
+      "id": "A062",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "2.5D Evidence Polaroid & Magnifying Loupe Compositor Group",
+      "module": "crush3d.comp_loupe",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A063": {
+      "id": "A063",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Bodycam Scanline + Timestamp Slate Compositor Group",
+      "module": "crush3d.comp_bwc_hud",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A064": {
+      "id": "A064",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Privacy-Compliant Redaction Blur Box Compositor Node",
+      "module": "crush3d.comp_redact",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A065": {
+      "id": "A065",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "AgX Punchy / Rec.709 ACES Color Transform Lock",
+      "module": "crush3d.color_agx",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A066": {
+      "id": "A066",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "EEVEE Next Glare/Bloom + Cryptomatte ID Compositor Pass",
+      "module": "crush3d.comp_bloom_crypto",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A067": {
+      "id": "A067",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Subtle Anamorphic Lens Micro-Chromatic & Vignette Node",
+      "module": "crush3d.comp_lens",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A068": {
+      "id": "A068",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Mist Pass Aerial Perspective Haze Separation",
+      "module": "crush3d.comp_mist",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A069": {
+      "id": "A069",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "EEVEE Motion Blur (180-deg Shutter 0.50) Smooth Interpolation",
+      "module": "crush3d.eevee_motion_blur",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A070": {
+      "id": "A070",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "VFX, Forensics & Geometry Nodes",
+      "name": "Screen-Space Contact Shadows & Raytraced AO Grounding",
+      "module": "crush3d.eevee_ao",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A071": {
+      "id": "A071",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "Poly Haven Free CC0 HDRIs, Textures & 3D Props Extension",
+      "module": "polyhavenassets",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A072": {
+      "id": "A072",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "BlenderKit Free CC0 Asset Library Extension",
+      "module": "blenderkit",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A073": {
+      "id": "A073",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "TexTools Free UV & Baker Suite",
+      "module": "textools",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A074": {
+      "id": "A074",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "Tissue Generative Geometry & Mesh Paneling",
+      "module": "tissue",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A075": {
+      "id": "A075",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "Animation Layers / NLA Non-Destructive Tweaker",
+      "module": "crush3d.nla_layers",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A076": {
+      "id": "A076",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "Screencast / Keyframe Pose Library Browser Asset Pack",
+      "module": "crush3d.pose_library",
+      "status": "BLENDER_53_BUILTIN",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A077": {
+      "id": "A077",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "AmbientCG Free 4K CC0 PBR Material Library Manifest (5TB)",
+      "module": "ambientcg_cc0",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A078": {
+      "id": "A078",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "Gaffer / Light Wrangler Open Lighting Helper Script",
+      "module": "crush3d.light_wrangler",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A079": {
+      "id": "A079",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "Modifier List / Stack Organizer Helper",
+      "module": "crush3d.mod_organizer",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A080": {
+      "id": "A080",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Free External Extensions (5TB)",
+      "name": "CAD Sketcher / Precision Constraint Modeling",
+      "module": "cad_sketcher",
+      "status": "5TB_STAGEABLE_FREE",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A081": {
+      "id": "A081",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Multi-Line Multi-Character Dialogue Timeline Sequencer",
+      "module": "crush3d.dialogue_sequencer",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A082": {
+      "id": "A082",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "SHA-256 Approved Voice Lock (Karma / Anon / Justice)",
+      "module": "crush3d.voice_lock",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A083": {
+      "id": "A083",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Voice Expression Mood Curve (Neutral/Serious/Urgent/Warm)",
+      "module": "crush3d.expression_curves",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A084": {
+      "id": "A084",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Per-Line Timed Breath & Beat Pause Control (0.0s-1.5s)",
+      "module": "crush3d.line_pauses",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A085": {
+      "id": "A085",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Local Whisper.cpp Voice-Command Scene & Dialogue Director",
+      "module": "crush3d.whisper_director",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A086": {
+      "id": "A086",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Rhubarb 1.14.0 Timed Phoneme JSON + RMS Hybrid Fallback",
+      "module": "crush3d.rhubarb_hybrid",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A087": {
+      "id": "A087",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Ollama qwen3:4b Constrained Multi-Shot Planner",
+      "module": "crush3d.ollama_planner",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A088": {
+      "id": "A088",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Voice Provenance Manifest (audio_sha256 + reference_sha256)",
+      "module": "crush3d.voice_provenance",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A089": {
+      "id": "A089",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "Per-Speaker Automatic Camera & Head-Turn Cue",
+      "module": "crush3d.speaker_cam_cue",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A090": {
+      "id": "A090",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Dialogue & Voice Control",
+      "name": "FFmpeg 48kHz Audio Concat + Sidechain Normalization",
+      "module": "crush3d.audio_concat",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A091": {
+      "id": "A091",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "Blender Metal GPU / EEVEE Next Hardware Accelerator",
+      "module": "crush3d.metal_eevee",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A092": {
+      "id": "A092",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "Apple VideoToolbox Hardware H.264 5M/12M Faststart Encoder",
+      "module": "crush3d.videotoolbox",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A093": {
+      "id": "A093",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "ProRes 4444 Transparent Alpha Overlay Export Mode",
+      "module": "crush3d.prores_alpha",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A094": {
+      "id": "A094",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "8GB RAM Chunked Frame Guardrail & Temp Purge",
+      "module": "crush3d.ram_guard",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A095": {
+      "id": "A095",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "Free Google Colab T4 Cycles GPU Heavy Render Offload",
+      "module": "crush3d.colab_cycles",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A096": {
+      "id": "A096",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "Studio Bridge Watchdog Auto-Import (toonforge/watch_import)",
+      "module": "crush3d.watchdog_import",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A097": {
+      "id": "A097",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "5 TB Cloud Vault Blender Asset Library Index & Pull Helper",
+      "module": "crush3d.vault_asset_index",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A098": {
+      "id": "A098",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "IndexedDB Auto-Save Draft + Resume Crash Recovery",
+      "module": "crush3d.indexeddb_draft",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A099": {
+      "id": "A099",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "Disk Reserve Enforcement (>=10GB Preview / >=15GB 1080p-4K)",
+      "module": "crush3d.disk_reserve",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
+    },
+    "A100": {
+      "id": "A100",
+      "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+      "department": "Rendering & 5TB Pipeline",
+      "name": "Verified 600-Rule Gate Parity (studio-selftest + unittest)",
+      "module": "crush3d.parity_gate",
+      "status": "STUDIO_IMPLEMENTED",
+      "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4"
     }
   }
 }

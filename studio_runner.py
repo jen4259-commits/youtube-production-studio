@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from crushd_director_bridge import MASTERS, ROOT as SHARED
 from crushd_voice_identity import load_role
 from crushd_animation_handoff import digest, atomic_json
+from cloud_5tb_tier import cloud_tier_status
 
 HERE=Path(__file__).resolve().parent
 REPORTS=Path.home()/"JiNXd_Diamond_Diagnostics/Launcher/reports"
@@ -38,6 +39,7 @@ def status():
         "comfyui_local_api":available("http://127.0.0.1:8188/system_stats"),
         "hyperframes_cli":shutil.which("hyperframes"),"cloud_queue":q.is_dir(),
         "queue_jobs":len(jobs),"rendered_candidates":sum((p.parent/"result.json").exists() for p in jobs),
+        "cloud_5tb":cloud_tier_status(include_remote_quota=False),
         "paid_services":False,"publication_approved":False}
 
 def plan(project_file,dest):

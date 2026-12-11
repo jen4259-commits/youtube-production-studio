@@ -27,7 +27,18 @@ os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH"
 
 
 def find_bin(name: str) -> str:
-    path = shutil.which(name)
+    cloud_override = os.environ.get("JINXD_CLOUD_5TB_ROOT", "").strip()
+    cloud_bins: List[str] = []
+    if cloud_override:
+        cand = Path(cloud_override).expanduser() / "Tools_And_Enhancements" / "bin"
+        if cand.is_dir():
+            cloud_bins.append(str(cand))
+    else:
+        for hit in sorted(Path.home().glob("Library/CloudStorage/GoogleDrive-*/My Drive/JiNXd_Studio_5TB/Tools_And_Enhancements/bin")):
+            if hit.is_dir():
+                cloud_bins.append(str(hit))
+    search_path = os.pathsep.join([*cloud_bins, os.environ.get("PATH", "")]) if cloud_bins else os.environ.get("PATH", "")
+    path = shutil.which(name, path=search_path)
     if not path:
         raise RuntimeError(f"Required binary not found on PATH: {name}")
     return path
@@ -214,6 +225,8 @@ def plugin_netflix_color_grade(ctx: PipelineContext) -> None:
         "vignette=PI/6",
         "format=yuv420p",
     ]
+    if vcfg.get("temporal_deflicker", False):
+        vf_parts.insert(3, "hqdn3d=1.2:1.2:2.5:2.5")
     lut_path = vcfg.get("lut_3d_path", "").strip()
     if lut_path and Path(lut_path).exists():
         vf_parts.insert(3, f"lut3d=file='{lut_path}'")
@@ -280,6 +293,7 @@ def plugin_imf_stem_packager(ctx: PipelineContext) -> None:
         else ["-c:v", "libx264", "-preset", "medium", "-crf", str(vcfg["crf_fallback"]), "-maxrate", vcfg["maxrate"], "-bufsize", vcfg["bufsize"]]
     )
 
+    metadata_args = ["-map_metadata", "-1", "-fflags", "+bitexact"] if vcfg.get("scrub_metadata", True) else []
     cmd = [
         ctx.ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
         "-threads", str(hw["threads"]),
@@ -295,6 +309,7 @@ def plugin_imf_stem_packager(ctx: PipelineContext) -> None:
         "-color_trc", vcfg["color_trc"],
         "-colorspace", vcfg["colorspace"],
         "-c:a", "aac", "-b:a", acfg["audio_bitrate"], "-ar", str(acfg["sample_rate"]),
+        *metadata_args,
         "-movflags", "+faststart",
         str(ctx.output_path),
     ]
@@ -335,7 +350,7 @@ def plugin_photon_qc_gate(ctx: PipelineContext) -> None:
     a_streams = [s for s in streams if s.get("codec_type") == "audio"]
     duration = float(probe.get("format", {}).get("duration", 0.0))
 
-    # Black-frame + freeze-frame + EBU R128 loudness verification
+    # Black-frame + freeze-frame + EBU R128 loudness (+ optional mono phase telemetry)
     qc_proc = run_cmd(
         [
             ctx.ffmpeg, "-hide_banner", "-i", str(target),
@@ -350,6 +365,17 @@ def plugin_photon_qc_gate(ctx: PipelineContext) -> None:
     freeze_durs = [float(x) for x in re.findall(r"freeze_duration:\s*([0-9.]+)", stderr)]
     lufs_matches = re.findall(r"I:\s*(-?[0-9.]+)\s*LUFS", stderr)
     measured_lufs = float(lufs_matches[-1]) if lufs_matches else None
+
+    mono_phase_warnings = 0
+    if qcfg.get("check_mono_phase", True) and a_streams:
+        ph_proc = run_cmd(
+            [
+                ctx.ffmpeg, "-hide_banner", "-i", str(target), "-vn",
+                "-af", "aphasemeter=video=0:ph=0.0:duration=2.0", "-f", "null", "-",
+            ],
+            check=False,
+        )
+        mono_phase_warnings = len(re.findall(r"mono_phase_start", ph_proc.stderr or ""))
 
     failures: List[str] = []
     if qcfg["require_video_stream"] and not v_streams:
@@ -378,6 +404,7 @@ def plugin_photon_qc_gate(ctx: PipelineContext) -> None:
         "color_space": v_streams[0].get("color_space") if v_streams else None,
         "audio_codec": a_streams[0].get("codec_name") if a_streams else None,
         "measured_lufs": measured_lufs,
+        "mono_phase_warnings": mono_phase_warnings,
         "max_black_sec": max_black,
         "max_freeze_sec": max_freeze,
         "sha256": sha256_file(target),
@@ -388,6 +415,7 @@ def plugin_photon_qc_gate(ctx: PipelineContext) -> None:
     manifest = {
         "studio": ctx.config["studio"],
         "engine_version": ctx.config["engine_version"],
+        "storage_tier": ctx.config.get("storage_tier", {"mode": "cloud_5tb_primary_ephemeral_local"}),
         "hardware": ctx.state["hardware"],
         "artifacts": ctx.artifacts,
         "qc_report": ctx.qc_report,

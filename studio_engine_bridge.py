@@ -1,4 +1,4 @@
-"""Bridge integrating the 300-rule Netflix + Law&Crime + Fortune 500 studio engine into Diamond & CrUsH-3D."""
+"""Bridge integrating the 600-rule (300 Core + 100 Cloud-5TB + 100 Viewer Retention + 100 CrUsH-3D Assets) studio engine into Diamond & CrUsH-3D."""
 from __future__ import annotations
 
 import hashlib
@@ -163,6 +163,21 @@ def package_finishing_artifacts(
         chyrons=[("THE OTHER SIDE | EVIDENCE RECORD", case_title[:58])],
         receipt_out=receipt_path,
     )
+    retention_mod = _load_module("jinxd_nse_retention100", PLUGINS_DIR / "plugin_viewer_retention_100.py")
+    seg_list = [
+        {
+            "duration_sec": float(sc.get("duration", sc.get("seconds", 8)) or 8),
+            "text": " ".join(str(t.get("text") or "") for t in (sc.get("dialogue") or [])),
+        }
+        for sc in (getattr(project, "scenes", []) or [])
+    ] or [{"duration_sec": 6.0, "text": script_text[:300]}]
+    ret_audit = retention_mod.audit_script_retention(
+        case_title,
+        seg_list,
+        chapters=[c.get("title", "") for c in (chapters_res.get("chapters") or [])],
+        has_next_ep_bridge=False,
+        clear_hud_blur_radius=0,
+    )
 
     package = {
         "schema": "JINXD_NETFLIX_FINISHING_PACKAGE_V1",
@@ -173,6 +188,7 @@ def package_finishing_artifacts(
         "youtube_chapters_seo": chapters_res,
         "million_dollar_stack": stack_res,
         "department_100_receipt": dept_res,
+        "viewer_retention_audit": ret_audit,
         "build_receipt_path": str(receipt_path),
         "editorial_clearance": False,
         "publication_approved": False,
@@ -226,6 +242,7 @@ _NETFLIX_IMPLEMENTED: Dict[int, str] = {
     4: "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (noise FGS)",
     5: "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (curves toe/rolloff)",
     6: "netflix_studio_engine/plugin_engine.py:plugin_imf_stem_packager (bt709 tv range)",
+    7: "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (hqdn3d temporal_deflicker)",
     13: "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade",
     16: "netflix_studio_engine/plugin_engine.py:plugin_hardware_adaptive (VideoToolbox)",
     17: "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (gradfun)",
@@ -305,15 +322,48 @@ _DEPT_OPS_SLUGS = {
 
 _DEPT_PENDING_SLUGS = {
     "opentimelineio_nle_interchange",
-    "rclone_cloud_vault_sync",
-    "stereo_to_mono_smartphone_phase_check",
-    "hqdn3d_temporal_deflicker",
     "cubic_bezier_document_choreography",
     "eye_trace_screen_coordinate_matching",
     "geographic_orientation_map_pass",
     "multi_track_dme_archival_master",
-    "confidential_source_metadata_stripper",
 }
+
+_DEPT_CLOUD_OVERRIDES: Dict[str, str] = {
+    "confidential_source_metadata_stripper": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:scrub_media_metadata & plugin_engine.py (-map_metadata -1)",
+    "hqdn3d_temporal_deflicker": "netflix_studio_engine/plugin_engine.py:plugin_netflix_color_grade (hqdn3d temporal_deflicker)",
+    "stereo_to_mono_smartphone_phase_check": "netflix_studio_engine/plugin_engine.py:plugin_photon_qc_gate (aphasemeter)",
+    "rclone_cloud_vault_sync": "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:sync_specs_to_5tb & archive_and_reclaim_episode",
+}
+
+_CLOUD_IMPLEMENTED: Dict[int, str] = {
+    21: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:partition_episode_legal_state (mutable_legal_ttl_sec=0)",
+    23: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:partition_episode_legal_state",
+    26: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:scrub_media_metadata & plugin_engine.py (-map_metadata -1)",
+    38: "netflix_studio_engine/plugin_engine.py:plugin_photon_qc_gate (aphasemeter)",
+    40: "netflix_studio_engine/plugin_engine.py:plugin_imf_stem_packager (modular stems)",
+    49: "netflix_studio_engine/plugin_engine.py:plugin_photon_qc_gate (blackdetect/freezedetect/ebur128)",
+    51: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:resolve_cloud_5tb_root & ensure_cloud_5tb_layout",
+    52: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:cloud_tool_env & resolve_tool",
+    53: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:pull_episode_for_production",
+    54: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:archive_and_reclaim_episode",
+    55: ".github/workflows/production-regression.yml (main push + PR regression CI)",
+    59: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:stage_colab_gpu_job & verify_colab_render",
+    64: "netflix_studio_engine/plugins/plugin_youtube_chapters_and_seo.py",
+    79: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:sync_specs_to_5tb",
+    81: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:generate_contact_sheet",
+    83: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:cloud_tier_status & studio_runner.py:status",
+    87: "netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py:archive_and_reclaim_episode (reclaim guard)",
+}
+
+
+def _cloud_rule_mapping(hook: str, item_id: int, tier: str) -> Dict[str, str]:
+    if item_id in _CLOUD_IMPLEMENTED:
+        return {"status": "IMPLEMENTED", "implementation": _CLOUD_IMPLEMENTED[item_id], "rule_ref": f"C{item_id:03d}"}
+    return {
+        "status": "PENDING",
+        "implementation": f"Planned 5TB/Cloud hook ({hook}, tier={tier}) in netflix_studio_engine/plugins/plugin_cloud_5tb_tier.py",
+        "rule_ref": f"C{item_id:03d}",
+    }
 
 
 def _netflix_rule_mapping(hook: str, item_id: int) -> Dict[str, str]:
@@ -361,6 +411,12 @@ def _department_rule_mapping(dept_id: str, rule_id: int, slug: str) -> Dict[str,
             "implementation": "diamond_editorial_integrity.py, crushd_legal_desk.py, crushd_business_records.py & plugin_legal_integrity_and_departments.py",
             "rule_ref": f"D{rule_id:03d}",
         }
+    if slug in _DEPT_CLOUD_OVERRIDES:
+        return {
+            "status": "IMPLEMENTED",
+            "implementation": _DEPT_CLOUD_OVERRIDES[slug],
+            "rule_ref": f"D{rule_id:03d}",
+        }
     if slug in _DEPT_PENDING_SLUGS:
         return {
             "status": "PENDING",
@@ -379,14 +435,37 @@ def _department_rule_mapping(dept_id: str, rule_id: int, slug: str) -> Dict[str,
     }
 
 
+def sync_cloud_specs() -> Dict[str, Any]:
+    """Refresh 600-rule tracker and sync all studio specs + policy manifests to the 5 TB Cloud Drive."""
+    build_implementation_tracker(write_path=TRACKER_PATH)
+    cloud_mod = _load_module("jinxd_nse_cloud5tb", PLUGINS_DIR / "plugin_cloud_5tb_tier.py")
+    return cloud_mod.sync_specs_to_5tb(engine_dir=ENGINE_DIR)
+
+
 def build_implementation_tracker(write_path: Path | str | None = TRACKER_PATH) -> Dict[str, Any]:
-    """Generate machine-verified 300-rule implementation tracker across Netflix, Law&Crime/F500, and Departmental specs."""
+    """Generate machine-verified 600-rule tracker (300 Core + 100 Cloud-5TB + 100 Retention + 100 CrUsH-3D)."""
     spec_n = json.loads((ENGINE_DIR / "TOP_100_NETFLIX_STUDIO_SPEC.json").read_text(encoding="utf-8"))
     spec_lc = json.loads((ENGINE_DIR / "TOP_100_LAW_CRIME_FORTUNE500_SPEC.json").read_text(encoding="utf-8"))
     spec_dept = json.loads((ENGINE_DIR / "DEPARTMENT_100_RULES.json").read_text(encoding="utf-8"))
+    spec_cloud = json.loads((ENGINE_DIR / "CLOUD_100_ENHANCEMENTS_SPEC.json").read_text(encoding="utf-8"))
+    spec_ret = json.loads((ENGINE_DIR / "RETENTION_100_SPEC.json").read_text(encoding="utf-8"))
+    spec_crush = json.loads((ENGINE_DIR / "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC.json").read_text(encoding="utf-8"))
 
     entries: Dict[str, Dict[str, Any]] = {}
-    counts: Dict[str, int] = {"IMPLEMENTED": 0, "OPS_HUMAN_REQUIRED": 0, "IN_PROGRESS": 0, "PENDING": 0}
+    counts: Dict[str, int] = {
+        "IMPLEMENTED": 0,
+        "CONFIG_WIRED": 0,
+        "BLENDER_53_BUILTIN": 0,
+        "STUDIO_IMPLEMENTED": 0,
+        "5TB_STAGEABLE_FREE": 0,
+        "OPS_HUMAN_REQUIRED": 0,
+        "IN_PROGRESS": 0,
+        "PENDING": 0,
+    }
+    core_count = 0
+    cloud_count = 0
+    retention_count = 0
+    crush3d_count = 0
 
     for dept in spec_n.get("departments", []):
         for item in dept.get("items", []):
@@ -403,6 +482,7 @@ def build_implementation_tracker(write_path: Path | str | None = TRACKER_PATH) -
                 "implementation": meta["implementation"],
             }
             counts[meta["status"]] = counts.get(meta["status"], 0) + 1
+            core_count += 1
 
     for dept in spec_lc.get("departments", []):
         for item in dept.get("items", []):
@@ -419,6 +499,7 @@ def build_implementation_tracker(write_path: Path | str | None = TRACKER_PATH) -
                 "implementation": meta["implementation"],
             }
             counts[meta["status"]] = counts.get(meta["status"], 0) + 1
+            core_count += 1
 
     for dept in spec_dept.get("departments", []):
         for rule in dept.get("rules", []):
@@ -435,10 +516,66 @@ def build_implementation_tracker(write_path: Path | str | None = TRACKER_PATH) -
                 "implementation": meta["implementation"],
             }
             counts[meta["status"]] = counts.get(meta["status"], 0) + 1
+            core_count += 1
+
+    for dept in spec_cloud.get("departments", []):
+        for item in dept.get("items", []):
+            rid = int(item["id"])
+            key = f"C{rid:03d}"
+            tier = str(item.get("tier", "cloud_5tb_primary"))
+            meta = _cloud_rule_mapping(str(item.get("hook", "")), rid, tier)
+            entries[key] = {
+                "id": key,
+                "catalog": "CLOUD_100_ENHANCEMENTS_SPEC",
+                "department": dept["department"],
+                "name": item["name"],
+                "hook": item.get("hook"),
+                "storage_tier": tier,
+                "never_cache_mutable": bool(item.get("never_cache_mutable", False)),
+                "status": meta["status"],
+                "implementation": meta["implementation"],
+            }
+            counts[meta["status"]] = counts.get(meta["status"], 0) + 1
+            cloud_count += 1
+
+    for rule in spec_ret.get("rules", []):
+        key = str(rule["id"])
+        st = str(rule.get("status", "PENDING"))
+        entries[key] = {
+            "id": key,
+            "catalog": "RETENTION_100_SPEC",
+            "department": rule.get("pillar"),
+            "name": rule.get("title"),
+            "metric": rule.get("metric"),
+            "status": st,
+            "implementation": "netflix_studio_engine/plugins/plugin_viewer_retention_100.py & studio_config.json",
+        }
+        counts[st] = counts.get(st, 0) + 1
+        retention_count += 1
+
+    for item in spec_crush.get("items", []):
+        key = str(item["id"])
+        st = str(item.get("status", "5TB_STAGEABLE_FREE"))
+        entries[key] = {
+            "id": key,
+            "catalog": "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC",
+            "department": item.get("category"),
+            "name": item.get("name"),
+            "module": item.get("module"),
+            "status": st,
+            "implementation": "netflix_studio_engine/plugins/plugin_crush3d_animation_100.py & CrUsH-3d_Voice_Director_V4",
+        }
+        counts[st] = counts.get(st, 0) + 1
+        crush3d_count += 1
 
     tracker = {
-        "schema": "JINXD_IMPLEMENTATION_TRACKER_V1",
+        "schema": "JINXD_IMPLEMENTATION_TRACKER_V3_600RULES",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "storage_architecture": "cloud_5tb_primary_ephemeral_local",
+        "core_rules": core_count,
+        "cloud_enhancement_rules": cloud_count,
+        "retention_rules": retention_count,
+        "crush3d_asset_rules": crush3d_count,
         "total_rules": len(entries),
         "summary_counts": counts,
         "rules": entries,

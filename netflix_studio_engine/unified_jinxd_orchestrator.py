@@ -6,7 +6,9 @@ Runs all verified studio gates together without modifying working originals:
   Gate 1: Legal Integrity (LI01-LI14) + 6 Business Departments + Bob Policy + Clear-HUD Spec
   Gate 2: Law&Crime + Fortune 500 Pre-TTS Script Linter & Tracker Sync (EP-01..EP-200)
   Gate 3: Netflix Adaptive Clear-HUD Engine (12% tint, 30% hairline, 0 blur, -14 LUFS, Photon QC)
-  Gate 4: 200-Rule Spec Integrity (100 Netflix + 100 Law&Crime/F500) + CrUsH-3d / Detective Terminal Bridge
+  Gate 4: 400-Rule Spec Integrity (300 Core + 100 Cloud-5TB) + CrUsH-3d / Detective Terminal Bridge
+  Gate 5: 6-Layer Million-Dollar Studio Stack ($0 Local + Colab Offload)
+  Gate 6: 5 TB Cloud-Primary Ephemeral Tier & Freshness Guard
 """
 from __future__ import annotations
 
@@ -99,21 +101,33 @@ def run_orchestrator(
         g4a_cmd += ["--script", script]
     results.append(run_step("Gate 4A: 100-System Departmental Blueprint Enforcer", g4a_cmd))
 
-    # Gate 4B: 300-Rule Spec Integrity (100 Netflix + 100 Law&Crime/F500 + 100 Departmental Blueprint)
+    # Gate 4B: 600-Rule Spec Integrity (300 Core + 100 Cloud-5TB + 100 Viewer Retention + 100 CrUsH-3D Assets)
     spec_n = json.loads((ENGINE_DIR / "TOP_100_NETFLIX_STUDIO_SPEC.json").read_text(encoding="utf-8"))
     spec_lc = json.loads((ENGINE_DIR / "TOP_100_LAW_CRIME_FORTUNE500_SPEC.json").read_text(encoding="utf-8"))
     spec_dept = json.loads((ENGINE_DIR / "DEPARTMENT_100_RULES.json").read_text(encoding="utf-8"))
+    spec_cloud = json.loads((ENGINE_DIR / "CLOUD_100_ENHANCEMENTS_SPEC.json").read_text(encoding="utf-8"))
+    spec_ret = json.loads((ENGINE_DIR / "RETENTION_100_SPEC.json").read_text(encoding="utf-8"))
+    spec_crush = json.loads((ENGINE_DIR / "CRUSH3D_100_ASSETS_AND_PLUGINS_SPEC.json").read_text(encoding="utf-8"))
     n_cnt = sum(len(d.get("items", [])) for d in spec_n.get("departments", []))
     lc_cnt = sum(len(d.get("items", [])) for d in spec_lc.get("departments", []))
     dept_cnt = sum(len(d.get("rules", [])) for d in spec_dept.get("departments", []))
+    cloud_cnt = sum(len(d.get("items", [])) for d in spec_cloud.get("departments", []))
+    ret_cnt = len(spec_ret.get("rules", []))
+    crush_cnt = len(spec_crush.get("items", []))
+    core_ok = n_cnt == 100 and lc_cnt == 100 and dept_cnt == 100
+    all_600_ok = core_ok and cloud_cnt == 100 and ret_cnt == 100 and crush_cnt == 100
     results.append({
-        "gate": "Gate 4B: 300-Rule Spec Integrity",
-        "exit_code": 0 if (n_cnt == 100 and lc_cnt == 100 and dept_cnt == 100) else 1,
-        "ok": (n_cnt == 100 and lc_cnt == 100 and dept_cnt == 100),
+        "gate": "Gate 4B: 600-Rule Spec Integrity (300 Core + 100 Cloud-5TB + 100 Retention + 100 CrUsH-3D)",
+        "exit_code": 0 if all_600_ok else 1,
+        "ok": all_600_ok,
         "netflix_rules": n_cnt,
         "law_crime_f500_rules": lc_cnt,
         "departmental_blueprint_rules": dept_cnt,
-        "total_rules": n_cnt + lc_cnt + dept_cnt,
+        "cloud_enhancement_rules": cloud_cnt,
+        "viewer_retention_rules": ret_cnt,
+        "crush3d_asset_plugin_rules": crush_cnt,
+        "core_rules": n_cnt + lc_cnt + dept_cnt,
+        "total_rules": n_cnt + lc_cnt + dept_cnt + cloud_cnt + ret_cnt + crush_cnt,
     })
 
     # Gate 5: 6-Layer Million-Dollar Stack (Programmatic plan.json, Blender Template, FTS5 FOIA Search, Overnight Variants, $0 Offload)
@@ -130,6 +144,37 @@ def run_orchestrator(
             g5_cmd,
         )
     )
+
+    # Gate 6: 5 TB Cloud-Primary Asset Tier & Freshness Guard
+    g6_mode = "self-test" if self_test else "status"
+    results.append(
+        run_step(
+            "Gate 6: 5 TB Cloud-Primary Asset Tier & Freshness Guard",
+            [py, str(PLUGINS_DIR / "plugin_cloud_5tb_tier.py"), g6_mode],
+        )
+    )
+
+    # Gate 7: Top 100 Viewer Retention & CrUsH-3D 100 Assets Registry Check
+    from netflix_studio_engine.plugins.plugin_viewer_retention_100 import audit_script_retention, status_summary as ret_summary
+    from netflix_studio_engine.plugins.plugin_crush3d_animation_100 import status_summary as crush_summary
+    ret_probe = audit_script_retention(
+        f"{episode}: Unsealed Docket Contradictions on Record",
+        [{"duration_sec": 3.0, "text": "At 2:14 a.m., dispatch logs conflict with report."}, {"duration_sec": 8.0, "text": "Here is what court records confirm next."}],
+        chapters=["00:00 Hook", "01:00 Claim", "05:00 Footage", "12:00 Docket", "20:00 What Remains Unverified"],
+        has_next_ep_bridge=True,
+        clear_hud_blur_radius=0,
+    )
+    rs = ret_summary()
+    cs = crush_summary()
+    g7_ok = bool(ret_probe["passes_gate"] and rs["total_rules"] == 100 and cs["total_assets_and_plugins"] == 100)
+    results.append({
+        "gate": "Gate 7: Viewer Retention (100) & CrUsH-3D Assets/Plugins (100) Verification",
+        "exit_code": 0 if g7_ok else 1,
+        "ok": g7_ok,
+        "retention_probe_score": ret_probe["retention_score"],
+        "retention_rules": rs["total_rules"],
+        "crush3d_assets_plugins": cs["total_assets_and_plugins"],
+    })
 
     all_ok = all(r["ok"] for r in results)
     return {

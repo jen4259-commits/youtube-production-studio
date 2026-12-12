@@ -14,7 +14,7 @@ import time
 from uuid import uuid4
 import os
 
-KINDS={"fresh_assignment","source_recheck","correction_review","animation_return","private_finishing","editorial_continuation"}
+KINDS={"fresh_assignment","source_recheck","correction_review","animation_return","private_finishing","editorial_continuation","usd_private_preview"}
 STATES={"queued","running","complete","held"}
 def canonical(value):
     return json.dumps(value,sort_keys=True,ensure_ascii=False,allow_nan=False)

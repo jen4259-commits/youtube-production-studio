@@ -22,6 +22,7 @@ DEPARTMENTS = {
     "virtual_production": ("previs/techvis/scouting", "OpenUSD scene switcher and asset references", "drag/drop assets", "PBR/MaterialX", "motivated three-point/rim lighting", "virtual cameras and tracking", "cloth/hair/crowd/volumetric simulation", "instancing/LOD/lazy loading", "multilayer OpenEXR", "Cryptomatte", "ACEScg/OCIO", "cinematic compositing", "OTIO editorial interchange"),
     "finishing": ("evidence zoom/Ken Burns", "spatial Foley", "sub-bass/heartbeat tension", "bleach bypass/noir", "labeled VHS/CCTV/dashcam recreations", "35mm grain/halation", "dialogue/music/effects stems", "ProRes HQ/textless masters", "festival delivery", "broadcast loudness and true peak", "optional licensed Atmos"),
     "broadcast": ("live multicam/graphics", "SMPTE timecode", "title/action safe guides", "CEA-608/708 captions", "IMF packaging", "black/frozen frame and audio QC", "Rec.709 SDR QC", "multiformat transcode", "HLS ABR", "continuous scheduled playout"),
+    "delivery_compliance": ("Netflix Post Technology Alliance and title-specific delivery requirements", "Amazon Prime Video Direct and Video Central delivery", "Apple TV transactional/subscription specifications", "SMPTE ST 2067 IMF application validation", "AS-11 DPP packaging", "CableLabs VOD/ADI", "ITU-R BS.1770 measurement", "EBU R128", "Dolby Atmos and surround channel mapping", "ACES color pipeline", "ITU-R BT.1702 PSE testing", "timed text WebVTT/TTML and captions", "audio description track QC", "TPN content security assessment", "automated technical QC", "independent human eyes/ears QC"),
     "social": ("hook and clip mining", "9:16 reframing", "A/B thumbnails", "evidence carousel", "SEO/copy packages", "multi-clip chapters", "YouTube timestamps", "community polls/theory debates", "local comment response drafts", "trending radar", "analytics feedback"),
     "operations": ("single-screen Mac/iPad control deck", "closed-loop state machine", "DAG dependencies", "bounded self-healing retries", "watch-folder/scheduler", "zero-paid-credit router", "8GB telemetry guardrails", "SHA-256 asset deduplication", "SQLite production ledger", "visual regression", "checkpoint recovery"),
 }
@@ -34,7 +35,8 @@ DEPENDENCIES = {
     "virtual_production": ("performance",),
     "finishing": ("virtual_production",),
     "broadcast": ("finishing",),
-    "social": ("broadcast",),
+    "delivery_compliance": ("broadcast",),
+    "social": ("delivery_compliance",),
 }
 def inventory():
     return {"schema_version": 1, "paid_credits_allowed": False,

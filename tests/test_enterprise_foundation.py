@@ -15,7 +15,15 @@ class TestEnterpriseFoundation(unittest.TestCase):
     def test_inventory_is_not_completion(self):
         inv = inventory()
         self.assertFalse(inv["paid_credits_allowed"])
-        self.assertEqual(len(inv["departments"]), 10)
+        departments = {d["id"]: d for d in inv["departments"]}
+        self.assertTrue({"investigation", "press_desk", "legal", "writing", "performance",
+                         "virtual_production", "finishing", "broadcast", "delivery_compliance",
+                         "social", "operations", "wardrobe"}.issubset(departments))
+        self.assertIn("wardrobe", departments["virtual_production"]["depends_on"])
+        self.assertIn("legal", departments["wardrobe"]["depends_on"])
+        self.assertIn("delivery_compliance", departments["social"]["depends_on"])
+        for department in departments.values():
+            self.assertTrue(set(department["depends_on"]).issubset(departments))
         self.assertTrue(all(c["status"] == "UNVERIFIED" for d in inv["departments"] for c in d["capabilities"]))
 
     def test_statement_requires_verbatim_and_distinguishes_claims(self):

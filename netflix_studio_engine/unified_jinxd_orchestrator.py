@@ -59,6 +59,8 @@ def run_orchestrator(
             missing.append("output")
         elif video and Path(output).resolve() == Path(video).resolve():
             missing.append("distinct output path")
+        elif Path(output).exists() or Path(str(output) + ".sha256.json").exists():
+            missing.append("fresh output and receipt paths (use a new revision)")
         if proxy:
             missing.append("non-proxy master")
         if not math.isfinite(min_runtime) or min_runtime <= 0:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -47,9 +48,25 @@ def run_orchestrator(
     out_dir: str | None = None,
     self_test: bool = False,
     proxy: bool = False,
+    retention_manifest: str | None = None,
 ) -> Dict[str, Any]:
     py = sys.executable
     results: List[Dict[str, Any]] = []
+    if not self_test:
+        required = {"script": script, "srt": srt, "video": video, "retention_manifest": retention_manifest}
+        missing = [key for key, value in required.items() if not value or not Path(value).is_file()]
+        if not output:
+            missing.append("output")
+        elif video and Path(output).resolve() == Path(video).resolve():
+            missing.append("distinct output path")
+        if proxy:
+            missing.append("non-proxy master")
+        if not math.isfinite(min_runtime) or min_runtime <= 0:
+            missing.append("positive runtime floor")
+        if missing:
+            return {"status": "GATE_ATTENTION_REQUIRED", "episode": episode,
+                    "mode": "production", "missing": missing, "results": [],
+                    "gates_passed": 0, "gates_total": 0}
 
     # Gate 0: Host Identity Lock
     g0_cmd = [py, str(PLUGINS_DIR / "plugin_host_identity_lock.py")]
@@ -157,13 +174,35 @@ def run_orchestrator(
     # Gate 7: Top 100 Viewer Retention & CrUsH-3D 100 Assets Registry Check
     from netflix_studio_engine.plugins.plugin_viewer_retention_100 import audit_script_retention, status_summary as ret_summary
     from netflix_studio_engine.plugins.plugin_crush3d_animation_100 import status_summary as crush_summary
-    ret_probe = audit_script_retention(
-        f"{episode}: Unsealed Docket Contradictions on Record",
-        [{"duration_sec": 3.0, "text": "At 2:14 a.m., dispatch logs conflict with report."}, {"duration_sec": 8.0, "text": "Here is what court records confirm next."}],
-        chapters=["00:00 Hook", "01:00 Claim", "05:00 Footage", "12:00 Docket", "20:00 What Remains Unverified"],
-        has_next_ep_bridge=True,
-        clear_hud_blur_radius=0,
-    )
+    if self_test:
+        ret_probe = audit_script_retention(
+            f"{episode}: Unsealed Docket Contradictions on Record",
+            [{"duration_sec": 3.0, "text": "At 2:14 a.m., dispatch logs conflict with report."}, {"duration_sec": 8.0, "text": "Here is what court records confirm next."}],
+            chapters=["00:00 Hook", "01:00 Claim", "05:00 Footage", "12:00 Docket", "20:00 What Remains Unverified"],
+            has_next_ep_bridge=True,
+            clear_hud_blur_radius=0,
+        )
+    else:
+        try:
+            manifest = json.loads(Path(retention_manifest).read_text(encoding="utf-8"))
+            segments = manifest["segments"]
+            chapters = manifest["chapters"]
+            if not isinstance(segments, list) or not segments or not isinstance(chapters, list) or not chapters:
+                raise ValueError("Empty production timeline")
+            if not all(math.isfinite(float(seg["duration_sec"])) and float(seg["duration_sec"]) > 0 for seg in segments):
+                raise ValueError("Invalid segment durations")
+            if sum(float(seg["duration_sec"]) for seg in segments) < min_runtime * 60:
+                raise ValueError("Production timeline shorter than runtime floor")
+            from netflix_studio_engine.enterprise_foundation import sha256_file
+            if manifest["script_sha256"] != sha256_file(script) or manifest["srt_sha256"] != sha256_file(srt) or manifest["input_video_sha256"] != sha256_file(video):
+                raise ValueError("Timeline does not match episode inputs")
+            ret_probe = audit_script_retention(
+                manifest["title"], segments, chapters=chapters,
+                has_next_ep_bridge=manifest.get("has_next_ep_bridge") is True,
+                clear_hud_blur_radius=manifest["clear_hud_blur_radius"],
+            )
+        except Exception as exc:
+            ret_probe = {"passes_gate": False, "retention_score": 0, "error": str(exc)}
     rs = ret_summary()
     cs = crush_summary()
     g7_ok = bool(ret_probe["passes_gate"] and rs["total_rules"] == 100 and cs["total_assets_and_plugins"] == 100)
@@ -172,13 +211,26 @@ def run_orchestrator(
         "exit_code": 0 if g7_ok else 1,
         "ok": g7_ok,
         "retention_probe_score": ret_probe["retention_score"],
+        "mode": "synthetic" if self_test else "production",
+        "error": ret_probe.get("error"),
         "retention_rules": rs["total_rules"],
         "crush3d_assets_plugins": cs["total_assets_and_plugins"],
     })
 
+    if not self_test:
+        try:
+            from netflix_studio_engine.enterprise_foundation import write_media_receipt
+            if not all(r["ok"] for r in results):
+                raise ValueError("Earlier checks failed; media proof not issued")
+            proof = write_media_receipt(output, str(output) + ".sha256.json", min_runtime * 60)
+            results.append({"gate": "Gate 8: actual master media proof", "ok": True, "proof": proof})
+        except Exception as exc:
+            results.append({"gate": "Gate 8: actual master media proof", "ok": False, "error": str(exc)})
     all_ok = all(r["ok"] for r in results)
     return {
-        "status": "ALL_GATES_PASSED" if all_ok else "GATE_ATTENTION_REQUIRED",
+        "status": (("SELF_TEST_PASSED" if self_test else "PRODUCTION_CHECKS_PASSED") if all_ok else "GATE_ATTENTION_REQUIRED"),
+        "mode": "self_test" if self_test else "production",
+        "publication_authorized": False,
         "episode": episode,
         "clear_hud_locked": True,
         "gates_passed": sum(1 for r in results if r["ok"]),
@@ -199,6 +251,7 @@ def main() -> int:
     parser.add_argument("--output", help="Optional output mastered MP4 path")
     parser.add_argument("--out-dir", help="Optional work/artifact output directory")
     parser.add_argument("--self-test", action="store_true", help="Run full 8-gate synthetic self-test")
+    parser.add_argument("--retention-manifest", help="Actual episode timeline JSON with input SHA-256 bindings")
     parser.add_argument("--proxy", action="store_true", help="Use fast 480p proxy mode for video render")
     args = parser.parse_args()
 
@@ -214,9 +267,10 @@ def main() -> int:
         out_dir=args.out_dir,
         self_test=args.self_test,
         proxy=args.proxy,
+        retention_manifest=args.retention_manifest,
     )
     print(json.dumps(summary, indent=2))
-    return 0 if summary["status"] == "ALL_GATES_PASSED" else 1
+    return 0 if summary["status"] in {"SELF_TEST_PASSED", "PRODUCTION_CHECKS_PASSED"} else 1
 
 
 if __name__ == "__main__":

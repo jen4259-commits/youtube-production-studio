@@ -48,9 +48,13 @@ DEPARTMENTS = {
     "production_finance": ("zero paid credit enforcement and deny-by-default spending", "expense and receipt ledger, cost attribution and budget forecasts", "revenue reconciliation, tax export and sponsor income tracking", "no automatic purchases, contracts or financial transfers"),
     "internal_audit": ("independent evidence-backed department completion receipts", "risk register and exception handling, rights and privacy verification", "dependency graph and production gate integrity tests", "no capability marked verified merely because registered", "audit evidence retention and release block for unresolved critical defects"),
     "independent_qa": ("independent technical and perceptual test coverage", "actual master stream, duration, checksum, black/frozen frame and audio checks", "lip-sync, identity, captions, source accuracy and temporal continuity inspection", "bounded repair retries and revalidation; unresolved defects block release"),
+    "subscriber_lifecycle": ("consented first-party subscriber ledger and opt-out suppression", "aggregate audience acquisition and cohort retention analytics from authorized platform exports", "DuckDB/Python optional analytics; SQLite standard-library baseline", "consent-scoped lifecycle messaging drafts and frequency limits; Listmonk/Unomi optional license-reviewed candidates", "aggregate streaming QoE and engagement telemetry; no cross-device identity tracking without consent", "unsubscribe and cancellation respected; no automated payment retries or ad purchases", "Salesforce Media Cloud, Adobe Experience Platform, Braze, Snowflake, Databricks, Stripe, Conviva and Qualtrics benchmarks only", "paid programmatic ad exchanges and commercial attribution services disabled by default"),
+    "executive_correspondence": ("central press and complaint case ledger with status, priority, SLA and source references", "Ollama-assisted draft replies routed to authorized approval; no autonomous external sending", "RSS-based licensed news digest and official-source attribution", "Chatwoot, FreshRSS and Miniflux optional self-hosted candidates; no paid dependencies", "Sprinklr, ServiceNow, Meltwater, CisionOne, Factiva, LexisNexis and Onclusive benchmark workflows", "privacy-preserving correspondence access, retention, audit log and crisis escalation"),
 }
 
 DEPENDENCIES = {
+    "executive_correspondence": ("public_relations", "cybersecurity"),
+    "subscriber_lifecycle": ("audience_relations", "production_finance"),
     "independent_qa": ("localization", "finishing"),
     "internal_audit": ("delivery_compliance", "production_finance", "independent_qa"),
     "production_finance": ("business_affairs",),

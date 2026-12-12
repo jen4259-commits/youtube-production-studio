@@ -1,0 +1,133 @@
+"""Enterprise foundation: local-first capability inventory and fail-closed media proof.
+No capability is declared production-ready merely because it is listed.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+# Shared inventory for the master control deck; adapters remain unverified.
+DEPARTMENTS = {
+    "investigation": ("OSINT", "federal/state docket and case law", "statutes and regulations", "corporate registries", "FOIA drafting and tracking", "timeline and contradiction matrix", "local RAG vault", "entity/evidence map", "3D evidence board", "PDFKit/Vision OCR with page citations", "EXIF/GPS and tampering indicators", "geospatial reconstruction", "witness consistency (not lie detection)", "Internet Archive/Wayback"),
+    "press_desk": ("PIO and prosecutor statement parser", "statement/evidence cross-check", "right of reply drafts and tracking", "fair-report attribution review", "on-air statement cards", "corrections monitor"),
+    "legal": ("E&O risk review", "defamation/privacy/likeness review", "fair-use four-factor assessment", "rights and chain of title", "legal freshness", "redaction review", "end-credit disclosures"),
+    "writing": ("evidence-grounded research and script agents", "series bible", "episode memory", "beat sheet", "subtext dialogue", "camera blocking metadata", "scene polarity", "dramatic irony", "therefore/but causality", "ticking clock", "want/need conflict", "setup/payoff ledger", "cold open/in medias res", "B-story thematic mirror", "independent script doctor"),
+    "performance": ("approved voice casting router", "multi-voice table read", "breath and pacing annotations", "line retakes", "forced alignment", "facial blendshapes and performance capture", "lip sync", "multilingual dub and subtitles"),
+    "virtual_production": ("previs/techvis/scouting", "OpenUSD scene switcher and asset references", "drag/drop assets", "PBR/MaterialX", "motivated three-point/rim lighting", "virtual cameras and tracking", "cloth/hair/crowd/volumetric simulation", "instancing/LOD/lazy loading", "multilayer OpenEXR", "Cryptomatte", "ACEScg/OCIO", "cinematic compositing", "OTIO editorial interchange"),
+    "finishing": ("evidence zoom/Ken Burns", "spatial Foley", "sub-bass/heartbeat tension", "bleach bypass/noir", "labeled VHS/CCTV/dashcam recreations", "35mm grain/halation", "dialogue/music/effects stems", "ProRes HQ/textless masters", "festival delivery", "broadcast loudness and true peak", "optional licensed Atmos"),
+    "broadcast": ("live multicam/graphics", "SMPTE timecode", "title/action safe guides", "CEA-608/708 captions", "IMF packaging", "black/frozen frame and audio QC", "Rec.709 SDR QC", "multiformat transcode", "HLS ABR", "continuous scheduled playout"),
+    "social": ("hook and clip mining", "9:16 reframing", "A/B thumbnails", "evidence carousel", "SEO/copy packages", "multi-clip chapters", "YouTube timestamps", "community polls/theory debates", "local comment response drafts", "trending radar", "analytics feedback"),
+    "operations": ("single-screen Mac/iPad control deck", "closed-loop state machine", "DAG dependencies", "bounded self-healing retries", "watch-folder/scheduler", "zero-paid-credit router", "8GB telemetry guardrails", "SHA-256 asset deduplication", "SQLite production ledger", "visual regression", "checkpoint recovery"),
+}
+
+DEPENDENCIES = {
+    "investigation": (), "press_desk": ("investigation",),
+    "writing": ("investigation", "press_desk"),
+    "legal": ("writing", "press_desk"),
+    "performance": ("legal",),
+    "virtual_production": ("performance",),
+    "finishing": ("virtual_production",),
+    "broadcast": ("finishing",),
+    "social": ("broadcast",),
+}
+def inventory():
+    return {"schema_version": 1, "paid_credits_allowed": False,
+            "departments": [{"id": key, "capabilities": [
+                {"name": name, "status": "UNVERIFIED"} for name in values],
+                "depends_on": list(DEPENDENCIES.get(key, ()))} for key, values in DEPARTMENTS.items()]}
+
+def sha256_file(path):
+    with Path(path).open("rb") as handle:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def media_proof(path, minimum_seconds=0.0, expected_sha256=None):
+    """Require actual audio/video streams and positive finite duration; hash actual bytes.
+    This is technical proof only, not legal clearance or a perceptual quality score.
+    """
+    p = Path(path).expanduser().resolve()
+    if not p.is_file() or p.stat().st_size == 0:
+        raise ValueError("Missing or empty media")
+    if not math.isfinite(minimum_seconds) or minimum_seconds < 0:
+        raise ValueError("Invalid runtime floor")
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise RuntimeError("ffprobe unavailable")
+    before = p.stat()
+    digest = sha256_file(p)
+    result = subprocess.run([ffprobe, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(p)],
+                            check=True, capture_output=True, text=True, timeout=120)
+    data = json.loads(result.stdout)
+    streams = data.get("streams", [])
+    video = [s for s in streams if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic") and s.get("width", 0) > 0 and s.get("height", 0) > 0]
+    audio = [s for s in streams if s.get("codec_type") == "audio" and int(s.get("channels", 0)) > 0]
+    duration = float(data.get("format", {}).get("duration", 0))
+    if not video or not audio or not math.isfinite(duration) or duration <= 0 or duration < minimum_seconds:
+        raise ValueError("Missing required streams or invalid/short duration")
+    after = p.stat()
+    if (before.st_ino, before.st_size, before.st_mtime_ns) != (after.st_ino, after.st_size, after.st_mtime_ns) or sha256_file(p) != digest:
+        raise ValueError("Media changed during verification")
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ValueError("SHA-256 mismatch")
+    return {"path": str(p), "sha256": digest, "bytes": after.st_size, "duration_seconds": duration,
+            "video_streams": len(video), "audio_streams": len(audio), "status": "TECHNICAL_PROOF_ONLY"}
+
+def write_media_receipt(path, receipt, minimum_seconds=0.0):
+    target = Path(receipt).expanduser().resolve()
+    if target == Path(path).expanduser().resolve():
+        raise ValueError("Receipt cannot overwrite media")
+    proof = media_proof(path, minimum_seconds)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=target.parent, prefix=".receipt-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            json.dump(proof, out, indent=2, allow_nan=False)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(name, target)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+    saved = json.loads(target.read_text(encoding="utf-8"))
+    media_proof(path, minimum_seconds, saved["sha256"])
+    return saved
+
+def exact_statement(document, quote, source_url, agency, date):
+    """A verified excerpt is not verification of its underlying allegation."""
+    if not all(isinstance(v, str) and v.strip() for v in (document, quote, source_url, agency, date)):
+        raise ValueError("Incomplete statement provenance")
+    offset = document.find(quote)
+    if offset < 0:
+        raise ValueError("Quote not present verbatim in source")
+    return {"quote": quote, "source_url": source_url, "agency": agency, "date": date,
+            "character_offset": offset, "source_text_sha256": hashlib.sha256(document.encode()).hexdigest(),
+            "classification": "ATTRIBUTED_CLAIM", "underlying_claim_verified": False}
+
+def youtube_chapters(entries, duration_seconds):
+    """Validate actual timeline markers; never invent timestamps."""
+    if not math.isfinite(duration_seconds) or duration_seconds <= 0 or len(entries) < 3:
+        raise ValueError("Insufficient chapter markers or invalid duration")
+    lines, last = [], None
+    for seconds, title in entries:
+        if type(seconds) is not int or not isinstance(title, str) or not title.strip() or "\n" in title or "\r" in title:
+            raise ValueError("Invalid chapter")
+        if (last is None and seconds != 0) or (last is not None and seconds - last < 10) or seconds >= duration_seconds:
+            raise ValueError("Chapter timestamps are not valid")
+        h, rem = divmod(seconds, 3600)
+        m, s = divmod(rem, 60)
+        lines.append((f"{h}:{m:02}:{s:02}" if h else f"{m:02}:{s:02}") + " " + title.strip())
+        last = seconds
+    if duration_seconds - last < 10:
+        raise ValueError("Final chapter shorter than ten seconds")
+    return "\n".join(lines)
+
+if __name__ == "__main__":
+    print(json.dumps(inventory(), indent=2))

@@ -1,0 +1,10 @@
+Title: SMOKE TEST
+Genre: Documentary
+
+INT. STUDIO - DAY 1
+
+[[CAST_STATE: HOST_A(wardrobe="suit_black", hair="clean", makeup="broadcast")]]
+
+HOST A
+(firm)
+[[CAM: CAM_1 | LENS: 50mm]] System verification test line.

@@ -1,0 +1,52 @@
+{
+  "spec_name": "TOONFORGE_100_PILLARS_AND_BRIDGE_SPEC",
+  "version": "1.0.0",
+  "total_pillars_count": 100,
+  "pillar_groups": [
+    "1. Zero-Cost Local-First Web Architecture (1\u201310)",
+    "2. Pixar-Style 3D & Rendering Engine Stack (11\u201320)",
+    "3. Rigging, Character, PNG & Motion Systems (21\u201330)",
+    "4. Animation Timeline & Cinematography (31\u201340)",
+    "5. Procedural Shaders, VFX & Simulation (41\u201350)",
+    "6. Free Local Audio, Voice & Lip-Sync Pipeline (51\u201360)",
+    "7. In-Browser & Local Video Rendering & Encoding (61\u201370)",
+    "8. Mac Back-Room Headless Automation (71\u201380)",
+    "9. Fortune 500 Pipeline Standards & Data Hygiene (81\u201390)",
+    "10. Local AI & Procedural Asset Tools (91\u2013100)"
+  ],
+  "fastapi_websocket_endpoints_count": 25,
+  "fastapi_websocket_endpoints": [
+    "GET /api/health",
+    "POST /api/naming/validate",
+    "GET /api/manifest",
+    "POST /api/assets/upload",
+    "GET /api/files/{subpath:path}",
+    "POST /api/projects/save",
+    "POST /api/backup/milestone",
+    "POST /api/audio/lipsync",
+    "POST /api/audio/transcribe",
+    "POST /api/video/assemble",
+    "POST /api/video/contact-sheet",
+    "POST /api/video/upscale",
+    "POST /api/usd/package",
+    "GET /api/queue",
+    "POST /api/queue/enqueue",
+    "POST /api/blender/extrude-svg",
+    "POST /api/textures/pbr-from-image",
+    "POST /api/ai/ollama/generate",
+    "POST /api/ai/comfyui/prompt",
+    "GET /api/plugins",
+    "POST /api/plugins/{plugin_id}/run",
+    "GET /api/telemetry",
+    "POST /api/export/production-bible",
+    "POST /api/export/portable-player",
+    "WEBSOCKET /ws"
+  ],
+  "plugins": [
+    "batch_mixamo_to_glb.py",
+    "render_cinema_shot.py",
+    "sample_studio_plugin.py"
+  ],
+  "paid_cloud_spend_usd": 0.0,
+  "merged_at_utc": "2026-12-12T11:46:31.419878+00:00"
+}

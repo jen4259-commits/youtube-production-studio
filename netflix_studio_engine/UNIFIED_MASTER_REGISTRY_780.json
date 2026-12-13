@@ -1,0 +1,100 @@
+{
+  "registry_name": "JiN-Xd_UNIFIED_780_MASTER_REGISTRY",
+  "generated_at_utc": "2026-12-12T11:46:31.612712+00:00",
+  "series": "The Other Side // JiN-Xd Productions",
+  "paid_cloud_spend_usd": 0.0,
+  "min_episode_runtime_min": 26.0,
+  "fail_fast_department_escalation": true,
+  "totals": {
+    "netflix_studio_rules": 100,
+    "law_crime_f500_rules": 100,
+    "departmental_blueprint_rules": 100,
+    "cloud_5tb_enhancements_rules": 100,
+    "retention_100_rules": 100,
+    "crush3d_assets_and_plugins_items": 100,
+    "toonforge_studio_pillars": 100,
+    "indistinguishable_realism_tools": 40,
+    "executive_fortune500_systems": 40,
+    "grand_total_rules_pillars_tools": 780
+  },
+  "cloud_5tb_departments": [
+    "00_EXECUTIVE_COMMAND",
+    "01_SCRIPTS_AND_BIBLE",
+    "02_VOICE_AND_LIPSYNC",
+    "03_3D_ASSETS_USD",
+    "04_WARDROBE_HMU",
+    "05_MOCAP_FULLBODY",
+    "06_AI_MODELS_WEIGHTS",
+    "07_RENDER_STAGING",
+    "08_FINAL_MASTERS",
+    "09_LEGAL_AND_QA",
+    "10_ARCHIVE_VAULT"
+  ],
+  "autonomous_business_departments": [
+    "Breaking News & Intelligence (24/7)",
+    "Social & Community",
+    "Marketing",
+    "Sales & Business Development",
+    "Accounting & Finance",
+    "Mandatory Case Freshness Protocol",
+    "18-Role Studio Mapping"
+  ],
+  "side_branches_cataloged": {
+    "youtube-production-studio_branch-integration-20261210": [
+      "integration/v136-unified-20261210                        f0f03bf4d330f9c39a950a088d3dd986f038cf01 Wire 300-rule Fortune 500 + Law&Crime + Netflix studio engine into unified Diamond/CrUsH-3D build",
+      "* main                                                     e68f6ee174247da582d96be515ec286169068b8b Merge verified CrUsH OpenUSD preview runtime and command deck",
+      "remotes/local-diamond/integration                        8597976362313183a239bd13ee0beb0063feea1e Preserve exact evidence anchors while enabling explicit expansion drafting",
+      "remotes/origin/HEAD                                      -> origin/main",
+      "remotes/origin/copilot/run-v13                           92c8c71f78b3e989b7a4fdde9bd5783460cebc73 Make v13 assembly and workflow validation failproof",
+      "remotes/origin/feature/case-tracker-one-click-production db07a15d4b792a46194c6c8ad7a3f368b42effcd Import cases with curated script and fact-check workflow",
+      "remotes/origin/fix/v136-evidence-first-routing           24326aa47090d7ea4e39303c3505d09cbcb6cb97 Merge pull request #7 from jen4259-commits/fix/raw-recording-recovery-20261208",
+      "remotes/origin/fix/v5-opening-validation                 2ba477ae0fb659b0452dab5fd1af44347ea2a636 Scope cloud animation disk reserve to bounded output and check before paid confirmation",
+      "remotes/origin/integration/crush3d-v13-handoff           384f6bf2d0dafda8edaefd65993df3edfdefa746 Hold private finishing when captions cannot be seen in sampled exported frames",
+      "remotes/origin/integration/enterprise-studio-foundation  92a27c609d9a083daf2da043bf1b5d23bf41a2ce Register theatrical cloth, anatomical deformation and full-body motion engineering benchmarks",
+      "remotes/origin/integration/lights-out-usd-runtime        f842df6c395def10ab55915304f9ddda66a5b309 Document verified private USD runtime, 18-role mapping and remaining production gates",
+      "remotes/origin/jinxd/approved-voicebox-narration         dea85262e6b60f2c2eb79940a8a4285ad2a4a6ee Merge pull request #3 from jen4259-commits/jen4259-commits-youtube-studio-v2",
+      "remotes/origin/main                                      e68f6ee174247da582d96be515ec286169068b8b Merge verified CrUsH OpenUSD preview runtime and command deck",
+      "remotes/origin/work/assembler-fix                        122297ba6111c86671fff7c38234fc3cbb6c501d Fix assembler launcher and master media argument",
+      "remotes/origin/xcode-studio-bundle                       9bc38ad007b0a3573cbeaa4f49da3ab273fe8c5c Add standalone Swift test runner for StudioEndpointValidator"
+    ],
+    "crush_production_toolkit": [
+      "baseline-385-locked           8222dba390ffeeb0de0d5e8d1e2368515e96c146 LOCKED_385_BASELINE_PRE_100_UPGRADE",
+      "* integration/enterprise-5tb-v1 ac0db6e3276bd08f2aa59473f64c50cdcfa496b1 Build native iPad director studio and verified Mac handoff",
+      "master                        8222dba390ffeeb0de0d5e8d1e2368515e96c146 LOCKED_385_BASELINE_PRE_100_UPGRADE"
+    ],
+    "Diamond_Engine": [
+      "* (HEAD detached from d279d17)                   2ba477ae0fb659b0452dab5fd1af44347ea2a636 Scope cloud animation disk reserve to bounded output and check before paid confirmation",
+      "backup-before-diamond-update                   d279d17f4d2b2d6f5332b4368bbb37450ccaccfc Integrate private source sequence with approved opening and 30-minute editorial completion contract",
+      "remotes/origin/fix/v5-opening-validation       2ba477ae0fb659b0452dab5fd1af44347ea2a636 Scope cloud animation disk reserve to bounded output and check before paid confirmation",
+      "remotes/origin/integration/crush3d-v13-handoff c2e56f79428706fdc3a762122f1e590d2249d196 Expose explicit fresh assignment acquisition recovery in private batch CLI",
+      "remotes/origin/main                            940d93489bcc308ccaa37eb4fec6c6fcdf7e8433 Use exact approved V5 diamond intro once before case hook"
+    ],
+    "JiN-Xd_Production_Library": [
+      "* main 060deb9ff74e87cee31a1db37d8de218726f7184 Auto-commit (repo_steward): 26 verified studio file(s)"
+    ]
+  },
+  "pending_addition": "jen4259-commits/singularity-engine-rd (awaiting local drop to Desktop/Downloads)",
+  "realtime_3d_mcp_pipeline": {
+    "enabled": true,
+    "source": "3d-animation-pipeline (Blender 5.3.1 + Godot 4.7.2 + MCP)",
+    "blender_mcp": {
+      "package": "ahujasid/mcp-for-blender (v2.5.2 via uv tool)",
+      "endpoint": "localhost:9876",
+      "addon": "Interface: MCP for Blender (Blender 5.3)"
+    },
+    "godot_mcp": {
+      "package": "@coding-solo/godot-mcp (Coding-Solo/godot-mcp)",
+      "godot_path": "/Applications/Godot.app/Contents/MacOS/Godot",
+      "addons": [
+        "addons/ai_autonomous_agent/"
+      ]
+    },
+    "pipeline_scripts": [
+      "scripts/build_starter_scene.py",
+      "scripts/verify_glb.py",
+      "scripts/verify_local_pipeline.sh"
+    ],
+    "registered_at_utc": "2026-12-12T11:49:06.630931+00:00"
+  },
+  "updated_at_utc": "2026-12-12T11:49:06.641355+00:00"
+}

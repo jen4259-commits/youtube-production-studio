@@ -1,0 +1,306 @@
+{
+  "spec_name": "INDISTINGUISHABLE_REALISM_AND_EXECUTIVE_80_SPEC",
+  "version": "1.0.0",
+  "total_items": 80,
+  "realism_tools_count": 40,
+  "executive_systems_count": 40,
+  "paid_cloud_spend_usd": 0.0,
+  "voice_lock_enforcement": {
+    "allow_voice_substitution": false,
+    "allow_macos_say_for_hosts": false,
+    "canonical_hosts": [
+      "Karma",
+      "Justice",
+      "Anon"
+    ],
+    "canonical_voice_engine": "Qwen3-TTS (Free Colab T4 / Approved Master WAVs)"
+  },
+  "split_compute_architecture": {
+    "mac_local_role": "Executive Command, ToonForge FastAPI Bridge, Blender Metal Cycles AgX (3 fixed threads, 8GB RAM guard), FFmpeg VideoToolbox (-14 LUFS + optional -24 LKFS stem + EXIF scrub), 8-Gate Fail-Fast Orchestrator",
+    "cloud_5tb_drive_role": "Master Vault (JiN-Xd_5TB_EXECUTIVE_MASTER_VAULT: 00_EXECUTIVE_COMMAND..10_ARCHIVE_VAULT), Heavy .safetensors weights, OpenUSD/.glb scenes, render staging, final masters, Free Colab T4 GPU jobs"
+  },
+  "indistinguishable_realism_40": {
+    "1_full_body_video_motion_1_8": [
+      {
+        "id": 1,
+        "name": "ByteDance Seedance 2.5",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 2,
+        "name": "Higgsfield Cinema Studio & SoulCast",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 3,
+        "name": "Google Veo 3.1 + Flow",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 4,
+        "name": "Kling AI (Motion & Identity Lock)",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 5,
+        "name": "Luma Ray-3 / Dream Machine",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 6,
+        "name": "Alibaba Wan 2.2 (Open Weights)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 7,
+        "name": "Tencent HunyuanVideo 1.5 (Open Weights 13B)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 8,
+        "name": "Lightricks LTX-2.5 / LTX Desktop",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "Mac_or_Colab_T4"
+      }
+    ],
+    "2_volumetric_3d_gaussian_splatting_9_14": [
+      {
+        "id": 9,
+        "name": "Jawset Postshot (3D/4D Gaussian Splatting)",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 10,
+        "name": "Bolinga & Niantic Spatial Gaussian Relighting",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 11,
+        "name": "NVIDIA ArtisanGS",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 12,
+        "name": "Unreal Engine 5.5+ MetaHuman + ML Deformer",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 13,
+        "name": "Ten24 Studio SP6M Neural Rigs",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 14,
+        "name": "Reallusion Character Creator 5 + SkinGen",
+        "tier": "studio_ref"
+      }
+    ],
+    "3_biomechanical_body_hand_muscle_physics_15_21": [
+      {
+        "id": 15,
+        "name": "GVHMR (ComfyUI-MotionCapture)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 16,
+        "name": "Meta SAM 3D Body (.glb/.bvh)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 17,
+        "name": "Cascadeur (Free Apple Silicon App)",
+        "tier": "zero_cost_local",
+        "deploy": "Mac_Local"
+      },
+      {
+        "id": 18,
+        "name": "SideFX Houdini Vellum + KineFX",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 19,
+        "name": "Ziva VFX & Machine Learning Deformers",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 20,
+        "name": "Autodesk Flow Studio (Wonder Studio)",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 21,
+        "name": "MimicMotion / Champ (ComfyUI SMPL)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      }
+    ],
+    "4_lipsync_microexpressions_eye_life_22_28": [
+      {
+        "id": 22,
+        "name": "NVIDIA Omniverse Audio2Face + Audio2Gesture",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 23,
+        "name": "JALI (Just About Lip-Sync)",
+        "tier": "studio_ref"
+      },
+      {
+        "id": 24,
+        "name": "LivePortrait (ComfyUI)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 25,
+        "name": "LatentSync (ByteDance ComfyUI)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 26,
+        "name": "MuseTalk (Python/ComfyUI)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 27,
+        "name": "Runway Act-One",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 28,
+        "name": "Rhubarb Lip-Sync + Blender Vosk Extension",
+        "tier": "zero_cost_local",
+        "deploy": "Mac_Local"
+      }
+    ],
+    "5_raw_sensor_texture_relighting_lens_29_35": [
+      {
+        "id": 29,
+        "name": "FLUX.2 (Pro / Dev Open Weights)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 30,
+        "name": "Seedream 4.5",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 31,
+        "name": "IC-Light (ComfyUI Neural Relighting)",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 32,
+        "name": "Beeble SwitchLight",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 33,
+        "name": "Magnific AI (Relight & Precision Upscale)",
+        "tier": "commercial_ref"
+      },
+      {
+        "id": 34,
+        "name": "Blender AgX / OCIO + Poly Haven HDRIs",
+        "tier": "zero_cost_local",
+        "deploy": "Mac_Local_Active"
+      },
+      {
+        "id": 35,
+        "name": "Neat Video / Blender Compositor Lens Stack",
+        "tier": "zero_cost_local",
+        "deploy": "Mac_Local_Active"
+      }
+    ],
+    "6_living_voices_foley_acoustic_realism_36_40": [
+      {
+        "id": 36,
+        "name": "Kokoro TTS (Non-Host / Foley; Hosts Locked to Qwen3-TTS Karma/Justice/Anon)",
+        "tier": "zero_cost_local",
+        "deploy": "Mac_Local"
+      },
+      {
+        "id": 37,
+        "name": "Fish Speech / F5-TTS",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 38,
+        "name": "ElevenLabs Sound Effects / MMAudio",
+        "tier": "zero_cost_local_or_colab",
+        "deploy": "5TB_Drive_plus_Colab_T4"
+      },
+      {
+        "id": 39,
+        "name": "UVR5 (Ultimate Vocal Remover)",
+        "tier": "zero_cost_local",
+        "deploy": "Mac_Local"
+      },
+      {
+        "id": 40,
+        "name": "RIFE (rife-ncnn-vulkan Apple Silicon)",
+        "tier": "zero_cost_local",
+        "deploy": "Mac_Local"
+      }
+    ]
+  },
+  "executive_systems_40": {
+    "1_proprietary_studio_digital_humans_1_10": [
+      "Netflix Eyeline Studios Volumetric & Scanline Neural Rigs",
+      "ILM StageCraft Neural ICVFX",
+      "Weta FX Deep Compositing & Neural Muscle/Tissue Solvers",
+      "Disney StudioLAB & Pixar Presto Neural In-Betweening",
+      "Sony Pictures Imageworks Itview & Neural Denoise/Look-Dev",
+      "DNEG Brahms / Metaphysic Enterprise Digital Likeness Engine",
+      "Framestore FUSE & Neural Crowd/Environment Synthesis",
+      "Digital Domain Charlatan & Masquerade 3.0",
+      "Lola VFX Proprietary AI De-Aging & Micro-Surface Compositing",
+      "Amazon MGM Studios Private Bedrock / Virtual Production Vault"
+    ],
+    "2_executive_greenlight_valuation_prediction_11_20": [
+      "Cinelytic Enterprise Greenlight & Box-Office AI",
+      "ScriptBook Deep-Story Financial & Audience Forecaster",
+      "Largo.ai Enterprise Script-to-Screen DNA Matcher",
+      "Vault AI (Nielsen / Gracenote Predictive Content Intelligence)",
+      "Pilotly Enterprise Test-Screening Biometric & Sentiment Engine",
+      "Samba TV / iSpot Enterprise Cross-Platform ACR Telemetry",
+      "Conviva C-Suite Streaming QoE & Churn Command",
+      "Parrot Analytics Enterprise Demand & Talent Valuation",
+      "Whip Media Enterprise Content Value & Licensing AI",
+      "Mediamorph / Whip Rights & Royalty Waterfall AI"
+    ],
+    "3_invite_only_enterprise_generative_suites_21_30": [
+      "Runway Enterprise Custom-Trained Studio Models",
+      "Adobe Firefly Enterprise Custom Brand/IP Models",
+      "ByteDance / BytePlus Enterprise Seedance VPC Pipelines",
+      "Luma AI Enterprise Ray-3 Dedicated Compute Clusters",
+      "NVIDIA Omniverse Enterprise + NIM Microservices",
+      "Stability AI Enterprise / Custom Fine-Tuning Pods",
+      "TwelveLabs Enterprise Video-Understanding & Archive Indexer",
+      "GreyMeta / Veritone aiWARE Enterprise Media Cognitive Engine",
+      "Flawless AI TrueSync (Theatrical Visual Dubbing)",
+      "Respeecher Enterprise Theatrical Voice Cloning"
+    ],
+    "4_executive_security_antileak_command_31_40": [
+      "NAGRA NexGuard Enterprise Forensic Watermarking",
+      "Sohonet ClearView Flex Executive Live-Set Stream",
+      "Moxion (Autodesk) C-Suite Instant Dailies Vault",
+      "Evercast Enterprise Virtual Screening & Note Room",
+      "Trusted Partner Network (TPN+) Gold-Shield Compliance Mesh",
+      "Perforce Helix Core Enterprise IP Fortress",
+      "ServiceNow C-Suite Crisis & Talent Escalation Hub",
+      "Meltwater / Onclusive C-Suite Global Reputation Radar",
+      "Palantir Foundry / Snowflake Media Executive Data OS",
+      "Local $0.00 Executive Equivalent on Mac + 5TB Cloud Suite (OpenUSD + Blender Metal AgX + ComfyUI Wan 2.2/IC-Light/SAM 3D Body + Locked Qwen3-TTS/Kokoro + Rhubarb + ExifTool + FastAPI Mission Control)"
+    ]
+  }
+}

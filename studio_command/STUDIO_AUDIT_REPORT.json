@@ -1,0 +1,173 @@
+{
+  "audited_at": "2026-12-13T00:52:16.288655+00:00",
+  "status": "PASS",
+  "paid_cloud_spend_usd": 0.0,
+  "summary": {
+    "duplicate_files_found": 0,
+    "quarantined_count": 0,
+    "total_stubs": 0,
+    "total_paid_sdk_violations": 0,
+    "total_syntax_errors": 0,
+    "active_modules_wired_pct": 100.0
+  },
+  "cli_inventory": {
+    "active": {
+      "python3": "/opt/homebrew/bin/python3",
+      "ffmpeg": "/opt/homebrew/bin/ffmpeg",
+      "ffprobe": "/opt/homebrew/bin/ffprobe",
+      "git": "/opt/homebrew/bin/git",
+      "rclone": "/opt/homebrew/bin/rclone",
+      "blender": "/opt/homebrew/bin/blender",
+      "whisper-cli": "/opt/homebrew/bin/whisper-cli"
+    },
+    "missing_required": [
+      "exiftool",
+      "mediainfo",
+      "ollama"
+    ],
+    "missing_optional": [
+      "rhubarb",
+      "deface"
+    ]
+  },
+  "directory_audits": [
+    {
+      "root": "/Users/jenniferburdiek/Desktop/Studio_Command",
+      "scanned_files": 37,
+      "duplicates_to_quarantine": [],
+      "duplicate_functions": [
+        {
+          "function": "parse_fountain_script",
+          "winner": "studio_departments.py (95 lines)",
+          "weaker": "02_showrunner_parser.py (69 lines)"
+        },
+        {
+          "function": "_load_mod",
+          "winner": "10_executive_swarm_orchestrator.py (5 lines)",
+          "weaker": "11_studio_web_server.py (5 lines)"
+        },
+        {
+          "function": "_load_mod",
+          "winner": "10_executive_swarm_orchestrator.py (5 lines)",
+          "weaker": "12_5tb_vault_watch_daemon.py (5 lines)"
+        }
+      ],
+      "stubs": [],
+      "paid_sdk_violations": [],
+      "syntax_errors": []
+    },
+    {
+      "root": "/Users/jenniferburdiek/Desktop/JiN-Xd_Production_Library/04_Scripts_Assemblers_And_Workflows/netflix_studio_engine",
+      "scanned_files": 20,
+      "duplicates_to_quarantine": [],
+      "duplicate_functions": [
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "unified_jinxd_orchestrator.py (131 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_engine.py (34 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_million_dollar_stack.py (31 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "render_cinema_shot.py (27 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_legal_integrity_and_departments.py (25 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "batch_mixamo_to_glb.py (21 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "script_legal_retention_linter.py (18 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "toonforge_jinxd_adapter.py (17 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_department_100_enforcer.py (16 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_pronunciation_lexicon.py (10 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_caption_qc_and_ass.py (9 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_shorts_saliency_matrix.py (9 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_host_identity_lock.py (8 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_youtube_chapters_and_seo.py (8 lines)"
+        },
+        {
+          "function": "main",
+          "winner": "crushd_department_acceptance.py (139 lines)",
+          "weaker": "plugin_tracker_case_sync.py (7 lines)"
+        },
+        {
+          "function": "sha256_file",
+          "winner": "plugin_engine.py (6 lines)",
+          "weaker": "studio_bridge.py (6 lines)"
+        }
+      ],
+      "stubs": [],
+      "paid_sdk_violations": [],
+      "syntax_errors": []
+    }
+  ],
+  "quarantined_items": [],
+  "live_e2e_verification": {
+    "smoke_fountain": "/Users/jenniferburdiek/Desktop/Studio_Command/incoming_scripts/_smoke_test_ep00.fountain",
+    "genres_verified": [
+      "Comedy",
+      "Horror",
+      "Documentary",
+      "Noir",
+      "Sci-Fi"
+    ],
+    "scene_count": 1,
+    "dialogue_beats": 1,
+    "wardrobe_characters": 1,
+    "dp_rigs_count": 1,
+    "audio_duration_sec": 3.0,
+    "audio_target_lkfs": -24.0,
+    "master_mp4": "/Users/jenniferburdiek/Desktop/Studio_Command/5TB_Cloud_Staging/08_FINAL_MASTERS/smoke_verified_master.mp4",
+    "master_codec": "libx264",
+    "master_size_bytes": 77532,
+    "metadata_clean": true,
+    "netflix_plugins_status": "ALL_CONNECTED",
+    "dashboard_manifest": "/Users/jenniferburdiek/Desktop/Studio_Command/5TB_Cloud_Staging/00_EXECUTIVE_COMMAND/EXECUTIVE_STUDIO_MANIFEST.json"
+  }
+}

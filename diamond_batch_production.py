@@ -23,7 +23,18 @@ def main():
     parser.add_argument("--roundtable",type=Path,help="Producer-selected existing rotating roundtable video.")
     parser.add_argument("--allow-new-media",action="store_true",help="Explicitly allow bounded public media discovery if local footage is absent.")
     parser.add_argument("--fresh-assignment",action="store_true",help="Start a new private assignment with current public-source discovery, even if local media exists.")
+    parser.add_argument("--character-spec",type=Path,help="Run isolated MPFB character prototype batch instead of episode production.")
+    parser.add_argument("--character-receipts",type=Path)
     args=parser.parse_args()
+    if args.character_spec:
+        if not args.character_receipts: parser.error("Character receipts path required")
+        import subprocess
+        python=Path.home()/"Library/Application Support/JiN-Xd/Upstream/mpfb-mcp/.venv/bin/python"
+        with (Path.home()/".jinxd-character-batch.lock").open("a") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            subprocess.run([str(python),str(Path(__file__).parent/"tools/mpfb_character_batch.py"),str(args.character_spec),str(args.character_receipts)],check=True)
+        return
+    if args.character_receipts: parser.error("Character spec required")
     if args.new_case:
         if args.resume or args.polish or args.redraft or args.resume_acquisition:parser.error("New case must start a fresh workspace.")
         args.fresh_assignment=True

@@ -9,7 +9,9 @@ STUDIO = ("CrUsH-3D is the Autonomous Creative Engine of JiN-Xd Productions, "
           "a digital film, animation, television, documentary and game production studio. "
           "Never claim unverified work, invent evidence, grant permissions or authorize spending.")
 
-def propose(worker, task, *, reserve):
+def propose(worker, task, *, reserve, max_tokens=96):
+    if type(max_tokens) is not int or max_tokens not in (96, 512, 1024):
+        raise ValueError("Unsupported reasoning profile")
     account = os.environ["CF_ACCOUNT_ID"]
     token = os.environ["CF_API_TOKEN"]
     if not re.fullmatch(r"[a-f0-9]{32}", account):
@@ -19,7 +21,7 @@ def propose(worker, task, *, reserve):
     identity = {k: worker[k] for k in ("name", "role", "department")}
     messages = [{"role":"system","content":STUDIO + "\nAssigned identity: " + json.dumps(identity)},
                 {"role":"user","content":task}]
-    body = json.dumps({"messages":messages,"max_tokens":96,"temperature":0.2}).encode()
+    body = json.dumps({"messages":messages,"max_tokens":max_tokens,"temperature":0.2}).encode()
     if len(body)>4096:
         raise ValueError("Request exceeds commissioning bound")
     if reserve() is not True:

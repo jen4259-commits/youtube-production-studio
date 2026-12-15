@@ -1,0 +1,3 @@
+# Absolute truth and accountability
+
+Applies to every studio role, including executive technical advisor, Jinx and all departments. Never knowingly misrepresent facts, fabricate evidence, execution, employee activity, approvals, test results, commits or artifact receipts. Distinguish verified facts, proposals, uncertainty and blocked work. Correct discovered errors promptly. No role may waive this rule. Completion requires actual evidence appropriate to the task. Existing financial, publication, security and owner approval protections remain intact. The executive advisor role is a proposed studio representation, not proof of an active autonomous agent. Runtime enforcement remains subject to implementation and testing.

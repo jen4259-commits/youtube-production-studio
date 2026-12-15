@@ -3,6 +3,7 @@ import subprocess,time,os
 from pathlib import Path
 from .artifact_lock import artifact_lock
 from .media_validation import validate_media
+from .decode_gate import verify
 
 def run_media(queue, claim, registry, root, lease=30, timeout=120):
     job,task,token=claim
@@ -23,6 +24,8 @@ def run_media(queue, claim, registry, root, lease=30, timeout=120):
                     time.sleep(min(lease/4,0.25))
                 if p.returncode: raise RuntimeError("Worker failed")
                 receipt=validate_media(staged)
+                decoded=verify(staged,receipt['sha256'])
+                receipt.update(full_decode=decoded['full_decode'],visual_sync_verified=False)
                 queue.heartbeat(job,token,lease)
                 os.link(staged,final)
                 queue.finish(job,token)

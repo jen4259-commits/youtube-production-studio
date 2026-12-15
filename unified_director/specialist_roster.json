@@ -1,0 +1,422 @@
+[
+  {
+    "id": "D01-W01",
+    "department": 1,
+    "role": "scriptwriter",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D01-W02",
+    "department": 1,
+    "role": "story-architect",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D01-W03",
+    "department": 1,
+    "role": "continuity",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D01-W04",
+    "department": 1,
+    "role": "scheduler",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D02-W01",
+    "department": 2,
+    "role": "voice",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D02-W02",
+    "department": 2,
+    "role": "sound-design",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D02-W03",
+    "department": 2,
+    "role": "dialogue",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D02-W04",
+    "department": 2,
+    "role": "mastering",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D03-W01",
+    "department": 3,
+    "role": "atomic-locking",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D03-W02",
+    "department": 3,
+    "role": "access-control",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D03-W03",
+    "department": 3,
+    "role": "security-audit",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D03-W04",
+    "department": 3,
+    "role": "integrity",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D04-W01",
+    "department": 4,
+    "role": "case-analysis",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D04-W02",
+    "department": 4,
+    "role": "rights",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D04-W03",
+    "department": 4,
+    "role": "legal-research",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D04-W04",
+    "department": 4,
+    "role": "compliance",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D05-W01",
+    "department": 5,
+    "role": "vault",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D05-W02",
+    "department": 5,
+    "role": "backup",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D05-W03",
+    "department": 5,
+    "role": "checksum",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D06-W01",
+    "department": 6,
+    "role": "world-builder",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D06-W02",
+    "department": 6,
+    "role": "environment",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D06-W03",
+    "department": 6,
+    "role": "lighting",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D06-W04",
+    "department": 6,
+    "role": "shader",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D06-W05",
+    "department": 6,
+    "role": "cinematics",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D06-W06",
+    "department": 6,
+    "role": "effects",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D07-W01",
+    "department": 7,
+    "role": "character-creator",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D07-W02",
+    "department": 7,
+    "role": "rigging",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D07-W03",
+    "department": 7,
+    "role": "wardrobe",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D07-W04",
+    "department": 7,
+    "role": "motion-capture",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D07-W05",
+    "department": 7,
+    "role": "facial-animation",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D07-W06",
+    "department": 7,
+    "role": "character-continuity",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D08-W01",
+    "department": 8,
+    "role": "lip-sync",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D08-W02",
+    "department": 8,
+    "role": "captions",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D08-W03",
+    "department": 8,
+    "role": "translation",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D09-W01",
+    "department": 9,
+    "role": "evidence",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D09-W02",
+    "department": 9,
+    "role": "footage",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D09-W03",
+    "department": 9,
+    "role": "fact-check",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D09-W04",
+    "department": 9,
+    "role": "source-verification",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D10-W01",
+    "department": 10,
+    "role": "gpu",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D10-W02",
+    "department": 10,
+    "role": "render",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D10-W03",
+    "department": 10,
+    "role": "cloud-scheduling",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D10-W04",
+    "department": 10,
+    "role": "performance",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D11-W01",
+    "department": 11,
+    "role": "ai-brain",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D11-W02",
+    "department": 11,
+    "role": "memory",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D11-W03",
+    "department": 11,
+    "role": "heartbeat",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D11-W04",
+    "department": 11,
+    "role": "auto-recovery",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D11-W05",
+    "department": 11,
+    "role": "agent-coordination",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D12-W01",
+    "department": 12,
+    "role": "brand",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D12-W02",
+    "department": 12,
+    "role": "publicity",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D12-W03",
+    "department": 12,
+    "role": "marketing",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D13-W01",
+    "department": 13,
+    "role": "audience",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D13-W02",
+    "department": 13,
+    "role": "trends",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D13-W03",
+    "department": 13,
+    "role": "community",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D14-W01",
+    "department": 14,
+    "role": "studio-architecture",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D14-W02",
+    "department": 14,
+    "role": "game-engine",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D14-W03",
+    "department": 14,
+    "role": "maintenance",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D14-W04",
+    "department": 14,
+    "role": "interface",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D15-W01",
+    "department": 15,
+    "role": "budget",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D15-W02",
+    "department": 15,
+    "role": "resource-audit",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  },
+  {
+    "id": "D15-W03",
+    "department": 15,
+    "role": "cost-analysis",
+    "identity": null,
+    "status": "UNPROVISIONED"
+  }
+]

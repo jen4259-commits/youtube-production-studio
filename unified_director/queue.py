@@ -12,16 +12,22 @@ class Queue:
             c.execute("INSERT INTO jobs(id,task,state,retryable) VALUES(?,?,'queued',?)",(i,task,int(retryable)))
         return i
     def claim(self,lease=30):
+        rows=self.claim_batch(1,lease)
+        return rows[0] if rows else None
+    def claim_batch(self,batch_size=8,lease=30):
+        if type(batch_size) is not int or not 1<=batch_size<=64: raise ValueError("Invalid batch size")
         if not 0<lease<=3600: raise ValueError("Invalid lease")
         with closing(sqlite3.connect(self.path)) as c,c:
             c.execute("BEGIN IMMEDIATE")
             now=time.time()
             c.execute("UPDATE jobs SET state=CASE WHEN retryable=1 AND attempts<3 THEN 'queued' ELSE 'blocked' END, token=NULL WHERE state='running' AND deadline<=?",(now,))
-            row=c.execute("SELECT id,task FROM jobs WHERE state='queued' ORDER BY rowid LIMIT 1").fetchone()
-            if row is None:return None
-            token=uuid.uuid4().hex
-            c.execute("UPDATE jobs SET state='running',token=?,deadline=?,attempts=attempts+1 WHERE id=?",(token,now+lease,row[0]))
-            return (*row,token)
+            rows=c.execute("SELECT id,task FROM jobs WHERE state='queued' ORDER BY rowid LIMIT ?",(batch_size,)).fetchall()
+            result=[]
+            for row in rows:
+                token=uuid.uuid4().hex
+                c.execute("UPDATE jobs SET state='running',token=?,deadline=?,attempts=attempts+1 WHERE id=?",(token,now+lease,row[0]))
+                result.append((*row,token))
+            return result
     def heartbeat(self,i,token,lease=30):
         if not 0<lease<=3600: raise ValueError("Invalid lease")
         with closing(sqlite3.connect(self.path)) as c,c:

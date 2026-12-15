@@ -4,7 +4,7 @@ from time import monotonic
 
 def benchmark(jobs, execute, *, concurrency, authorize):
     jobs=list(jobs)
-    if type(concurrency) is not int or concurrency not in (4,8,16):
+    if type(concurrency) is not int or concurrency not in (4,8,16,32,60):
         raise ValueError("Unsupported concurrency")
     if not 1<=len(jobs)<=60 or len(jobs)<concurrency:
         raise ValueError("Invalid benchmark size")

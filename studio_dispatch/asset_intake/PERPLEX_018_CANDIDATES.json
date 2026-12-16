@@ -1,0 +1,107 @@
+{
+  "provenance": "Perplex report relayed by JenX; not independently verified; original CSV and JSON not received",
+  "production_approved": false,
+  "assets_downloaded": false,
+  "hold_overrides": false,
+  "sources": [
+    {
+      "name": "Poly Haven",
+      "url": "https://polyhaven.com/license",
+      "license_reported": "CC0 candidate",
+      "use": "Furniture, props, HDRI, textures",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "ambientCG",
+      "url": "https://docs.ambientcg.com/license/",
+      "license_reported": "CC0 candidate",
+      "use": "Materials and HDRI",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Kenney Furniture Kit",
+      "url": "https://kenney.nl/assets/furniture-kit",
+      "license_reported": "CC0 candidate",
+      "use": "Interiors",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Kenney City Kit Commercial",
+      "url": "https://kenney.nl/assets/city-kit-commercial",
+      "license_reported": "CC0 candidate",
+      "use": "Buildings",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Kenney Building Kit and Modular Buildings",
+      "url": null,
+      "license_reported": "CC0 reported; primary evidence missing",
+      "use": "Modular construction",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Quaternius Modular Sci-Fi MegaKit",
+      "url": "https://quaternius.com/packs/modularscifimegakit.html",
+      "license_reported": "CC0 candidate",
+      "use": "Game environments",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Quaternius Universal Animation Library",
+      "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+      "license_reported": "CC0 candidate",
+      "use": "Animation",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Quaternius Universal Base Characters",
+      "url": null,
+      "license_reported": "CC0 reported",
+      "use": "Characters",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Blender Studio Human Base Meshes",
+      "url": null,
+      "license_reported": "CC0 reported",
+      "use": "Bodies",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Mixamo",
+      "url": null,
+      "license_reported": "Conditional",
+      "use": "Rigging and animation",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Fab/Megascans",
+      "url": null,
+      "license_reported": "Conditional",
+      "use": "Environment assets",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    }
+  ],
+  "gaps": [
+    "Animation studio and courtroom sets",
+    "Facial blendshape rigs"
+  ],
+  "required_gates": [
+    "Original source license evidence",
+    "Asset-specific download and checksum",
+    "Format validation",
+    "Device performance measurement",
+    "Production clearance"
+  ]
+}

@@ -7,7 +7,9 @@ with full SQLite journal, ffprobe media proof, SHA-256 verification, and $0 spen
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
+import fcntl
 import json
 import os
 import subprocess
@@ -17,14 +19,13 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-REPO_ROOT = Path("/tmp/crush3d_repo")
+REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from crushd_operations_queue import Queue  # noqa: E402
 
 PLAN_PATH = REPO_ROOT / "netflix_studio_engine" / "EP01_COONES_PROGRAMMATIC_PLAN.json"
-VOICE_MASTER = Path("/working_dir/c_086e09045b741d76/downloads/RYAN_APPROVED_VOICE_MASTER.wav")
 EXPECTED_VOICE_SHA = "bd67d3768d55e39c33dee414c483677a6ebef93076d768f3c775397757b516c0"
 
 
@@ -86,16 +87,45 @@ def build_clear_hud_slate(plan: dict, slate_path: Path) -> None:
     img.save(slate_path, format="PNG")
 
 
-def run_private_episode(output_dir: Path) -> dict:
+def run_private_episode(output_dir: Path, voice_master: Path) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
+    lock_path = output_dir / ".preview.lock"
+    with lock_path.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError("Another preview execution is active; no duplicate job started") from exc
+        return _run_private_episode_locked(output_dir, voice_master)
+
+
+def _run_private_episode_locked(output_dir: Path, voice_master: Path) -> dict:
     plan = json.loads(PLAN_PATH.read_text(encoding="utf-8"))
-    voice_sha = sha256_file(VOICE_MASTER)
+    plan_sha = sha256_file(PLAN_PATH)
+    voice_sha = sha256_file(voice_master)
     if voice_sha != EXPECTED_VOICE_SHA:
         raise RuntimeError(f"Voice master SHA mismatch: {voice_sha}")
 
     db_path = output_dir / "ep01_production_queue.sqlite3"
+    log_path = output_dir / "EP01_COONES_EXECUTION_LOG.json"
+    mp4_out = output_dir / "EP01_COONES_PRIVATE_PREVIEW_1080P.mp4"
     if db_path.exists():
-        db_path.unlink()
+        # Never erase an existing lease journal. Only reuse an independently hash-checked complete preview.
+        q = Queue(db_path)
+        try:
+            jobs = q.status()["jobs"]
+            if len(jobs) == 1 and jobs[0]["state"] == "complete" and log_path.is_file() and mp4_out.is_file():
+                prior = json.loads(log_path.read_text(encoding="utf-8"))
+                result = json.loads(jobs[0]["result"])
+                if (prior.get("job_id") == jobs[0]["id"] and prior.get("media_proof") == result
+                    and result.get("artifact_kind") == "technical_slate_preview"
+                    and result.get("plan_sha256") == plan_sha
+                    and result.get("output_sha256") == sha256_file(mp4_out)):
+                    return prior
+        finally:
+            q.close()
+        raise RuntimeError("Existing preview journal requires reconciliation; use a new isolated output directory")
+    if any(p.name != ".preview.lock" for p in output_dir.iterdir()):
+        raise RuntimeError("Output directory is not empty; refusing to overwrite artifacts")
     q = Queue(db_path)
 
     payload = {
@@ -106,6 +136,7 @@ def run_private_episode(output_dir: Path) -> dict:
         "hq_command_floor": 5,
         "voice_lock": "CRUSH3D-RYAN-VOICE-ORUS-V1",
         "voice_master_sha256": voice_sha,
+        "plan_sha256": plan_sha,
         "ryan_appearance_blocked": True,
         "paid_cloud_budget_usd": float(plan["hybrid_offload_router"]["paid_cloud_budget_usd"]),
         "private_only": True,
@@ -125,14 +156,16 @@ def run_private_episode(output_dir: Path) -> dict:
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-loop", "1", "-framerate", "24", "-i", str(slate_png),
-        "-i", str(VOICE_MASTER),
+        "-i", str(voice_master),
         "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-preset", "veryfast",
         "-c:a", "aac", "-b:a", "192k",
         "-shortest", "-movflags", "+faststart",
         str(mp4_out),
     ]
-    ff_proc = subprocess.run(ffmpeg_cmd, capture_output=True, text=True, timeout=60)
+    ff_proc = subprocess.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
     if ff_proc.returncode != 0:
+        q.finish(job_id, claimed["lease"], {"status": "held", "reason": "ffmpeg failed"})
+        q.close()
         raise RuntimeError(f"ffmpeg failed: {ff_proc.stderr[-800:]}")
 
     ffprobe_cmd = [
@@ -151,6 +184,9 @@ def run_private_episode(output_dir: Path) -> dict:
 
     job_result = {
         "episode_id": plan["episode_id"],
+        "artifact_kind": "technical_slate_preview",
+        "plan_sha256": plan_sha,
+        "episode_complete": False,
         "output_file": mp4_out.name,
         "output_bytes": mp4_out.stat().st_size,
         "output_sha256": mp4_sha,
@@ -193,8 +229,9 @@ def run_private_episode(output_dir: Path) -> dict:
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-        "/working_dir/c_086e09045b741d76/artifacts/file_generation/ttl=63d/output/parallel_018_ep01_output"
-    )
-    res = run_private_episode(out)
+    parser = argparse.ArgumentParser(description="Private technical slate preview, NOT a finished episode.")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--voice", type=Path, required=True, help="Exact approved Ryan WAV; SHA-256 verified")
+    args = parser.parse_args()
+    res = run_private_episode(args.output.resolve(), args.voice.resolve())
     print(json.dumps(res["media_proof"], indent=2))

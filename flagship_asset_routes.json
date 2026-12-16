@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "remote": "gdrive5tb:JiNXd_Studio_5TB/Tools_And_Enhancements",
+  "automatic_paid_spend": false,
+  "delete_local": false,
+  "routes": [
+    {
+      "folder": "Environment_Library",
+      "url": "https://api.polyhaven.com/assets?t=hdris",
+      "provider": "Poly Haven",
+      "license": "CC0",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "Texture_Material_Vault",
+      "url": "https://api.polyhaven.com/assets?t=textures",
+      "provider": "Poly Haven",
+      "license": "CC0",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "Digital_Backlot",
+      "url": "https://api.polyhaven.com/assets?t=models",
+      "provider": "Poly Haven",
+      "license": "CC0",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "Texture_Material_Vault",
+      "url": "https://ambientcg.com/api/v2/full_json",
+      "provider": "ambientCG",
+      "license": "CC0",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "Motion_Capture",
+      "url": "https://www.mixamo.com/",
+      "provider": "Mixamo",
+      "license": "review terms; authenticated manual acquisition",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "Character_Vault",
+      "url": "https://www.blender.org/download/demo-files/",
+      "provider": "Blender demo files",
+      "license": "per asset review",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "AI_Model_Vault",
+      "url": "https://huggingface.co/models",
+      "provider": "Hugging Face",
+      "license": "per model review",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "Sound_Department",
+      "url": "https://freesound.org/",
+      "provider": "Freesound",
+      "license": "per asset review",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    },
+    {
+      "folder": "Engine_Archives",
+      "url": "https://www.unrealengine.com/",
+      "provider": "Epic",
+      "license": "authenticated license review",
+      "automatic_download": false,
+      "require_asset_license_receipt": true,
+      "require_sha256": true
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "execution_runtime": "Lightning AI flagship Linux cloud",
+  "baseline": "539343d4ca5d2dcb5054b3c4cb4e44402b9f2e37",
+  "test_command": "node scripts/run_integration_tests.mjs (with cloud Node/Pillow and verified approved Ryan WAV)",
+  "tests": 86,
+  "suites": 22,
+  "passed": 86,
+  "failed": 0,
+  "skipped": 0,
+  "test_log_sha256": "3be1986c241f48f4023465bc02402002e1946f8beb362157c86e746369c0cc8b",
+  "test_log_cloud_path": "/teamspace/studios/this_studio/youtube-production-studio/parallel019_cloud_review/cloud019_test.log",
+  "rig_audit_file": "CLOUD019_RIG_AUDIT.json",
+  "rig_audit_sha256": "0d7b88f06a4545d8ce670eddbab69017796d02e04bd59aa7baa01de207927353",
+  "case_code": "2-01",
+  "technical_preview_only": true,
+  "production_master_completed": false,
+  "approved_cast_certified": false,
+  "spend_or_publication_enabled": false
+}

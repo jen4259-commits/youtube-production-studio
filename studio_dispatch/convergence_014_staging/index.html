@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CrUsH-3D HQ · Expansion</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0612; }
+    #studio-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #hud {
+      position: fixed; left: 12px; bottom: 12px;
+      font: 12px/1.45 system-ui, sans-serif; color: #c4b5fd;
+      background: rgba(10,6,18,0.55); backdrop-filter: blur(8px);
+      padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(124,58,237,0.35);
+      pointer-events: none; max-width: 28rem;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="studio-canvas"></canvas>
+  <div id="hud">
+    <strong>CrUsH-3D HQ</strong> · 0–5 floors · WASD · E doors<br/>
+    Case: C collect · Shift+1–4 shortlist · Enter solve · I interview<br/>
+    Ghost-glass preserved · Ryan retained
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

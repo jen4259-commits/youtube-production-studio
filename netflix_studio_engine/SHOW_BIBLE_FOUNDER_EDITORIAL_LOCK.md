@@ -1,0 +1,44 @@
+# The Other Side — Founder-approved Show Bible editorial lock
+
+Approved 2026-12-16. Mandatory for every episode. Additive to existing Show Bible, host locks, legal integrity and production standards; no existing protections are removed. Only explicit founder approval may change these rules.
+
+## Editorial philosophy
+We support the Constitution, not the crime. We respect the defense without disrespecting victims. We question authority without automatically condemning it. We examine evidence without manufacturing conclusions. Every story has another side.
+
+## Five mandatory signature segments
+1. Defense Desk: actual defense arguments, counsel's role, evidence challenges and constitutional protections.
+2. Burden of Proof: applicable legal standard, required elements and evidence supporting or challenging them.
+3. Know Your Rights: relevant constitutional and legal protections, searches, seizures, questioning, counsel and due process.
+4. Beyond Reasonable Doubt: documented inconsistencies, credibility, conflicting testimony, evidentiary gaps and unresolved questions; never manufacture doubt or guilt.
+5. Objection Sustained: significant objections, rulings, exclusions and legal implications.
+
+Every segment must be accounted for. If genuinely inapplicable, document why; never invent material. Additional features when applicable: The Question That Changed Everything; Behind the Objection; What the Jury Never Heard; The Other Side.
+
+## Mandatory coverage checklist
+- Case identification: names, dates, jurisdiction, identifiers.
+- Relevant background.
+- Victims and families, respectfully.
+- Law enforcement account, attributed.
+- Investigation and evidence acquisition.
+- Prosecution allegations, charges and arguments.
+- Actual defense arguments and challenges.
+- Authenticated original evidence, records and testimony.
+- Competing documented accounts.
+- Contradictions and conflicting evidence.
+- Constitutional rights and potential violations.
+- Legal procedure, hearings, motions and objections.
+- Judicial findings.
+- Case outcome or current pending status.
+- Unanswered questions.
+- Limitations of the legal outcome.
+
+## Hosts and format
+Karma: humanity, storytelling, compassion and accountability. Justice: legal accountability and procedure. Anonymous: evidence-based operational context. Preserve approved identities and exact approved voice references; no substitutions. Preserve MK, Lucky and Cat continuity. Fresh cinematic rotating-camera introductions may follow the approved creative reference. No interchangeable narration or repeated dialogue.
+
+Opening: appropriate viewer advisory, evidence hook, signature introduction. Act I incident; Act II investigation; Act III other side; Act IV courtroom; Act V resolution and meaningful roundtable; closing reflection, signature closing, invitation and source credits. Target approximately 30 minutes, with 26–27 minutes main program acceptable. Original evidence and audio are foundational; narration bridges and analyzes, never unnecessarily repeats or obscures important original audio.
+
+## AAA flagship production
+Black, sapphire blue, diamond white, silver; Tier III transparent sparkling ghost glass; no boxed UI, bulky panels, rainbow or clutter. Cinematic animation, believable performances, accurate lip sync, seamless handoffs, no slideshow documentaries or recycled footage filler. Preserve existing approved master profiles; 4K UHD/24 fps, streaming -14 LUFS/-1 dBTP, broadcast -24 LKFS subject to distributor specification. Accurate synchronized accessible captions, speaker and relevant sound identification, safe placement without obscuring evidence, SRT and WebVTT, actual rendered playback inspection. Proposed 5% action-safe and 10% title-safe margins require reconciliation with existing approved specifications. Appropriate viewer warnings, reconstruction and AI disclosures, archival source/date attribution and legal status labels; exact wording must follow approved specifications. Rights clearance, privacy, child safety, consent, factual accuracy, defamation and accessibility required. Preserve all original 14 legal integrity categories; exact list must be recovered from authoritative source, not invented.
+
+## Enforcement contract
+Research -> legal/editorial -> creative -> preproduction -> production -> postproduction -> accessibility -> mastering -> independent QA -> distribution clearance -> archive/recovery. Every requirement must have source-linked evidence or documented justified non-applicability. Missing, blank or unverified requirements BLOCK clearance. Do not publish until cleared. All tools and departments: Installed, Integrated, Deployed, Engaged, Validated, Committed, with receipts. Cloud-first, zero paid spending lock, protected master assets, recoverable checkpoints, GitHub version control. Noctis-0 remains read-only/proposal-only. CrUsH-3D remains master studio. This document defines mandatory policy; executable validator wiring, original Bible reconciliation and end-to-end testing must be separately verified before claiming implementation.

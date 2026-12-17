@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "status": "design_contract_not_implemented",
+  "modes": [
+    "walkable",
+    "cinematic",
+    "touch_editor"
+  ],
+  "shared_scene_state": true,
+  "cloud_asset_index": "Pipeline_Receipts/asset_search_index.json",
+  "rooms": [
+    {
+      "id": "dressing_room",
+      "actions": [
+        "browse",
+        "try_on",
+        "preview",
+        "apply_wardrobe"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "casting",
+      "actions": [
+        "preview",
+        "audition",
+        "assign_approved_voice"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "digital_backlot",
+      "actions": [
+        "walk",
+        "select_set",
+        "edit_environment"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "prop_warehouse",
+      "actions": [
+        "inspect",
+        "pick_up",
+        "place"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "sound_studio",
+      "actions": [
+        "record",
+        "preview",
+        "mix"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "camera_lighting",
+      "actions": [
+        "position",
+        "adjust",
+        "preview"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "animation",
+      "actions": [
+        "pose",
+        "animate",
+        "preview"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "editing_theater",
+      "actions": [
+        "play",
+        "trim",
+        "review"
+      ],
+      "requires_engine_interaction_test": true
+    },
+    {
+      "id": "directors_office",
+      "actions": [
+        "voice_command",
+        "plan",
+        "dispatch"
+      ],
+      "requires_engine_interaction_test": true
+    }
+  ],
+  "constraints": {
+    "preserve_approved_identity": true,
+    "voice_substitution": false,
+    "undo_redo": true,
+    "save_scene_state": true,
+    "paid_compute_auto_activate": false,
+    "publication_auto_approve": false,
+    "stream_assets_on_demand": true
+  }
+}

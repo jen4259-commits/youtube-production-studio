@@ -86,6 +86,8 @@ def main():
     sub.add_parser("status")
     p=sub.add_parser("plan");p.add_argument("project");p.add_argument("--output",type=Path)
     p=sub.add_parser("build-private");p.add_argument("project");p.add_argument("--plan-only",action="store_true")
+    p=sub.add_parser("flagship-preflight", help="Inspect render tools or verify a private media file without building or publishing")
+    p.add_argument("--media",type=Path);p.add_argument("--receipt",type=Path)
     sub.add_parser("queue-status")
     sub.add_parser("animate-next")
     a=ap.parse_args()
@@ -94,6 +96,11 @@ def main():
         dest=a.output or REPORTS/"runner_plans"/(datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")+"-"+uuid4().hex[:8])
         r=plan(a.project,dest);r["output"]=str(dest)
     elif a.cmd=="build-private":r=run_saved(a.project,a.plan_only)
+    elif a.cmd=="flagship-preflight":
+        from flagship_hybrid_preflight import preflight,receipt
+        if bool(a.media)!=bool(a.receipt):ap.error("Provide both --media and --receipt")
+        try:r=receipt(a.media,a.receipt) if a.media else preflight()
+        except (OSError,ValueError,subprocess.SubprocessError) as e:ap.error(str(e))
     else:
         cast()
         args=[sys.executable,str(HERE/"crushd_director_bridge.py")]

@@ -113,19 +113,20 @@ def parse_fountain_script(fountain_text: str) -> Dict[str, Any]:
 
 
 def draft_and_parse_episode(title: str, premise: str, router: CloudStorageRouter) -> Dict[str, Any]:
+    bible_path = Path(__file__).resolve().parent.parent / "netflix_studio_engine" / "SHOW_BIBLE_FOUNDER_EDITORIAL_LOCK.md"
+    bible = bible_path.read_text(encoding="utf-8")
     prompt = (
-        "Write a tight 3-scene investigative Fountain screenplay (.fountain) using hosts KARMA, JUSTICE, and ANON. "
-        "Include [CAM 1] to [CAM 4] and [EXHIBIT A] cues in action lines. Keep dialogue under 22 words.\n\n"
-        f"Title: {title}\nPremise: {premise[:2000]}"
+        "Draft an evidence-grounded investigative Fountain screenplay using the supplied case material. "
+        "Follow the founder Show Bible. Use appropriate hosts, source-linked exhibit and camera cues, "
+        "and natural dialogue. Account for all mandatory segments; mark missing evidence and never invent facts. "
+        "Include archival footage durations; narration is not the entire runtime. "
+        "Do not treat this draft as editorially cleared.\n\n"
+        f"SHOW BIBLE:\n{bible}\n\nTitle: {title}\nCase material: {premise}"
     )
-    fountain_out = query_local_llm(prompt, max_tokens=1100).strip()
-    if "INT." not in fountain_out and "EXT." not in fountain_out:
-        fountain_out = (
-            f"Title: {title.upper()}\n\nINT. INVESTIGATIVE COMMAND STAGE - NIGHT\n\n"
-            f"[CAM 1] Cold open on the evidence wall.\n\nKARMA\n(measured)\n{premise[:140]}.\n\n"
-            f"JUSTICE\n(sharp)\n[EXHIBIT A] Compare the dispatch log against the harbor gate camera.\n\n"
-            f"ANON\n(low)\nThirty-eight minutes until the docket seals.\n"
-        )
+    fountain_out = query_local_llm(prompt, max_tokens=8192).strip()
+    parsed_candidate = parse_fountain_script(fountain_out)
+    if not re.search(r"(?m)^\\s*(?:INT\\.|EXT\\.|INT\\./EXT\\.|I/E\\.)", fountain_out, re.I) or not parsed_candidate["dialogue_beat_count"]:
+        raise RuntimeError("Showrunner returned no usable screenplay; retry with verified case material. No synthetic fallback.")
 
     slug = safe_slug(title)
     scripts_dir = router.subdir("01_SCRIPTS_AND_BIBLE")

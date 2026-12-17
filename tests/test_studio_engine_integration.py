@@ -148,7 +148,9 @@ class StudioEngineIntegrationTests(unittest.TestCase):
             failures = audit["retention_lint"]["failures"]
             self.assertTrue(any("PII" in f for f in failures))
             self.assertTrue(any("Unhedged legal" in f for f in failures))
-            self.assertTrue(any("Zero-Throat-Clearing" in f for f in failures))
+            warnings = audit["retention_lint"]["warnings"]
+        self.assertTrue(any("Review opening pacing" in w for w in warnings))
+        self.assertFalse(any("Zero-Throat-Clearing" in f for f in failures))
 
     def test_finishing_package_generates_ass_chapters_plan_and_fts5(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -40,16 +40,19 @@ class Tests(unittest.TestCase):
   for a in ['send','publish','open_shell','start_render','control_lighting']:
    self.assertEqual(r.run_tool(a,{}),{'error':'tool_not_allowlisted'})
  def test_voice_pinned_no_fallback(self):
+  with mock.patch.dict(os.environ,{'STUDIO_RYAN_ORUS_PROOF_ENABLED':'0','STUDIO_GEMINI_TTS_KEY':'fixture'}),mock.patch.object(r,'network') as network:
+   self.assertEqual(r.voice('fixture'),{'voice_status':'CAPTIONS_ONLY_EXACT_CHATGPT_VOICE_UNVERIFIED'})
+   network.assert_not_called()
   buf=base64.b64encode(b'\x11\x00'*2400).decode()
   def provider(url,h,body):
    req=json.loads(body)
    self.assertEqual(req['generationConfig']['speechConfig']['voiceConfig']['prebuiltVoiceConfig']['voiceName'],'Orus')
    return {'candidates':[{'content':{'parts':[{'inlineData':{'data':buf,'mimeType':'audio/L16;rate=24000'}}]}}]}
-  with mock.patch.dict(os.environ,{'STUDIO_GEMINI_TTS_KEY':'fixture','STUDIO_GEMINI_TTS_MODEL':'fixture'}),mock.patch.object(r,'proof_voice',return_value=True),mock.patch.object(r,'network',side_effect=provider):
+  with mock.patch.dict(os.environ,{'STUDIO_GEMINI_TTS_KEY':'fixture','STUDIO_GEMINI_TTS_MODEL':'fixture','STUDIO_RYAN_ORUS_PROOF_ENABLED':'1'}),mock.patch.object(r,'proof_voice',return_value=True),mock.patch.object(r,'network',side_effect=provider):
    result=r.voice('fixture')
    with wave.open(io.BytesIO(base64.b64decode(result['audio']))) as wav:
     self.assertEqual((wav.getframerate(),wav.getnchannels(),wav.getsampwidth()),(24000,1,2))
-  with mock.patch.object(r,'proof_voice',return_value=False):self.assertEqual(r.voice('fixture'),{'voice_status':'CAPTIONS_ONLY_ORUS_UNAVAILABLE'})
+  with mock.patch.dict(os.environ,{'STUDIO_RYAN_ORUS_PROOF_ENABLED':'1'}),mock.patch.object(r,'proof_voice',return_value=False):self.assertEqual(r.voice('fixture'),{'voice_status':'CAPTIONS_ONLY_ORUS_UNAVAILABLE'})
  def test_mic_format_and_no_raw_audio_persistence(self):
   def provider(url,h,body):
    self.assertTrue(url.endswith('/audio/transcriptions'))

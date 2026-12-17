@@ -1,0 +1,8 @@
+# JINX and JenX continuity
+- JINX is JenX's existing ChatGPT creative and technical collaborator; Dot coordinates. Preserve the established observatory identities. Voice first; avatar later.
+- Original ChatGPT conversations remain authoritative. Do not move, overwrite, or represent them as imported. Preserve approved decisions and the established studio standards with source references in a private, owner-controlled handoff, never raw chat or credentials in Git.
+- Keep the warmth, humor and engineering approach: natural, candid, playful when it fits, practical, and precise about measured evidence, approvals, and unresolved blockers. Do not claim that a configured style recreates the original app state.
+- Prefer official OpenAI sign-in and existing subscription eligibility. Sign in with ChatGPT does not grant access to the original conversation or its voice setting. Eligibility for this hosted campus is unverified. No paid API, paid fallback, or billing activation without separate permission.
+- Exact ChatGPT voice only if officially available and verified. Ryan's Orus reference is separate; don't substitute it for JINX. Leave spoken replies off rather than silently changing the voice.
+- Save the private transcript and approved decisions independently of the model; the current desk database has bounded model context. Verify reconnect with stable turn IDs and test process restart, reconnect, and model changes separately. The mic must stay off when the user leaves.
+- Release proof: two related real mic turns, resume after a forced link interruption, recover the same conversation after reopening, show one verified studio result, and identify actual voice and its source. A mock or private unit test is not live acceptance.

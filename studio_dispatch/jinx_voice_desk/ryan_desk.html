@@ -6,15 +6,15 @@
 <p id="state" role="status">Unlock your private desk to begin.</p>
 <form id="unlock"><label>Founder access code <input id="token" type="password" autocomplete="off" required></label> <button>Unlock</button></form>
 <section id="desk" hidden><div class="row"><button id="mic">Start continuous talk</button><button id="interrupt">Interrupt reply</button><button id="clear">Clear desk history</button></div>
-<small>Mic off until you start. Then talk naturally; it listens again after Ryan replies. Leaving this page stops the mic.</small>
+<small>Mic off until you start. Then talk naturally; it listens again after JINX replies. Leaving this page stops the mic.</small>
 <div id="log" role="log" aria-live="polite"></div>
-<form id="say"><label for="typed">Or type to Ryan</label><br><textarea id="typed" rows="2" maxlength="6000" required></textarea><br><button>Send</button></form></section></main>
+<form id="say"><label for="typed">Or type to JINX</label><br><textarea id="typed" rows="2" maxlength="6000" required></textarea><br><button>Send</button></form></section></main>
 <script>
 'use strict';
 const $=x=>document.getElementById(x);
 let key='', stream=null, context=null, analyser=null, loop=0, recording=null, chunks=[], start=0,lastSound=0, voiceGen=0,busy=false, playback=null, playbackUrl=null;
 function state(text){ $('state').textContent=text; }
-function append(role,text){const p=document.createElement('p');p.textContent=(role==='user'?'You':'Ryan')+': '+text;$('log').append(p);$('log').scrollTop=$('log').scrollHeight;}
+function append(role,text){const p=document.createElement('p');p.textContent=(role==='user'?'You':'JINX')+': '+text;$('log').append(p);$('log').scrollTop=$('log').scrollHeight;}
 async function call(path,body,timeout=45000){
  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),timeout);
  const options={cache:'no-store',headers:{'Authorization':'Bearer '+key},signal:ctl.signal};
@@ -62,11 +62,11 @@ async function sound(b64,gen){
  try{await new Promise(resolve=>{player.onended=resolve;player.onerror=resolve;player.play().catch(resolve);});}finally{if(playback===player)silence();}
 }
 async function turn(text,listen=false,gen=voiceGen){
- append('user',text);state('Ryan is thinking…');
+ append('user',text);state('JINX is thinking…');
  const request={id:crypto.randomUUID(),text,listen};
  const r=await recovering('/turn',request,85000,gen);append('assistant',r.text);
  if(listen&&r.audio)await sound(r.audio,gen);
- else if(listen)state('Orus audio unavailable. The reply is in captions.');
+ else if(listen)state('JINX’s exact voice isn’t connected. The reply is in captions.');
 }
 $('say').onsubmit=async ev=>{
  ev.preventDefault();if(busy)return;

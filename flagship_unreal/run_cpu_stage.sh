@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-UE="${UE:-$HOME/UnrealEngine/5.9.0/EngineInstall/Engine/Binaries/Linux/UnrealEditor}"
-test -x "$UE"
+if [[ -z "${UE:-}" ]]; then
+  UE="$(python3 "$ROOT/../flagship_hybrid_preflight.py" --unreal-editor)"
+fi
+test -f "$UE" && test -x "$UE"
 mkdir -p "$ROOT/Saved/FlagshipReceipts"
 for stage in create_test_stage create_motion_sequence; do
   log="$ROOT/Saved/FlagshipReceipts/$stage.log"

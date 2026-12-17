@@ -8,9 +8,36 @@ import shutil
 import subprocess
 import tempfile
 
+UNREAL_VERSION = "5.9.0"
+LIGHTNING_STUDIO = Path("/teamspace/studios/this_studio")
+UNREAL_EDITOR_RELATIVE = Path("Engine/Binaries/Linux/UnrealEditor")
+
+
+def resolve_unreal_editor(*, home=None, studio_root=LIGHTNING_STUDIO, environ=None):
+    """Discover an executable without switching compute or starting the editor."""
+    env = os.environ if environ is None else environ
+    if "UNREAL_ROOT" in env:
+        value = env["UNREAL_ROOT"].strip()
+        roots = [Path(value).expanduser()] if value else []
+    else:
+        home = Path.home() if home is None else Path(home)
+        roots = [Path(studio_root) / "UnrealEngine" / UNREAL_VERSION,
+                 home / "UnrealEngine" / UNREAL_VERSION]
+    for root in roots:
+        if not root.is_absolute():
+            continue
+        candidates = [root / "EngineInstall" / UNREAL_EDITOR_RELATIVE,
+                      root / UNREAL_EDITOR_RELATIVE]
+        if "UNREAL_ROOT" in env:
+            candidates.extend(sorted(root.glob("*/Engine/Binaries/Linux/UnrealEditor")))
+        for candidate in dict.fromkeys(candidates):
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return candidate
+    return None
+
+
 def preflight():
-    root = Path(os.environ.get("UNREAL_ROOT", str(Path.home() / "UnrealEngine/5.9.0")))
-    editor = next((p for p in root.glob("**/Engine/Binaries/Linux/UnrealEditor") if os.access(p, os.X_OK)), None)
+    editor = resolve_unreal_editor()
     return {"unreal_editor": str(editor) if editor else None,
             "tools": {n: shutil.which(n) for n in ("blender", "usdcat", "ffmpeg", "ffprobe", "vulkaninfo", "nvidia-smi")},
             "gpu_runtime_verified": False, "paid_compute_authorized": False}
@@ -38,7 +65,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--media")
     parser.add_argument("--receipt")
+    parser.add_argument("--unreal-editor", action="store_true", help="Print the executable for the CPU stage launcher")
     args = parser.parse_args()
+    if args.unreal_editor:
+        if args.media or args.receipt:
+            parser.error("--unreal-editor cannot be combined with media verification")
+        editor = resolve_unreal_editor()
+        if editor is None:
+            parser.error("UnrealEditor not found; set UNREAL_ROOT or pass UE to the stage launcher")
+        print(editor)
+        raise SystemExit(0)
     if bool(args.media) != bool(args.receipt):
         parser.error("Provide both --media and --receipt")
     print(json.dumps(receipt(args.media, args.receipt) if args.media else preflight(), indent=2))

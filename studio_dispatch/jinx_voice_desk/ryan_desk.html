@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ryan at your desk · JINX</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#100d19;color:#f9f5ff}main{max-width:760px;margin:4vh auto;padding:20px}small{color:#c6b1e8}h1{margin:.4em 0}button,input,textarea{font:inherit;background:#252035;color:inherit;border:1px solid #765a9d;border-radius:10px;padding:10px}button:focus-visible{outline:2px solid #e4ccff}textarea{width:95%}#log{height:37vh;overflow:auto;border-inline-start:2px solid #6d50aa;padding-inline-start:12px;margin:16px 0;white-space:pre-wrap}p{line-height:1.45;overflow-wrap:anywhere}.row{display:flex;gap:9px;flex-wrap:wrap;margin:.6em 0}
+</style>
+<main><small>CrUsH-3D / PRIVATE FOUNDER DESK</small><h1>Ryan · JINX</h1>
+<p id="state" role="status">Unlock your private desk to begin.</p>
+<form id="unlock"><label>Founder access code <input id="token" type="password" autocomplete="off" required></label> <button>Unlock</button></form>
+<section id="desk" hidden><div class="row"><button id="mic">Start continuous talk</button><button id="interrupt">Interrupt reply</button><button id="clear">Clear desk history</button></div>
+<small>Mic off until you start. Then talk naturally; it listens again after Ryan replies. Leaving this page stops the mic.</small>
+<div id="log" role="log" aria-live="polite"></div>
+<form id="say"><label for="typed">Or type to Ryan</label><br><textarea id="typed" rows="2" maxlength="6000" required></textarea><br><button>Send</button></form></section></main>
+<script>
+'use strict';
+const $=x=>document.getElementById(x);
+let key='', stream=null, context=null, analyser=null, loop=0, recording=null, chunks=[], start=0,lastSound=0, voiceGen=0,busy=false, playback=null, playbackUrl=null;
+function state(text){ $('state').textContent=text; }
+function append(role,text){const p=document.createElement('p');p.textContent=(role==='user'?'You':'Ryan')+': '+text;$('log').append(p);$('log').scrollTop=$('log').scrollHeight;}
+async function call(path,body,timeout=45000){
+ const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),timeout);
+ const options={cache:'no-store',headers:{'Authorization':'Bearer '+key},signal:ctl.signal};
+ if(body!==undefined){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(body);}
+ try{
+  let r;try{r=await fetch(path,options);}catch(cause){throw Object.assign(Error('DESK_CONNECTION_LOST'),{retryable:true,cause});}
+  let j;try{j=await r.json();}catch(cause){throw Object.assign(Error('DESK_CONNECTION_LOST'),{retryable:[502,503,504].includes(r.status)||r.ok,cause});}
+  if(!r.ok)throw Object.assign(Error(j.error||'request failed'),{retryable:[502,503,504].includes(r.status)&&!['OPENAI_NOT_CONNECTED','MIC_TRANSCRIPTION_NOT_CONNECTED'].includes(j.error)});
+  return j;
+ }finally{clearTimeout(timer);}
+}
+async function recovering(path,body,timeout,gen){
+ const delays=[800,2000,5000];
+ for(let i=0;;i++){
+  if(gen!==voiceGen||document.hidden)throw Error('DESK_RECONNECT_PAUSED');
+  try{return await call(path,body,timeout);}catch(e){
+   if(!e.retryable||i===delays.length)throw e;
+   state('Connection interrupted. Reconnecting to this same conversation…');
+   await new Promise(resolve=>setTimeout(resolve,delays[i]));
+  }
+ }
+}
+function friendly(e){
+ const labels={DESK_CONNECTION_LOST:'The connection is still down. Your completed conversation is saved.',DESK_RECONNECT_PAUSED:'Reconnect paused. Your completed conversation is saved.',OPENAI_NOT_CONNECTED:'OpenAI isn’t connected to this desk yet.',MIC_TRANSCRIPTION_NOT_CONNECTED:'Microphone transcription isn’t connected. You can still type when OpenAI is available.',FOUNDER_SIGN_IN_REQUIRED:'That access code didn’t unlock this desk.',PROVIDER_UNAVAILABLE:'The connection didn’t answer. Please try again.'};
+ return labels[e.message]||e.message||'The connection didn’t answer.';
+}
+$('unlock').onsubmit=async ev=>{
+ ev.preventDefault();key=$('token').value.trim();
+ try{
+  const r=await call('/status'), h=await call('/history');$('token').value='';$('unlock').hidden=true;$('desk').hidden=false;
+  $('log').replaceChildren();for(const [role,text] of h.history)append(role,text);
+  $('mic').disabled=!r.openai_configured;state(r.openai_configured?'Private desk unlocked.':'Desk unlocked, but the OpenAI conversation isn’t connected yet.');
+ }catch(e){key='';state(friendly(e));}
+};
+function silence(){
+ if(playback){playback.pause();playback=null;}
+ if(playbackUrl){URL.revokeObjectURL(playbackUrl);playbackUrl=null;}
+}
+$('interrupt').onclick=()=>{if(playback){const sound=playback;silence();sound.dispatchEvent(new Event('ended'));}};
+async function sound(b64,gen){
+ if(!b64||gen!==voiceGen||!stream)return;
+ const bytes=Uint8Array.from(atob(b64),x=>x.charCodeAt(0));
+ playbackUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));playback=new Audio(playbackUrl);
+ const player=playback;
+ try{await new Promise(resolve=>{player.onended=resolve;player.onerror=resolve;player.play().catch(resolve);});}finally{if(playback===player)silence();}
+}
+async function turn(text,listen=false,gen=voiceGen){
+ append('user',text);state('Ryan is thinking…');
+ const request={id:crypto.randomUUID(),text,listen};
+ const r=await recovering('/turn',request,85000,gen);append('assistant',r.text);
+ if(listen&&r.audio)await sound(r.audio,gen);
+ else if(listen)state('Orus audio unavailable. The reply is in captions.');
+}
+$('say').onsubmit=async ev=>{
+ ev.preventDefault();if(busy)return;
+ const t=$('typed').value.trim();if(!t)return;$('typed').value='';busy=true;
+ try{await turn(t,!!stream);if(stream)state('Listening again…');else state('Private desk unlocked.');}catch(e){$('typed').value=t;state(friendly(e));}finally{busy=false;}
+};
+function bytes64(bytes){let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s);}
+function beginUtterance(now){
+ const types=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'];
+ const type=types.find(t=>MediaRecorder.isTypeSupported(t));const gen=voiceGen;
+ const recorder=new MediaRecorder(stream,type?{mimeType:type}:undefined);
+ recording=recorder;chunks=[];start=now;lastSound=now;
+ const list=chunks;recorder.ondataavailable=e=>list.push(e.data);
+ recorder.onstop=async()=>{
+  if(gen!==voiceGen||!stream){if(recording===recorder)recording=null;return;}
+  busy=true;
+  try{
+   const mime=recorder.mimeType||'';const fmt=mime.includes('mp4')?'mp4':mime.includes('ogg')?'ogg':'webm';
+   const pcm=new Uint8Array(await new Blob(list).arrayBuffer());if(pcm.length<1000)return;
+   const r=await recovering('/transcribe',{audio:bytes64(pcm),format:fmt},45000,gen);
+   if(gen!==voiceGen||!stream)return;
+   if(r.text.trim()){
+    try{await turn(r.text,true,gen);}catch(e){if(gen===voiceGen&&!document.hidden)$('typed').value=r.text;throw e;}
+   }
+  }catch(e){if(gen===voiceGen){stopMic(false);state(friendly(e));}}
+  finally{busy=false;if(recording===recorder)recording=null;if(stream&&gen===voiceGen)state('Listening again…');}
+ };
+ recorder.start();state('Listening to this turn…');
+}
+function tick(now){
+ if(!stream)return;loop=requestAnimationFrame(tick);if(busy||playback)return;
+ const b=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(b);let sum=0;for(const v of b)sum+=v*v;
+ const voiced=Math.sqrt(sum/b.length)>.023;
+ if(!recording&&voiced){try{beginUtterance(now);}catch(e){if(gen===voiceGen){stopMic(false);state(friendly(e));}}}
+ else if(recording&&recording.state==='recording'){
+  if(voiced)lastSound=now;
+  if((now-lastSound>950&&now-start>550)||now-start>18000)recording.stop();
+ }
+}
+function stopMic(resetStatus=true){
+ voiceGen++;cancelAnimationFrame(loop);
+ if(playback){const audio=playback;silence();audio.dispatchEvent(new Event('ended'));}
+ if(recording&&recording.state==='recording')recording.stop();recording=null;
+ if(stream)for(const t of stream.getTracks())t.stop();stream=null;
+ if(context)context.close().catch(()=>{});context=null;
+ $('mic').textContent='Start continuous talk';if(resetStatus)state('Microphone off. You can still type.');
+}
+$('mic').onclick=async()=>{
+ if(stream){stopMic();return;}
+ try{
+  voiceGen++;stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+  context=new AudioContext();await context.resume();analyser=context.createAnalyser();context.createMediaStreamSource(stream).connect(analyser);
+  $('mic').textContent='Stop talk / mic off';state('Listening… talk whenever you’re ready.');loop=requestAnimationFrame(tick);
+ }catch(e){stopMic(false);state('Could not start microphone: '+friendly(e));}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)stopMic();});
+addEventListener('pagehide',()=>stopMic(false));
+$('clear').onclick=async()=>{if(!busy&&confirm('Clear this private desk’s saved conversation?')){try{await call('/clear',{confirm:true});$('log').replaceChildren();state('Desk conversation cleared.');}catch(e){state(friendly(e));}}};
+</script></html>

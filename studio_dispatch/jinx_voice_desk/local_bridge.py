@@ -32,7 +32,15 @@ def remembered_phrase(text):
 def recall_requested(text):
  return bool(re.search(r"\b(?:what (?:was|is) (?:the|that) (?:studio )?(?:word|phrase)(?: i (?:just )?asked you to remember)?|what (?:word|phrase) did i (?:just )?(?:ask you to remember|give you|say|tell you to remember)|what did i (?:just )?(?:ask|tell) you to remember|recall (?:the|my) (?:studio )?(?:word|phrase))\b",text,re.I))
 
+def original_chat_url(path=None):
+ try:
+  raw=(path or (R/'private'/'original-chat.url')).read_text().strip()
+ except OSError:
+  return None
+ return raw if re.fullmatch(r'https://chatgpt\.com/c/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',raw) else None
+
 class LocalDesk(b.Desk):
+ original_chat_url=staticmethod(original_chat_url)
  optional_orus=staticmethod(orus_provider.render)
  optional_orus_ready=staticmethod(orus_provider.ready)
  def __init__(self,db,model=ask,speaker=speak):

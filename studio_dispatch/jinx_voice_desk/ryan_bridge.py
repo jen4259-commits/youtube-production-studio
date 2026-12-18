@@ -153,7 +153,7 @@ def make_server(desk,token,port=0):
    if self.path=='/' and self.headers.get('Host')==f'127.0.0.1:{self.server.server_port}':return self.send(200,(ROOT/'ryan_desk.html').read_bytes(),'text/html; charset=utf-8')
    if not self.allowed():return self.send(401,{'error':'FOUNDER_SIGN_IN_REQUIRED'})
    if self.path=='/history':return self.send(200,{'history':desk.history()})
-   if self.path=='/status':return self.send(200,{'openai_configured':bool(os.environ.get('STUDIO_OPENAI_API_KEY') and os.environ.get('STUDIO_OPENAI_MODEL')),'local_configured':os.environ.get('STUDIO_JINX_LOCAL_READY')=='1','orus_master_verified':proof_voice(),'optional_orus_ready':bool(getattr(desk,'optional_orus_ready',lambda:False)()),'live_floor_control':False})
+   if self.path=='/status':return self.send(200,{'openai_configured':bool(os.environ.get('STUDIO_OPENAI_API_KEY') and os.environ.get('STUDIO_OPENAI_MODEL')),'local_configured':os.environ.get('STUDIO_JINX_LOCAL_READY')=='1','orus_master_verified':proof_voice(),'optional_orus_ready':bool(getattr(desk,'optional_orus_ready',lambda:False)()),'original_chat_url':getattr(desk,'original_chat_url',lambda:None)(),'live_floor_control':False})
    return self.send(404,{'error':'NOT_FOUND'})
   def do_POST(self):
    if not self.allowed():return self.send(401,{'error':'FOUNDER_SIGN_IN_REQUIRED'})

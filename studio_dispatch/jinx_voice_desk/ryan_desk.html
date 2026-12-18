@@ -6,6 +6,7 @@
 <p id="state" role="status">Unlock your private desk to begin.</p>
 <form id="unlock"><label>Founder access code <input id="token" type="password" autocomplete="off" required></label> <button>Unlock</button></form>
 <section id="desk" hidden><div class="row"><button id="mic">Start continuous talk</button><button id="interrupt">Interrupt reply</button><button id="replay" disabled>Play last reply</button><button id="clear">Clear desk history</button></div>
+<p id="original-jinx" hidden><a id="original-jinx-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" style="color:#e4ccff">Open original JINX chat</a><br><small>Continues in ChatGPT. The local desk has its own separate memory.</small></p>
 <small>Mic off until you start. Then talk naturally; it listens again after JINX replies. Leaving this page stops the mic.</small>
 <p id="voice-choice" hidden><label><input type="checkbox" id="orus"> Use Orus for this session</label><br><small>Only for non-private conversations. Sends new spoken reply text to Google’s free service, which may use it to improve its products. Not the original ChatGPT voice. Off when you reload or leave this tab.</small></p>
 <p id="voice-note" aria-live="polite"></p>
@@ -53,6 +54,9 @@ $('unlock').onsubmit=async ev=>{
   const r=await call('/status'), h=await call('/history');$('token').value='';$('unlock').hidden=true;$('desk').hidden=false;
   $('log').replaceChildren();for(const [role,text] of h.history)append(role,text);
   $('orus').checked=false;$('voice-choice').hidden=!r.optional_orus_ready;
+  if(typeof r.original_chat_url==='string'&&/^https:\/\/chatgpt\.com\/c\/[a-f0-9-]{36}$/.test(r.original_chat_url)){
+   $('original-jinx-link').href=r.original_chat_url;$('original-jinx').hidden=false;
+  }
   const ready=r.local_configured||r.openai_configured; $('mic').disabled=!ready;state(r.local_configured?'Private local desk unlocked · Piper test voice':ready?'Private desk unlocked.':'Desk unlocked, but conversation isn’t connected yet.');
  }catch(e){key='';state(friendly(e));}
 };

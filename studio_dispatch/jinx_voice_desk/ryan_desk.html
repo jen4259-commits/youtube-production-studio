@@ -7,10 +7,13 @@
 <form id="unlock"><label>Founder access code <input id="token" type="password" autocomplete="off" required></label> <button>Unlock</button></form>
 <section id="desk" hidden><div class="row"><button id="mic">Start continuous talk</button><button id="interrupt">Interrupt reply</button><button id="clear">Clear desk history</button></div>
 <small>Mic off until you start. Then talk naturally; it listens again after JINX replies. Leaving this page stops the mic.</small>
+<p id="voice-choice" hidden><label><input type="checkbox" id="orus"> Use Orus for this session</label><br><small>Only for non-private conversations. Sends new spoken reply text to Google’s free service, which may use it to improve its products. Not the original ChatGPT voice. Off when you reload or leave this tab.</small></p>
+<p id="voice-note" aria-live="polite"></p>
 <div id="log" role="log" aria-live="polite"></div>
 <form id="say"><label for="typed">Or type to JINX</label><br><textarea id="typed" rows="2" maxlength="6000" required></textarea><br><button>Send</button></form></section></main>
 <script>
 'use strict';
+document.addEventListener('visibilitychange',()=>{if(document.hidden)document.getElementById('orus').checked=false;});
 const $=x=>document.getElementById(x);
 let key='', stream=null, context=null, analyser=null, loop=0, recording=null, chunks=[], start=0,lastSound=0, voiceGen=0,busy=false, playback=null, playbackUrl=null;
 function state(text){ $('state').textContent=text; }
@@ -30,7 +33,10 @@ async function recovering(path,body,timeout,gen){
  const delays=[800,2000,5000];
  for(let i=0;;i++){
   if(gen!==voiceGen||document.hidden)throw Error('DESK_RECONNECT_PAUSED');
-  try{return await call(path,body,timeout);}catch(e){
+  try{
+   if(body.voice_mode==='orus'&&!$('orus').checked)throw Error('DESK_RECONNECT_PAUSED');
+   return await call(path,body,timeout);
+  }catch(e){
    if(!e.retryable||i===delays.length)throw e;
    state('Connection interrupted. Reconnecting to this same conversation…');
    await new Promise(resolve=>setTimeout(resolve,delays[i]));
@@ -46,6 +52,7 @@ $('unlock').onsubmit=async ev=>{
  try{
   const r=await call('/status'), h=await call('/history');$('token').value='';$('unlock').hidden=true;$('desk').hidden=false;
   $('log').replaceChildren();for(const [role,text] of h.history)append(role,text);
+  $('orus').checked=false;$('voice-choice').hidden=!r.optional_orus_ready;
   const ready=r.local_configured||r.openai_configured; $('mic').disabled=!ready;state(r.local_configured?'Private local desk unlocked · Piper test voice':ready?'Private desk unlocked.':'Desk unlocked, but conversation isn’t connected yet.');
  }catch(e){key='';state(friendly(e));}
 };
@@ -63,10 +70,14 @@ async function sound(b64,gen){
 }
 async function turn(text,listen=false,gen=voiceGen){
  append('user',text);state('JINX is thinking…');
+ const wantsOrus=listen&&!$('voice-choice').hidden&&$('orus').checked;
  const request={id:crypto.randomUUID(),text,listen};
+ if(wantsOrus)request.voice_mode='orus';
+ $('voice-note').textContent='';
  const r=await recovering('/turn',request,85000,gen);append('assistant',r.text);
- if(listen&&r.audio)await sound(r.audio,gen);
- else if(listen)state('JINX’s exact voice isn’t connected. The reply is in captions.');
+ if(wantsOrus&&!r.audio)$('voice-note').textContent='Orus didn’t answer. This reply is in captions. Switch Orus off to return to local audio.';
+ if(listen&&r.audio&&(!wantsOrus||$('orus').checked))await sound(r.audio,gen);
+ else if(listen&&!wantsOrus)state('No audio returned. The reply is in captions.');
 }
 $('say').onsubmit=async ev=>{
  ev.preventDefault();if(busy)return;

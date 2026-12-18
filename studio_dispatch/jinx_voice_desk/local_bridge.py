@@ -1,4 +1,5 @@
 import ryan_bridge as b
+import optional_orus as orus_provider
 import subprocess, os, io, base64, json, secrets, re
 from pathlib import Path
 import numpy as np
@@ -28,6 +29,8 @@ def recall_requested(text):
  return bool(re.search(r"\b(?:what (?:was|is) (?:the|that) (?:studio )?(?:word|phrase)(?: i (?:just )?asked you to remember)?|what (?:word|phrase) did i (?:just )?(?:ask you to remember|give you|say|tell you to remember)|what did i (?:just )?(?:ask|tell) you to remember|recall (?:the|my) (?:studio )?(?:word|phrase))\b",text,re.I))
 
 class LocalDesk(b.Desk):
+ optional_orus=staticmethod(orus_provider.render)
+ optional_orus_ready=staticmethod(orus_provider.ready)
  def __init__(self,db,model=ask,speaker=speak):
   self.local_model=model
   super().__init__(db,self.answer,speaker)

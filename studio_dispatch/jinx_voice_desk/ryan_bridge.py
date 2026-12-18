@@ -114,7 +114,7 @@ class Desk:
   with self.conn() as c:
    rows=c.execute('SELECT question,reply FROM turns ORDER BY sent DESC LIMIT 42').fetchall()[::-1]
   return [(role,t) for q,a in rows for role,t in [('user',q),('assistant',a)]]
- def turn(self,token,question,listen=False):
+ def turn(self,token,question,listen=False,voice_mode=None):
   if not(re.fullmatch(r'[a-zA-Z0-9-]{8,64}',token or '') and type(question) is str and 1<=len(question.strip())<=6000):raise ValueError('invalid_turn')
   with self.lock:
    with self.conn() as c: old=c.execute('SELECT question,reply,trace FROM turns WHERE id=?',(token,)).fetchone()
@@ -125,7 +125,11 @@ class Desk:
     reply,trace=self.model(self.history()+[('user',question)])
     with self.conn() as c:c.execute('INSERT INTO turns VALUES(?,?,?,?,?)',(token,question,reply,json.dumps(trace),time.time()))
   result={'ok':True,'text':reply,'tools':trace,'voice_status':'TEXT_ONLY'}
-  if listen and not old:result.update(self.speak(reply))
+  if listen and not old:
+   if voice_mode=='orus':
+    renderer=getattr(self,'optional_orus',None)
+    result.update(renderer(reply) if renderer else {'voice_status':'ORUS_UNAVAILABLE_CAPTIONS'})
+   else:result.update(self.speak(reply))
   return result
  def clear(self):
   with self.lock,self.conn() as c:
@@ -149,7 +153,7 @@ def make_server(desk,token,port=0):
    if self.path=='/' and self.headers.get('Host')==f'127.0.0.1:{self.server.server_port}':return self.send(200,(ROOT/'ryan_desk.html').read_bytes(),'text/html; charset=utf-8')
    if not self.allowed():return self.send(401,{'error':'FOUNDER_SIGN_IN_REQUIRED'})
    if self.path=='/history':return self.send(200,{'history':desk.history()})
-   if self.path=='/status':return self.send(200,{'openai_configured':bool(os.environ.get('STUDIO_OPENAI_API_KEY') and os.environ.get('STUDIO_OPENAI_MODEL')),'local_configured':os.environ.get('STUDIO_JINX_LOCAL_READY')=='1','orus_master_verified':proof_voice(),'live_floor_control':False})
+   if self.path=='/status':return self.send(200,{'openai_configured':bool(os.environ.get('STUDIO_OPENAI_API_KEY') and os.environ.get('STUDIO_OPENAI_MODEL')),'local_configured':os.environ.get('STUDIO_JINX_LOCAL_READY')=='1','orus_master_verified':proof_voice(),'optional_orus_ready':bool(getattr(desk,'optional_orus_ready',lambda:False)()),'live_floor_control':False})
    return self.send(404,{'error':'NOT_FOUND'})
   def do_POST(self):
    if not self.allowed():return self.send(401,{'error':'FOUNDER_SIGN_IN_REQUIRED'})
@@ -158,7 +162,7 @@ def make_server(desk,token,port=0):
     if not 1<=size<=11_000_000:raise ValueError('invalid_payload_size')
     d=json.loads(self.rfile.read(size))
     if self.path=='/transcribe':return self.send(200,{'text':transcribe(base64.b64decode(d.get('audio',''),validate=True),d.get('format'))})
-    if self.path=='/turn':return self.send(200,desk.turn(d.get('id'),d.get('text'),d.get('listen') is True))
+    if self.path=='/turn':return self.send(200,desk.turn(d.get('id'),d.get('text'),d.get('listen') is True,d.get('voice_mode')))
     if self.path=='/clear' and d.get('confirm') is True:desk.clear();return self.send(200,{'ok':True})
     return self.send(404,{'error':'NOT_FOUND'})
    except (ValueError,TypeError):return self.send(400,{'error':'INVALID_INPUT'})

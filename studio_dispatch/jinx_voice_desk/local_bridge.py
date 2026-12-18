@@ -6,9 +6,13 @@ import numpy as np
 from faster_whisper import WhisperModel
 R=Path(__file__).resolve().parent.parent
 m=WhisperModel('tiny.en',device='cpu',compute_type='int8',download_root=str(R/'whisper-models'),local_files_only=True)
+def quick_context(history, previous_turn):
+ # Grow a short window for six turns before sliding it, keeping a stable
+ # prompt prefix for Ollama. At least ten prior exchanges are retained.
+ return history[-(21+2*(previous_turn%6)):]
 def ask(history):
- messages=[{'role':'system','content':b.PLAN+' Campus motto: Dream big, and then you are home. PIC means Partners in CrUsH. You are a separate local AI. This runtime has no calendar, contacts, browsing, or live studio controls. Never claim that you checked a schedule or know a personal acquaintance. Say plainly when you cannot verify something.'}]+[{'role':r,'content':t} for r,t in history[-20:]]
- x=b.network('http://127.0.0.1:11434/api/chat',{'Content-Type':'application/json'},json.dumps({'model':'qwen2.5:1.5b','messages':messages,'stream':False,'options':{'num_predict':180}}).encode(),timeout=120)
+ messages=[{'role':'system','content':b.PLAN+' Campus motto: Dream big, and then you are home. PIC means Partners in CrUsH. You are a separate local AI. This runtime has no calendar, contacts, browsing, or live studio controls. Never claim that you checked a schedule or know a personal acquaintance. Say plainly when you cannot verify something. In creative back-and-forth, lead with one concrete idea in two short sentences unless asked for more detail.'}]+[{'role':r,'content':t} for r,t in history]
+ x=b.network('http://127.0.0.1:11434/api/chat',{'Content-Type':'application/json'},json.dumps({'model':'qwen2.5:1.5b','messages':messages,'stream':False,'keep_alive':'10m','options':{'num_predict':180}}).encode(),timeout=120)
  return x['message']['content'],[]
 def speak(t):
  env=dict(os.environ,PYTHONPATH=str(R/'piper'))
@@ -44,6 +48,11 @@ class LocalDesk(b.Desk):
     for (q,) in c.execute("SELECT question FROM turns WHERE lower(ltrim(question)) LIKE 'remember %' ORDER BY rowid DESC"):
      if word:=remembered_phrase(q): return f"The word you asked me to remember was {word}.",[]
    return "I don't have a saved word from you yet.",[]
+  if self.local_model is ask:
+   from contextlib import closing
+   with closing(self.conn()) as c:
+    previous_turn=c.execute('SELECT coalesce(max(rowid),0) FROM turns').fetchone()[0]
+   return self.local_model(quick_context(history,previous_turn))
   return self.local_model(history)
 
 b.transcribe=transcribe

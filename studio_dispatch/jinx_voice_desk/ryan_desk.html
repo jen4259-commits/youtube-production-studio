@@ -131,7 +131,7 @@ function tick(now){
  if(!recording&&voiced){try{beginUtterance(now);}catch(e){stopMic(false);state(friendly(e));}}
  else if(recording&&recording.state==='recording'){
   if(voiced)lastSound=now;
-  if((now-lastSound>950&&now-start>550)||now-start>18000)recording.stop();
+  if((now-lastSound>800&&now-start>550)||now-start>18000)recording.stop();
  }
 }
 function stopMic(resetStatus=true){

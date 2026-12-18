@@ -5,7 +5,7 @@
 <main><small>CrUsH-3D / PRIVATE FOUNDER DESK</small><h1>Ryan · JINX</h1>
 <p id="state" role="status">Unlock your private desk to begin.</p>
 <form id="unlock"><label>Founder access code <input id="token" type="password" autocomplete="off" required></label> <button>Unlock</button></form>
-<section id="desk" hidden><div class="row"><button id="mic">Start continuous talk</button><button id="interrupt">Interrupt reply</button><button id="clear">Clear desk history</button></div>
+<section id="desk" hidden><div class="row"><button id="mic">Start continuous talk</button><button id="interrupt">Interrupt reply</button><button id="replay" disabled>Play last reply</button><button id="clear">Clear desk history</button></div>
 <small>Mic off until you start. Then talk naturally; it listens again after JINX replies. Leaving this page stops the mic.</small>
 <p id="voice-choice" hidden><label><input type="checkbox" id="orus"> Use Orus for this session</label><br><small>Only for non-private conversations. Sends new spoken reply text to Google’s free service, which may use it to improve its products. Not the original ChatGPT voice. Off when you reload or leave this tab.</small></p>
 <p id="voice-note" aria-live="polite"></p>
@@ -15,7 +15,7 @@
 'use strict';
 document.addEventListener('visibilitychange',()=>{if(document.hidden)document.getElementById('orus').checked=false;});
 const $=x=>document.getElementById(x);
-let key='', stream=null, context=null, analyser=null, loop=0, recording=null, chunks=[], start=0,lastSound=0, voiceGen=0,busy=false, playback=null, playbackUrl=null;
+let key='', stream=null, context=null, analyser=null, loop=0, recording=null, chunks=[], start=0,lastSound=0, voiceGen=0,busy=false, playback=null, playbackUrl=null,lastAudio=null;
 function state(text){ $('state').textContent=text; }
 function append(role,text){const p=document.createElement('p');p.textContent=(role==='user'?'You':'JINX')+': '+text;$('log').append(p);$('log').scrollTop=$('log').scrollHeight;}
 async function call(path,body,timeout=45000){
@@ -61,20 +61,37 @@ function silence(){
  if(playbackUrl){URL.revokeObjectURL(playbackUrl);playbackUrl=null;}
 }
 $('interrupt').onclick=()=>{if(playback){const sound=playback;silence();sound.dispatchEvent(new Event('ended'));}};
-async function sound(b64,gen){
- if(!b64||gen!==voiceGen||!stream)return;
+$('replay').onclick=()=>{
+ if(lastAudio&&!busy&&!playback)void sound(lastAudio,voiceGen,true);
+};
+async function sound(b64,gen,manual=false){
+ if(!b64||gen!==voiceGen||document.hidden||(!manual&&!stream))return;
  const bytes=Uint8Array.from(atob(b64),x=>x.charCodeAt(0));
  playbackUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));playback=new Audio(playbackUrl);
  const player=playback;
- try{await new Promise(resolve=>{player.onended=resolve;player.onerror=resolve;player.play().catch(resolve);});}finally{if(playback===player)silence();}
+ try{
+  if(manual)$('voice-note').textContent='';
+  await new Promise((resolve,reject)=>{
+   player.onended=resolve;
+   player.onerror=()=>reject(Error('audio'));
+   player.play().catch(reject);
+  });
+ }catch(e){
+  if(playback===player&&!document.hidden)$('voice-note').textContent='Sound didn’t start. Use Play last reply or read the caption.';
+ }finally{if(playback===player)silence();}
 }
 async function turn(text,listen=false,gen=voiceGen){
  append('user',text);state('JINX is thinking…');
+ lastAudio=null;$('replay').disabled=true;
  const wantsOrus=listen&&!$('voice-choice').hidden&&$('orus').checked;
  const request={id:crypto.randomUUID(),text,listen};
  if(wantsOrus)request.voice_mode='orus';
  $('voice-note').textContent='';
- const r=await recovering('/turn',request,85000,gen);append('assistant',r.text);
+ const slow=setTimeout(()=>{if(gen===voiceGen&&!document.hidden)state('Still working on your reply…');},8000);
+ let r;
+ try{r=await recovering('/turn',request,85000,gen);}finally{clearTimeout(slow);}
+ append('assistant',r.text);
+ if(listen&&r.audio){lastAudio=r.audio;$('replay').disabled=false;}
  if(wantsOrus&&!r.audio)$('voice-note').textContent='Orus didn’t answer. This reply is in captions. Switch Orus off to return to local audio.';
  if(listen&&r.audio&&(!wantsOrus||$('orus').checked))await sound(r.audio,gen);
  else if(listen&&!wantsOrus)state('No audio returned. The reply is in captions.');
@@ -111,7 +128,7 @@ function tick(now){
  if(!stream)return;loop=requestAnimationFrame(tick);if(busy||playback)return;
  const b=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(b);let sum=0;for(const v of b)sum+=v*v;
  const voiced=Math.sqrt(sum/b.length)>.023;
- if(!recording&&voiced){try{beginUtterance(now);}catch(e){if(gen===voiceGen){stopMic(false);state(friendly(e));}}}
+ if(!recording&&voiced){try{beginUtterance(now);}catch(e){stopMic(false);state(friendly(e));}}
  else if(recording&&recording.state==='recording'){
   if(voiced)lastSound=now;
   if((now-lastSound>950&&now-start>550)||now-start>18000)recording.stop();
@@ -135,5 +152,5 @@ $('mic').onclick=async()=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)stopMic();});
 addEventListener('pagehide',()=>stopMic(false));
-$('clear').onclick=async()=>{if(!busy&&confirm('Clear this private desk’s saved conversation?')){try{await call('/clear',{confirm:true});$('log').replaceChildren();state('Desk conversation cleared.');}catch(e){state(friendly(e));}}};
+$('clear').onclick=async()=>{if(!busy&&confirm('Clear this private desk’s saved conversation?')){try{await call('/clear',{confirm:true});lastAudio=null;$('replay').disabled=true;$('log').replaceChildren();state('Desk conversation cleared.');}catch(e){state(friendly(e));}}};
 </script></html>

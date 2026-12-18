@@ -1,0 +1,64 @@
+{
+  "assignment_id": "20261216-PARALLEL-018-1",
+  "executed_utc": "2026-12-16T05:37:31.163837+00:00",
+  "branch": "feature/noctis-worldbuilder-015",
+  "reused_components": [
+    "crushd_operations_queue.Queue",
+    "netflix_studio_engine/EP01_COONES_PROGRAMMATIC_PLAN.json",
+    "RYAN_APPROVED_VOICE_MASTER.wav (Orus Lock)"
+  ],
+  "job_id": "12664679c1932909016c6aca827b13d53dade5abe1980657c6936a8b09bce206",
+  "queue_journal": [
+    {
+      "seq": 1,
+      "at": 1797399444.6074395,
+      "job": "12664679c1932909016c6aca827b13d53dade5abe1980657c6936a8b09bce206",
+      "action": "queued"
+    },
+    {
+      "seq": 2,
+      "at": 1797399444.6112087,
+      "job": "12664679c1932909016c6aca827b13d53dade5abe1980657c6936a8b09bce206",
+      "action": "claimed"
+    },
+    {
+      "seq": 3,
+      "at": 1797399451.156266,
+      "job": "12664679c1932909016c6aca827b13d53dade5abe1980657c6936a8b09bce206",
+      "action": "complete"
+    }
+  ],
+  "queue_status": {
+    "paused": false,
+    "jobs": [
+      {
+        "id": "12664679c1932909016c6aca827b13d53dade5abe1980657c6936a8b09bce206",
+        "kind": "private_finishing",
+        "state": "complete",
+        "priority": 90,
+        "attempts": 1,
+        "result": "{\"audio_codec\": \"aac\", \"duration_sec\": 19.459, \"episode_id\": \"EP01_COONES\", \"output_bytes\": 508796, \"output_file\": \"EP01_COONES_PRIVATE_PREVIEW_1080P.mp4\", \"output_sha256\": \"7a59dcf77ca4572f9ca932966fc98ef55a52de88d3f8e716267e5632094a6d71\", \"paid_cloud_spend_usd\": 0.0, \"private_only\": true, \"resolution\": \"1920x1080\", \"video_codec\": \"h264\"}"
+      }
+    ],
+    "publication_enabled": false,
+    "additional_spending_enabled": false
+  },
+  "media_proof": {
+    "episode_id": "EP01_COONES",
+    "output_file": "EP01_COONES_PRIVATE_PREVIEW_1080P.mp4",
+    "output_bytes": 508796,
+    "output_sha256": "7a59dcf77ca4572f9ca932966fc98ef55a52de88d3f8e716267e5632094a6d71",
+    "video_codec": "h264",
+    "resolution": "1920x1080",
+    "audio_codec": "aac",
+    "duration_sec": 19.459,
+    "private_only": true,
+    "paid_cloud_spend_usd": 0.0
+  },
+  "governance": {
+    "publication_enabled": false,
+    "additional_spending_enabled": false,
+    "ryan_appearance_blocked": true,
+    "rule_16_disclosure_burned": "ILLUSTRATION - NOT ACTUAL FOOTAGE"
+  }
+}

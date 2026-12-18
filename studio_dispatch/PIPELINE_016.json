@@ -1,0 +1,15 @@
+{
+  "message_id": "PIPELINE-016",
+  "recipient": "Noctis",
+  "sender": "JINX",
+  "status": "ASSIGNED",
+  "instruction": "Take acting construction lead for existing JiN-Xd pipeline. Inspect integration/tier3-studio-certification, especially crushd_queue_runner.py, crushd_operations_queue.py, diamond_batch_production.py and production_validation.py. Use isolated feature branch. Run existing tests, fix actual integration failures, then run one approved episode privately through evidence, editorial, approved voices, animation, captions, assembly and validation. Preserve publication gate; never publish automatically. Return commit, actual logs, output location, blockers and next action directly to shared Drive or GitHub. Coordinate Orion on backend and Lovable on bridge. No owner file relay, main changes, spending or destructive operations.",
+  "evidence_required": [
+    "test command and exit status",
+    "episode manifest",
+    "render probe",
+    "caption and voice validation",
+    "private output location"
+  ],
+  "known_blocker": "JINX remote test execution blocked; deputy runtime access must be verified."
+}

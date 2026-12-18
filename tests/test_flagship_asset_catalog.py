@@ -13,3 +13,16 @@ class AssetTests(unittest.TestCase):
             self.assertEqual(len(result), 1)
             self.assertEqual(result[0]["rights_status"], "REVIEW_REQUIRED")
             self.assertFalse(result[0]["identity_approved"])
+
+    def test_mixed_tree_remains_sorted_and_ignores_links(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in ("z.WAV", "a.glb", "ignored.txt"):
+                (root / name).write_bytes(b"fixture")
+            (root / "fake.blend").mkdir()
+            (root / "ignored-link.glb").symlink_to(root / "a.glb")
+            (root / "a.glb.license.json").write_text('["invalid metadata"]')
+            records = catalog(root)
+            self.assertEqual([row["path"] for row in records], ["a.glb", "z.WAV"])
+            self.assertIsNone(records[0]["license_claim"])
+            self.assertTrue(all(row["rights_status"] == "REVIEW_REQUIRED" for row in records))

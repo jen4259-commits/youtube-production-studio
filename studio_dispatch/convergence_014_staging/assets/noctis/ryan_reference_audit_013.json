@@ -1,0 +1,49 @@
+{
+  "audit_id": "RYAN-REFERENCE-AUDIT-FULL-THROTTLE-013",
+  "assignment_id": "20261216-FULL-THROTTLE-013-1",
+  "auditor": "Noctis-0 (Google Gemini)",
+  "audited_utc": "2026-12-16T04:48:00Z",
+  "status": "NO_APPROVED_RYAN_VISUAL_REFERENCE_FOUND_IN_DRIVE",
+  "allow_likeness_substitution": false,
+  "ryan_approved_glb_status": "BLOCKED",
+  "queries_executed": [
+    {
+      "query": "mimeType contains 'image/' and title contains 'Ryan'",
+      "total_hits": 9,
+      "approved_crush3d_ryan_hits": 0,
+      "excluded_hits": 9,
+      "exclusion_reason": "All 9 files are copies of real-person investigative case evidence photos (06_TrackV2_Cut09_Ryan_Roe_Canon_XA40.png and Fig08_Page23_Officer_Ryan_Roe_CanonXA40.jpg depicting Officer Ryan Roe) and MUST NEVER be used as a character likeness source."
+    },
+    {
+      "query": "title contains 'Ryan' and (title contains 'ref' or title contains 'portrait' or title contains 'avatar' or title contains 'design' or title contains 'concept')",
+      "total_hits": 0,
+      "approved_crush3d_ryan_hits": 0
+    },
+    {
+      "query": "title contains 'APPEARANCE' or title contains 'likeness' or title contains 'Ryan_Approved'",
+      "total_hits": 25,
+      "approved_crush3d_ryan_hits": 0,
+      "note": "Matched only RYAN_APPROVED_VOICE_MASTER.wav.sha256 (voice lock, not visual reference) and unrelated macOS/iWork bundle strings."
+    },
+    {
+      "query": "fullText contains 'Ryan' and (fullText contains 'hair' or fullText contains 'wardrobe' or fullText contains 'appearance') and title contains 'Ryan'",
+      "total_hits": 20,
+      "approved_crush3d_ryan_hits": 0,
+      "note": "Checked ryan_backlot.py (scaffold CLI with mesh: null, production_approved: false), RYAN_APPEARANCE_SPEC.template.json (unfilled template), and RYAN_BUILD_BLOCKED.json (confirms BLOCKED)."
+    }
+  ],
+  "verified_approved_ryan_assets": {
+    "voice_lock": {
+      "status": "FOUNDER_APPROVED_LOCKED",
+      "voice_profile_id": "CRUSH3D-RYAN-VOICE-ORUS-V1",
+      "voice_id": "Orus",
+      "master_wav_sha256": "bd67d3768d55e39c33dee414c483677a6ebef93076d768f3c775397757b516c0"
+    },
+    "standin_for_contract_testing_only": {
+      "original": "STANDIN_NOT_RYAN.glb (10.153 MiB)",
+      "browser_optimized": "STANDIN_NOT_RYAN_BROWSER_OPT.glb (4.309 MiB, SHA-256 fb1ede4c117e3b0d6175b6788760389446e6af9465d782b47b2da65257e299fa)",
+      "production_certified": false
+    }
+  },
+  "unblock_action_required": "JenX must upload approved Ryan visual reference image(s) and complete RYAN_APPEARANCE_SPEC.template.json with an explicit approval record before tools/build_ryan.py can build Ryan_Approved.glb."
+}

@@ -1,0 +1,134 @@
+{
+  "provenance": "Perplex report relayed by JenX; not independently verified; original CSV and JSON not received",
+  "production_approved": false,
+  "assets_downloaded": false,
+  "hold_overrides": false,
+  "sources": [
+    {
+      "name": "Poly Haven",
+      "url": "https://polyhaven.com/license",
+      "license_reported": "CC0 candidate",
+      "use": "Furniture, props, HDRI, textures",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "ambientCG",
+      "url": "https://docs.ambientcg.com/license/",
+      "license_reported": "CC0 candidate",
+      "use": "Materials and HDRI",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Kenney Furniture Kit",
+      "url": "https://kenney.nl/assets/furniture-kit",
+      "license_reported": "CC0 candidate",
+      "use": "Interiors",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Kenney City Kit Commercial",
+      "url": "https://kenney.nl/assets/city-kit-commercial",
+      "license_reported": "CC0 candidate",
+      "use": "Buildings",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Kenney Building Kit and Modular Buildings",
+      "url": null,
+      "license_reported": "CC0 reported; primary evidence missing",
+      "use": "Modular construction",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Quaternius Modular Sci-Fi MegaKit",
+      "url": "https://quaternius.com/packs/modularscifimegakit.html",
+      "license_reported": "CC0 candidate",
+      "use": "Game environments",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Quaternius Universal Animation Library",
+      "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+      "license_reported": "CC0 candidate",
+      "use": "Animation",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Quaternius Universal Base Characters",
+      "url": null,
+      "license_reported": "CC0 reported",
+      "use": "Characters",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Blender Studio Human Base Meshes",
+      "url": null,
+      "license_reported": "CC0 reported",
+      "use": "Bodies",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Mixamo",
+      "url": null,
+      "license_reported": "Conditional",
+      "use": "Rigging and animation",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    },
+    {
+      "name": "Fab/Megascans",
+      "url": null,
+      "license_reported": "Conditional",
+      "use": "Environment assets",
+      "status": "RESEARCH_ONLY",
+      "file_validation": "PENDING"
+    }
+  ],
+  "gaps": [
+    "Animation studio and courtroom sets",
+    "Facial blendshape rigs"
+  ],
+  "required_gates": [
+    "Original source license evidence",
+    "Asset-specific download and checksum",
+    "Format validation",
+    "Device performance measurement",
+    "Production clearance"
+  ],
+  "source_corrections": {
+    "provenance": "Perplex follow-up relayed by JenX; primary pages checked by Perplex, not independently by JINX",
+    "primary_reported": [
+      "Poly Haven license",
+      "ambientCG license",
+      "Kenney Furniture Kit CC0 and 140 files",
+      "Quaternius MegaKit license, formats, 277 models and paid Source tier",
+      "Quaternius Universal Animation Library license, formats and partly-free tier"
+    ],
+    "secondary_only": [
+      "Kenney City Kit CC0 and 50 files: GitHub catalog; 3.91 MiB: NeonRoof",
+      "Kenney Building Kit counts: AssetSifter",
+      "MegaKit Standard 48.6 MB and 190 models: OpenGameArt and Godot store",
+      "Kenney Furniture GLB formats and 8–15 KB sizes: mirrors",
+      "Poly Haven model formats: third-party guide",
+      "Hushwood mobile optimization: https://github.com/4xrose/hushwood/blob/main/ASSET_LICENSES.md"
+    ],
+    "restrictions": [
+      "Poly Haven no scraping without permission; logos and example/user renders excluded",
+      "All device performance claims estimates"
+    ],
+    "missing": [
+      "Per-asset sizes",
+      "Original CSV and JSON",
+      "Downloaded files and validation"
+    ]
+  }
+}

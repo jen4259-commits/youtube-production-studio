@@ -8,8 +8,10 @@ FORMATS = {".usd", ".usda", ".usdc", ".usdz", ".glb", ".gltf", ".fbx", ".blend",
 def catalog(root):
     root = Path(root).resolve()
     records = []
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink() or not path.is_file() or path.suffix.lower() not in FORMATS or not path.resolve().is_relative_to(root):
+    # Filter names before sorting or probing filesystem metadata.
+    candidates = (path for path in root.rglob("*") if path.suffix.lower() in FORMATS)
+    for path in sorted(candidates):
+        if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
             continue
         sidecar = path.with_name(path.name + ".license.json")
         metadata = {}

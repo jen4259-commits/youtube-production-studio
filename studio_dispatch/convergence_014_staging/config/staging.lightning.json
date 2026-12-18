@@ -1,0 +1,23 @@
+{
+  "environment": "staging",
+  "platform": "Lightning AI",
+  "apiBaseUrl": "${LIGHTNING_API_BASE}",
+  "notes": "Inject LIGHTNING_API_BASE and AUTH_TOKEN via Lightning secrets. Do not commit tokens.",
+  "folders": {
+    "dispatch": "1ZhDuGCCp18gk27xyvuv521xzZ2z4a2SF",
+    "assignments": "1ijnkO-GFJIBBPIaywVerheZq8fuqKQO_",
+    "inProgress": "17pVui8AF8y1vm2YN_5lhyxB4Agbt3-bQ",
+    "completed": "12XAC5sBlPilHNmUFkWnY0pRx2Ospc2vC"
+  },
+  "features": {
+    "execution_enabled": false,
+    "ryan_command_mode": "readonly",
+    "event_stream": true,
+    "offline_queue": true
+  },
+  "healthcheck": "/api/health",
+  "rollback": {
+    "strategy": "redeploy previous First Contact ZIP artifact; clear localStorage key crush3d_first_contact_v1 if state corrupt",
+    "artifact_pattern": "Operation_First_Contact_Vesper.zip"
+  }
+}

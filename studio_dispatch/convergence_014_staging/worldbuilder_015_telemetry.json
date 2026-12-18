@@ -1,0 +1,343 @@
+{
+  "operation": "OPERATION-WORLDBUILDER-015",
+  "generated_utc": "2026-12-16T05:23:18.132Z",
+  "palette": {
+    "obsidianBlack": "#05070E",
+    "deepVoid": "#0B1020",
+    "crushedDiamond": "#E8F1FF",
+    "sapphire": "#1D63ED",
+    "sapphireGlow": "#5BA4FF",
+    "roseGold": "#E0A49E",
+    "roseGoldHighlight": "#F5C7C0",
+    "glassOpacity": 0.42,
+    "glassIor": 1.48
+  },
+  "floors": [
+    {
+      "floorId": 0,
+      "code": "G",
+      "elevationY": 0,
+      "zoneId": "zone_f0_operations",
+      "name": "Lobby & Studio Operations",
+      "executive": "Cat",
+      "facilities": [
+        "Ghost-Glass Atrium",
+        "Screening Theater A",
+        "Concierge & Ops Wall",
+        "Oompa Loompa Roaming Promenade"
+      ],
+      "audioBed": "atrium_chime_warm_reverb",
+      "estimatedMemoryMB": 18.5,
+      "instancedPropCount": 96,
+      "departments": [
+        "Lobby & Studio Operations",
+        "Visitor Concierge",
+        "Screening & Premiere Ops",
+        "Facilities & Safety"
+      ]
+    },
+    {
+      "floorId": 1,
+      "code": "01",
+      "elevationY": 8,
+      "zoneId": "zone_f1_assets",
+      "name": "Research & Asset Intelligence",
+      "executive": "Perplex",
+      "facilities": [
+        "Interactive Asset Library",
+        "License & HOLD Isolation Vault",
+        "True-Crime Research Archive"
+      ],
+      "audioBed": "library_soft_hum",
+      "estimatedMemoryMB": 16,
+      "instancedPropCount": 112,
+      "departments": [
+        "Research & Asset Intelligence",
+        "Asset Library & Catalog",
+        "Licensing & Compliance Audit",
+        "True-Crime Case Research"
+      ]
+    },
+    {
+      "floorId": 2,
+      "code": "02",
+      "elevationY": 16,
+      "zoneId": "zone_f2_animation",
+      "name": "Animation & Character Production",
+      "executive": "NOC",
+      "facilities": [
+        "ToonForge Animation Workspace",
+        "Soundstage 0 (Breathing Lamp)",
+        "Voice Recording Booth A (Orus Lock)",
+        "Editing & Mastering Suites 1-2"
+      ],
+      "audioBed": "soundstage_treated_deadroom",
+      "estimatedMemoryMB": 24.5,
+      "instancedPropCount": 144,
+      "departments": [
+        "Animation & Character Production",
+        "ToonForge Pipeline",
+        "Voice & Lip-Sync Booth",
+        "Editorial & Mastering"
+      ]
+    },
+    {
+      "floorId": 3,
+      "code": "03",
+      "elevationY": 24,
+      "zoneId": "zone_f3_gaming",
+      "name": "Gaming & Immersive Experiences",
+      "executive": "Vesper Quill",
+      "facilities": [
+        "Detective Game Playtest Arena (Case 001)",
+        "Interactive Level Sandbox",
+        "Playtest & QA Pods"
+      ],
+      "audioBed": "noir_synth_ambient",
+      "estimatedMemoryMB": 21,
+      "instancedPropCount": 128,
+      "departments": [
+        "Gaming & Immersive Experiences",
+        "Detective Mystery Dev",
+        "Level Design & Shaders",
+        "Playtest & QA"
+      ]
+    },
+    {
+      "floorId": 4,
+      "code": "04",
+      "elevationY": 32,
+      "zoneId": "zone_f4_engineering",
+      "name": "Engineering & Infrastructure",
+      "executive": "Orion Sterling",
+      "facilities": [
+        "Dispatch Backend Control",
+        "Persistence & Telemetry Core",
+        "Security & Sandbox Lab"
+      ],
+      "audioBed": "server_rack_sapphire_hum",
+      "estimatedMemoryMB": 15.5,
+      "instancedPropCount": 104,
+      "departments": [
+        "Engineering & Infrastructure",
+        "Backend & Dispatch API",
+        "Security & Governance",
+        "Cloud Burst & Telemetry"
+      ]
+    },
+    {
+      "floorId": 5,
+      "code": "05",
+      "elevationY": 40,
+      "zoneId": "zone_f5_command",
+      "name": "Central Command & Production",
+      "executive": "JINX",
+      "facilities": [
+        "Holographic Dispatch War Room",
+        "Validation & Handover Console",
+        "Cross-Department Comms Bridge"
+      ],
+      "audioBed": "command_deck_subtle_pulse",
+      "estimatedMemoryMB": 14,
+      "instancedPropCount": 84,
+      "departments": [
+        "Central Command & Production",
+        "Shift Handover & Dispatch",
+        "Validation & QA Sign-off"
+      ]
+    },
+    {
+      "floorId": 6,
+      "code": "06",
+      "elevationY": 48,
+      "zoneId": "zone_f6_executive",
+      "name": "Executive Penthouse",
+      "executive": "JenX",
+      "facilities": [
+        "Executive Screening Lounge",
+        "Founder Governance Console",
+        "Crushed-Diamond Sky Observatory"
+      ],
+      "audioBed": "penthouse_sky_glass_calm",
+      "estimatedMemoryMB": 13.5,
+      "instancedPropCount": 64,
+      "departments": [
+        "Executive Penthouse"
+      ]
+    }
+  ],
+  "tiers": {
+    "ipad": {
+      "tierId": "ipad",
+      "label": "iPad (Mobile Touch)",
+      "maxMemoryMB": 96,
+      "maxActiveZones": 2,
+      "gpuInstancing": true,
+      "maxInstancesPerBatch": 128,
+      "shadowMapSize": 1024,
+      "textureMaxRes": 1024,
+      "targetFps": 60,
+      "postProcessing": "light_bloom"
+    },
+    "macbook_neo": {
+      "tierId": "macbook_neo",
+      "label": "MacBook Neo (Apple Silicon Local)",
+      "maxMemoryMB": 128,
+      "maxActiveZones": 4,
+      "gpuInstancing": true,
+      "maxInstancesPerBatch": 512,
+      "shadowMapSize": 2048,
+      "textureMaxRes": 2048,
+      "targetFps": 60,
+      "postProcessing": "ghost_glass_ssr"
+    },
+    "cloud_cinematic": {
+      "tierId": "cloud_cinematic",
+      "label": "Cloud Cinematic Production (Colab T4 / GPU)",
+      "maxMemoryMB": 1024,
+      "maxActiveZones": 7,
+      "gpuInstancing": true,
+      "maxInstancesPerBatch": 4096,
+      "shadowMapSize": 4096,
+      "textureMaxRes": 4096,
+      "targetFps": 60,
+      "postProcessing": "cinematic_aces_path_preview"
+    }
+  },
+  "toonforgeContract": {
+    "specName": "TOONFORGE_100_PILLARS_AND_BRIDGE_SPEC",
+    "version": "1.0.0",
+    "totalPillars": 100,
+    "endpointCount": 25,
+    "renderMode": "local_apple_silicon_metal_blender_and_ffmpeg",
+    "paidCloudSpendUsd": 0,
+    "plugins": [
+      "batch_mixamo_to_glb.py",
+      "render_cinema_shot.py",
+      "sample_studio_plugin.py"
+    ],
+    "endpoints": {
+      "health": "GET /api/health",
+      "manifest": "GET /api/manifest",
+      "lipsync": "POST /api/audio/lipsync",
+      "videoAssemble": "POST /api/video/assemble",
+      "queueList": "GET /api/queue",
+      "queueEnqueue": "POST /api/queue/enqueue",
+      "pluginsList": "GET /api/plugins",
+      "pluginRun": "POST /api/plugins/{plugin_id}/run",
+      "telemetry": "GET /api/telemetry",
+      "ws": "WEBSOCKET /ws"
+    }
+  },
+  "toonforgeHealth": {
+    "connected": false,
+    "activityMode": "SIMULATED_OFFLINE_QUEUE",
+    "baseUrl": "http://127.0.0.1:8765",
+    "paidCloudSpendUsd": 0,
+    "reason": "No live ToonForge bridge client attached (staging headless mode)."
+  },
+  "toonforgeQueuedJobs": [
+    {
+      "jobId": "tf_job_1",
+      "floorId": 2,
+      "workspace": "ToonForge_Floor2",
+      "plugin": "render_cinema_shot.py",
+      "characterAsset": "STANDIN_NOT_RYAN_BROWSER_OPT.glb",
+      "voiceProfile": "CRUSH3D-RYAN-VOICE-ORUS-V1",
+      "paidCloudSpendUsd": 0,
+      "createdUtc": "2026-12-16T05:23:18.132Z",
+      "activityMode": "SIMULATED_OFFLINE_QUEUE"
+    }
+  ],
+  "studioTelemetry": {
+    "palette": {
+      "obsidianBlack": "#05070E",
+      "deepVoid": "#0B1020",
+      "crushedDiamond": "#E8F1FF",
+      "sapphire": "#1D63ED",
+      "sapphireGlow": "#5BA4FF",
+      "roseGold": "#E0A49E",
+      "roseGoldHighlight": "#F5C7C0",
+      "glassOpacity": 0.42,
+      "glassIor": 1.48
+    },
+    "activeTier": {
+      "tierId": "macbook_neo",
+      "label": "MacBook Neo (Apple Silicon Local)",
+      "maxMemoryMB": 128,
+      "maxActiveZones": 4,
+      "gpuInstancing": true,
+      "maxInstancesPerBatch": 512,
+      "shadowMapSize": 2048,
+      "textureMaxRes": 2048,
+      "targetFps": 60,
+      "postProcessing": "ghost_glass_ssr"
+    },
+    "lightingPreset": {
+      "id": "detective_noir",
+      "keyIntensity": 0.85,
+      "sapphireRim": 1.1,
+      "roseGoldFill": 0.4,
+      "ambient": 0.12
+    },
+    "floorsTotal": 7,
+    "departmentsTotal": 24,
+    "loadedZones": [
+      "zone_f3_gaming",
+      "zone_f4_engineering",
+      "zone_f5_command",
+      "zone_f6_executive"
+    ],
+    "loadedMemoryMB": 64,
+    "player": {
+      "mode": "first_person",
+      "floorId": 6,
+      "position": {
+        "x": 0,
+        "y": 48,
+        "z": 4
+      },
+      "yawRad": 0,
+      "pitchRad": 0
+    },
+    "roamingNPCs": {
+      "ryan": {
+        "id": "emp_ryan",
+        "name": "Ryan",
+        "floorId": 0,
+        "unrestrictedFloors": true,
+        "voiceLock": "CRUSH3D-RYAN-VOICE-ORUS-V1",
+        "appearanceStatus": "BLOCKED_APPEARANCE_APPROVAL_REQUIRED",
+        "standInActive": true
+      },
+      "oompaLoompa": {
+        "id": "emp_oompa",
+        "name": "Oompa Loompa",
+        "floorId": 1,
+        "roamingEnabled": true,
+        "patrolIndex": 1,
+        "patrolRoute": [
+          0,
+          1,
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    "workstationsActive": 2,
+    "activityCounts": {
+      "total": 18,
+      "simulated": 18,
+      "live": 0
+    }
+  },
+  "governance": {
+    "ryanAppearanceBlocked": true,
+    "ryanVoiceLocked": "CRUSH3D-RYAN-VOICE-ORUS-V1",
+    "studioOperational": true,
+    "paidCloudSpendUsd": 0,
+    "mainBranchModified": false,
+    "productionDeployed": false
+  }
+}

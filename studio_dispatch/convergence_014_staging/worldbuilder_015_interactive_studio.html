@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CrUsH-3D WorldBuilder 015 — Ghost-Glass Studio Explorer</title>
+<style>
+  :root {
+    --black: #05070e; --panel: rgba(13,22,46,0.72); --diamond: #e8f1ff;
+    --sapphire: #1d63ed; --sapphire-glow: #5ba4ff; --rosegold: #e0a49e; --border: rgba(91,164,255,0.28);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 20% 10%, #101d42 0%, #05070e 60%);
+    color: var(--diamond); padding: 20px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--border); margin-bottom:16px; }
+  h1 { margin:0; font-size:20px; letter-spacing:0.3px; }
+  .sub { color: var(--rosegold); font-size:13px; margin-top:4px; }
+  .pills { display:flex; flex-wrap:wrap; gap:8px; }
+  .pill { padding:5px 11px; border-radius:999px; font-size:12px; font-weight:600; background:rgba(29,99,237,0.18); border:1px solid var(--border); }
+  .pill.rg { background:rgba(224,164,158,0.16); border-color:rgba(224,164,158,0.5); color:#f5c7c0; }
+  .grid { display:grid; grid-template-columns: 1.05fr 1.2fr; gap:16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  .card h2 { margin:0 0 12px; font-size:15px; color: var(--sapphire-glow); }
+  .tower { display:flex; flex-direction:column-reverse; gap:7px; }
+  .fl { padding:10px 12px; border-radius:10px; background:rgba(5,7,14,0.65); border:1px solid rgba(255,255,255,0.08); cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:0.15s; }
+  .fl:hover, .fl.active { border-color: var(--rosegold); background: rgba(29,99,237,0.22); }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  button { background: rgba(29,99,237,0.25); color: var(--diamond); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor:pointer; font-size:12px; font-weight:600; }
+  button.active { background: var(--sapphire); border-color: var(--diamond); }
+  .meta { display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; margin-top:10px; }
+  .box { background: rgba(5,7,14,0.7); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px; font-size:12.5px; }
+  .k { color:#95aed8; font-size:11px; text-transform:uppercase; }
+  .v { font-weight:700; margin-top:3px; color:var(--diamond); }
+  ul { margin:6px 0 0; padding-left:18px; font-size:12.5px; color:#d4e2ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>CrUsH-3D HQ — Operation WorldBuilder 015 Ghost-Glass Explorer</h1>
+      <div class="sub">Black • Crushed-Diamond • Sapphire • Rose-Gold  |  84/84 Tests Verified  |  ToonForge Floor 2 Bridged</div>
+    </div>
+    <div class="pills">
+      <span class="pill">7 Levels / 24 Departments</span>
+      <span class="pill">Paid Cloud Spend: $0.00</span>
+      <span class="pill rg">Ryan Appearance: BLOCKED (Non-Blocking)</span>
+    </div>
+  </header>
+  <div class="grid">
+    <div class="card">
+      <h2>1. Seven-Level HQ Elevator &amp; Modular Zones</h2>
+      <div class="tower" id="tower"></div>
+    </div>
+    <div class="card">
+      <h2>2. Active Floor Inspector &amp; Device Quality Tier</h2>
+      <div class="btn-row" id="tierBtns"></div>
+      <div id="floorDetail"></div>
+      <div class="meta" id="tierMeta"></div>
+    </div>
+  </div>
+</div>
+<script>
+const DATA = {"operation":"OPERATION-WORLDBUILDER-015","generated_utc":"2026-12-16T05:22:02.736Z","palette":{"obsidianBlack":"#05070E","deepVoid":"#0B1020","crushedDiamond":"#E8F1FF","sapphire":"#1D63ED","sapphireGlow":"#5BA4FF","roseGold":"#E0A49E","roseGoldHighlight":"#F5C7C0","glassOpacity":0.42,"glassIor":1.48},"floors":[{"floorId":0,"code":"G","elevationY":0,"zoneId":"zone_f0_operations","name":"Lobby & Studio Operations","executive":"Cat","facilities":["Ghost-Glass Atrium","Screening Theater A","Concierge & Ops Wall","Oompa Loompa Roaming Promenade"],"audioBed":"atrium_chime_warm_reverb","estimatedMemoryMB":18.5,"instancedPropCount":96,"departments":["Lobby & Studio Operations","Visitor Concierge","Screening & Premiere Ops","Facilities & Safety"]},{"floorId":1,"code":"01","elevationY":8,"zoneId":"zone_f1_assets","name":"Research & Asset Intelligence","executive":"Perplex","facilities":["Interactive Asset Library","License & HOLD Isolation Vault","True-Crime Research Archive"],"audioBed":"library_soft_hum","estimatedMemoryMB":16,"instancedPropCount":112,"departments":["Research & Asset Intelligence","Asset Library & Catalog","Licensing & Compliance Audit","True-Crime Case Research"]},{"floorId":2,"code":"02","elevationY":16,"zoneId":"zone_f2_animation","name":"Animation & Character Production","executive":"NOC","facilities":["ToonForge Animation Workspace","Soundstage 0 (Breathing Lamp)","Voice Recording Booth A (Orus Lock)","Editing & Mastering Suites 1-2"],"audioBed":"soundstage_treated_deadroom","estimatedMemoryMB":24.5,"instancedPropCount":144,"departments":["Animation & Character Production","ToonForge Pipeline","Voice & Lip-Sync Booth","Editorial & Mastering"]},{"floorId":3,"code":"03","elevationY":24,"zoneId":"zone_f3_gaming","name":"Gaming & Immersive Experiences","executive":"Vesper Quill","facilities":["Detective Game Playtest Arena (Case 001)","Interactive Level Sandbox","Playtest & QA Pods"],"audioBed":"noir_synth_ambient","estimatedMemoryMB":21,"instancedPropCount":128,"departments":["Gaming & Immersive Experiences","Detective Mystery Dev","Level Design & Shaders","Playtest & QA"]},{"floorId":4,"code":"04","elevationY":32,"zoneId":"zone_f4_engineering","name":"Engineering & Infrastructure","executive":"Orion Sterling","facilities":["Dispatch Backend Control","Persistence & Telemetry Core","Security & Sandbox Lab"],"audioBed":"server_rack_sapphire_hum","estimatedMemoryMB":15.5,"instancedPropCount":104,"departments":["Engineering & Infrastructure","Backend & Dispatch API","Security & Governance","Cloud Burst & Telemetry"]},{"floorId":5,"code":"05","elevationY":40,"zoneId":"zone_f5_command","name":"Central Command & Production","executive":"JINX","facilities":["Holographic Dispatch War Room","Validation & Handover Console","Cross-Department Comms Bridge"],"audioBed":"command_deck_subtle_pulse","estimatedMemoryMB":14,"instancedPropCount":84,"departments":["Central Command & Production","Shift Handover & Dispatch","Validation & QA Sign-off"]},{"floorId":6,"code":"06","elevationY":48,"zoneId":"zone_f6_executive","name":"Executive Penthouse","executive":"JenX","facilities":["Executive Screening Lounge","Founder Governance Console","Crushed-Diamond Sky Observatory"],"audioBed":"penthouse_sky_glass_calm","estimatedMemoryMB":13.5,"instancedPropCount":64,"departments":["Executive Penthouse"]}],"tiers":{"ipad":{"tierId":"ipad","label":"iPad (Mobile Touch)","maxMemoryMB":96,"maxActiveZones":2,"gpuInstancing":true,"maxInstancesPerBatch":128,"shadowMapSize":1024,"textureMaxRes":1024,"targetFps":60,"postProcessing":"light_bloom"},"macbook_neo":{"tierId":"macbook_neo","label":"MacBook Neo (Apple Silicon Local)","maxMemoryMB":128,"maxActiveZones":4,"gpuInstancing":true,"maxInstancesPerBatch":512,"shadowMapSize":2048,"textureMaxRes":2048,"targetFps":60,"postProcessing":"ghost_glass_ssr"},"cloud_cinematic":{"tierId":"cloud_cinematic","label":"Cloud Cinematic Production (Colab T4 / GPU)","maxMemoryMB":1024,"maxActiveZones":7,"gpuInstancing":true,"maxInstancesPerBatch":4096,"shadowMapSize":4096,"textureMaxRes":4096,"targetFps":60,"postProcessing":"cinematic_aces_path_preview"}},"toonforgeContract":{"specName":"TOONFORGE_100_PILLARS_AND_BRIDGE_SPEC","version":"1.0.0","totalPillars":100,"endpointCount":25,"renderMode":"local_apple_silicon_metal_blender_and_ffmpeg","paidCloudSpendUsd":0,"plugins":["batch_mixamo_to_glb.py","render_cinema_shot.py","sample_studio_plugin.py"],"endpoints":{"health":"GET /api/health","manifest":"GET /api/manifest","lipsync":"POST /api/audio/lipsync","videoAssemble":"POST /api/video/assemble","queueList":"GET /api/queue","queueEnqueue":"POST /api/queue/enqueue","pluginsList":"GET /api/plugins","pluginRun":"POST /api/plugins/{plugin_id}/run","telemetry":"GET /api/telemetry","ws":"WEBSOCKET /ws"}},"toonforgeHealth":{"connected":false,"activityMode":"SIMULATED_OFFLINE_QUEUE","baseUrl":"http://127.0.0.1:8765","paidCloudSpendUsd":0,"reason":"No live ToonForge bridge client attached (staging headless mode)."},"toonforgeQueuedJobs":[{"jobId":"tf_job_1","floorId":2,"workspace":"ToonForge_Floor2","plugin":"render_cinema_shot.py","characterAsset":"STANDIN_NOT_RYAN_BROWSER_OPT.glb","voiceProfile":"CRUSH3D-RYAN-VOICE-ORUS-V1","paidCloudSpendUsd":0,"createdUtc":"2026-12-16T05:22:02.735Z","activityMode":"SIMULATED_OFFLINE_QUEUE"}],"studioTelemetry":{"palette":{"obsidianBlack":"#05070E","deepVoid":"#0B1020","crushedDiamond":"#E8F1FF","sapphire":"#1D63ED","sapphireGlow":"#5BA4FF","roseGold":"#E0A49E","roseGoldHighlight":"#F5C7C0","glassOpacity":0.42,"glassIor":1.48},"activeTier":{"tierId":"macbook_neo","label":"MacBook Neo (Apple Silicon Local)","maxMemoryMB":128,"maxActiveZones":4,"gpuInstancing":true,"maxInstancesPerBatch":512,"shadowMapSize":2048,"textureMaxRes":2048,"targetFps":60,"postProcessing":"ghost_glass_ssr"},"lightingPreset":{"id":"detective_noir","keyIntensity":0.85,"sapphireRim":1.1,"roseGoldFill":0.4,"ambient":0.12},"floorsTotal":7,"departmentsTotal":24,"loadedZones":["zone_f3_gaming","zone_f4_engineering","zone_f5_command","zone_f6_executive"],"loadedMemoryMB":64,"player":{"mode":"first_person","floorId":6,"position":{"x":0,"y":48,"z":4},"yawRad":0,"pitchRad":0},"roamingNPCs":{"ryan":{"id":"emp_ryan","name":"Ryan","floorId":0,"unrestrictedFloors":true,"voiceLock":"CRUSH3D-RYAN-VOICE-ORUS-V1","appearanceStatus":"BLOCKED_APPEARANCE_APPROVAL_REQUIRED","standInActive":true},"oompaLoompa":{"id":"emp_oompa","name":"Oompa Loompa","floorId":1,"roamingEnabled":true,"patrolIndex":1,"patrolRoute":[0,1,2,3,0]}},"workstationsActive":2,"activityCounts":{"total":18,"simulated":18,"live":0}},"governance":{"ryanAppearanceBlocked":true,"ryanVoiceLocked":"CRUSH3D-RYAN-VOICE-ORUS-V1","studioOperational":true,"paidCloudSpendUsd":0,"mainBranchModified":false,"productionDeployed":false}};
+let activeFloor = 2;
+let activeTier = "macbook_neo";
+
+function renderTower() {
+  const el = document.getElementById("tower");
+  el.innerHTML = "";
+  DATA.floors.forEach(f => {
+    const div = document.createElement("div");
+    div.className = "fl" + (f.floorId === activeFloor ? " active" : "");
+    div.onclick = () => { activeFloor = f.floorId; renderAll(); };
+    div.innerHTML = `<div><strong>Level ${f.code}</strong> (${f.elevationY}m) — ${f.name}</div>
+      <span class="pill">${f.executive} • ${f.estimatedMemoryMB} MB</span>`;
+    el.appendChild(div);
+  });
+}
+
+function renderTiers() {
+  const row = document.getElementById("tierBtns");
+  row.innerHTML = "";
+  Object.values(DATA.tiers).forEach(t => {
+    const b = document.createElement("button");
+    b.textContent = t.label;
+    b.className = t.tierId === activeTier ? "active" : "";
+    b.onclick = () => { activeTier = t.tierId; renderAll(); };
+    row.appendChild(b);
+  });
+}
+
+function renderDetail() {
+  const f = DATA.floors.find(x => x.floorId === activeFloor);
+  const t = DATA.tiers[activeTier];
+  document.getElementById("floorDetail").innerHTML = `
+    <div class="box">
+      <div class="k">Level ${f.code} (${f.zoneId}) — Executive: ${f.executive}</div>
+      <div class="v" style="font-size:16px;color:#f5c7c0;">${f.name}</div>
+      <div style="margin-top:6px;font-size:12px;color:#95aed8;">Audio Bed: <code>${f.audioBed}</code> | GPU Instanced Props: <strong>${f.instancedPropCount}</strong></div>
+      <div style="margin-top:8px;"><strong>Facilities:</strong><ul>${f.facilities.map(x => `<li>${x}</li>`).join("")}</ul></div>
+      <div style="margin-top:8px;"><strong>Departments (${f.departments.length}):</strong><ul>${f.departments.map(x => `<li>${x}</li>`).join("")}</ul></div>
+    </div>`;
+  document.getElementById("tierMeta").innerHTML = `
+    <div class="box"><div class="k">Memory Budget</div><div class="v">${t.maxMemoryMB} MB (${t.maxActiveZones} active zones)</div></div>
+    <div class="box"><div class="k">GPU Instancing</div><div class="v">${t.maxInstancesPerBatch} instances/batch • ${t.shadowMapSize}px shadows</div></div>
+    <div class="box"><div class="k">ToonForge Floor 2 Bridge</div><div class="v">${DATA.toonforgeContract.totalPillars} Pillars • ${DATA.toonforgeContract.endpointCount} Endpoints (${DATA.toonforgeHealth.activityMode})</div></div>
+    <div class="box"><div class="k">Ryan &amp; Oompa Access</div><div class="v">Ryan: Unrestricted G–06 (Orus Locked) • Oompa: Roaming</div></div>`;
+}
+
+function renderAll() { renderTower(); renderTiers(); renderDetail(); }
+renderAll();
+</script>
+</body>
+</html>

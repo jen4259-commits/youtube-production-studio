@@ -1,0 +1,128 @@
+{
+  "contract_id": "NOCTIS-CV009-EXPR-GEST-BRIDGE-V1",
+  "assignment_ref": "OPERATION-CHARACTER-VAULT-009",
+  "validation_request_ref": "VALIDATION_REQUEST_OPERATION-CHARACTER-VAULT-009_PERPLEXITY.json",
+  "author": "Noctis-0 (Google Gemini) — Creative World Intelligence & Continuity",
+  "status": "PROPOSED_BRIDGE_CONTRACT_FOR_JINX_AND_VESPER",
+  "non_destructive_note": "Additive cross-department mapping table. Preserves Perplexity CV009, Vesper Embodiment 008, and Noctis-0 Ryan 001/005/010 packages untouched.",
+  "canonical_voice_lock": {
+    "voice_id": "Orus",
+    "voice_profile_id": "CRUSH3D-RYAN-VOICE-ORUS-V1",
+    "master_wav_sha256": "bd67d3768d55e39c33dee414c483677a6ebef93076d768f3c775397757b516c0",
+    "allow_pitch_or_speed_change": false,
+    "allow_automatic_substitution": false
+  },
+  "expression_mapping": {
+    "calm_attentive": {
+      "noctis_source": "singularity_005",
+      "cv_runtime_fallback_alias": "neutral",
+      "caption_tag": "[attentively]",
+      "default_semantic_gesture": "listening_head_tilt",
+      "default_cv009_clip_id": "RYAN_GEST_LISTEN_01",
+      "arkit_weights": {
+        "browInnerUp": 0.12,
+        "mouthSmileLeft": 0.15,
+        "mouthSmileRight": 0.15
+      }
+    },
+    "warm_smile": {
+      "noctis_source": "singularity_005",
+      "cv_runtime_fallback_alias": "happy",
+      "caption_tag": "[warmly]",
+      "default_semantic_gesture": "open_hand_welcome",
+      "default_cv009_clip_id": "RYAN_GEST_WELCOME_01",
+      "arkit_weights": {
+        "cheekSquintLeft": 0.35,
+        "cheekSquintRight": 0.35,
+        "mouthSmileLeft": 0.55,
+        "mouthSmileRight": 0.55
+      }
+    },
+    "thoughtful_focus": {
+      "noctis_source": "singularity_005",
+      "cv_runtime_fallback_alias": "thinking",
+      "caption_tag": "[thoughtfully]",
+      "default_semantic_gesture": "idle_breathing",
+      "default_cv009_clip_id": "RYAN_IDLE_CALM_01",
+      "arkit_weights": {
+        "browDownLeft": 0.18,
+        "browDownRight": 0.18,
+        "mouthPucker": 0.08
+      }
+    },
+    "amused_smirk": {
+      "noctis_source": "singularity_005",
+      "cv_runtime_fallback_alias": "smirk",
+      "caption_tag": "[with a dry smile]",
+      "default_semantic_gesture": "rehearsal_cue_nod",
+      "default_cv009_clip_id": "RYAN_GEST_CUE_01",
+      "arkit_weights": {
+        "mouthSmileRight": 0.48,
+        "mouthSmileLeft": 0.18,
+        "browOuterUpRight": 0.22
+      }
+    },
+    "director_ready": {
+      "noctis_source": "singularity_005",
+      "cv_runtime_fallback_alias": "neutral",
+      "caption_tag": "[ready on set]",
+      "default_semantic_gesture": "camera_frame_hands",
+      "default_cv009_clip_id": "RYAN_GEST_FRAME_01",
+      "arkit_weights": {
+        "browInnerUp": 0.15,
+        "jawOpen": 0.05,
+        "mouthSmileLeft": 0.22,
+        "mouthSmileRight": 0.22
+      }
+    },
+    "reassuring_nod": {
+      "noctis_source": "singularity_005",
+      "cv_runtime_fallback_alias": "happy",
+      "caption_tag": "[reassuringly]",
+      "default_semantic_gesture": "rehearsal_cue_nod",
+      "default_cv009_clip_id": "RYAN_GEST_CUE_01",
+      "arkit_weights": {
+        "mouthSmileLeft": 0.32,
+        "mouthSmileRight": 0.32,
+        "eyeSquintLeft": 0.12,
+        "eyeSquintRight": 0.12
+      }
+    }
+  },
+  "gesture_mapping": {
+    "idle_breathing": {
+      "cv009_clip_id": "RYAN_IDLE_CALM_01",
+      "cv009_source_path": "anims/m2m_cv/idle-subtle.glb",
+      "loop": true
+    },
+    "listening_head_tilt": {
+      "cv009_clip_id": "RYAN_GEST_LISTEN_01",
+      "cv009_source_path": "anims/m2m_cv/idle-listening.glb",
+      "loop": false
+    },
+    "open_hand_welcome": {
+      "cv009_clip_id": "RYAN_GEST_WELCOME_01",
+      "cv009_source_path": "anims/m2m_cv/greeting.glb",
+      "loop": false
+    },
+    "rehearsal_cue_nod": {
+      "cv009_clip_id": "RYAN_GEST_CUE_01",
+      "cv009_source_path": "anims/m2m_cv/head-nod.glb",
+      "loop": false
+    },
+    "studio_point_mark": {
+      "cv009_clip_id": "RYAN_GEST_MARK_01",
+      "cv009_source_path": "anims/authored/RYAN_GEST_MARK_01.glb",
+      "loop": false
+    },
+    "camera_frame_hands": {
+      "cv009_clip_id": "RYAN_GEST_FRAME_01",
+      "cv009_source_path": "anims/authored/RYAN_GEST_FRAME_01.glb",
+      "loop": false
+    }
+  },
+  "reduced_motion_policy": {
+    "pattern": "^static_[a-z_]+_pose$",
+    "behavior": "Freeze skeletal clip playback at neutral idle key-pose and apply calm static ARKit expression weights with descriptive caption_tag."
+  }
+}

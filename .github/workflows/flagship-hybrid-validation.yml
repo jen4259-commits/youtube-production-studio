@@ -1,0 +1,26 @@
+name: Flagship hybrid validation
+on:
+  pull_request:
+    paths:
+      - 'flagship_*.py'
+      - 'tests/test_flagship_*.py'
+      - '.github/workflows/flagship-hybrid-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -p 'test_flagship_*.py' -v
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -v error -f lavfi -i color=c=black:s=320x240:r=24 -t 1 -c:v libx264 -pix_fmt yuv420p /tmp/flagship-smoke.mp4
+          python flagship_hybrid_preflight.py --media /tmp/flagship-smoke.mp4 --receipt /tmp/flagship-receipt.json
+          python -c 'import json,hashlib; r=json.load(open("/tmp/flagship-receipt.json")); assert r["sha256"] == hashlib.sha256(open(r["path"],"rb").read()).hexdigest(); assert r["duration"] > 0'

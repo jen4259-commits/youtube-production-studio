@@ -127,7 +127,7 @@ def draft_and_parse_episode(title: str, premise: str, router: CloudStorageRouter
     parsed_candidate = parse_fountain_script(fountain_out)
     if not re.search(r"(?m)^\\s*(?:INT\\.|EXT\\.|INT\\./EXT\\.|I/E\\.)", fountain_out, re.I) or not parsed_candidate["dialogue_beat_count"]:
         raise RuntimeError("Showrunner returned no usable screenplay; retry with verified case material. No synthetic fallback.")
-    
+
     slug = safe_slug(title)
     scripts_dir = router.subdir("01_SCRIPTS_AND_BIBLE")
     fountain_path = scripts_dir / f"{slug}.fountain"

@@ -36,6 +36,8 @@ func _start() -> void:
 		push_error("Campus elevator or player is missing")
 		quit(4)
 		return
+	if "--campus-ui-qa" in OS.get_cmdline_user_args():
+		root.size = Vector2i(640, 440)
 	_install()
 	if "--campus-ui-qa" in OS.get_cmdline_user_args():
 		qa = true
@@ -59,16 +61,20 @@ func _install() -> void:
 	var strip := VBoxContainer.new()
 	strip.name = "PersistentFloorChooser"
 	strip.mouse_filter = Control.MOUSE_FILTER_PASS
-	layer.add_child(strip)
+	var hud := Control.new()
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.add_child(strip)
 	strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	strip.offset_right = -16
-	strip.offset_left = -266
+	strip.offset_left = -326
 	strip.offset_top = 18
 	chooser = OptionButton.new()
 	chooser.name = "FloorChooser"
 	chooser.custom_minimum_size = Vector2(250, 46)
 	chooser.add_theme_font_size_override("font_size", 19)
-	chooser.add_item("Floors  ·  Choose destination", -1)
+	chooser.add_item("Choose a floor", -1)
 	for floor in range(NAMES.size()):
 		chooser.add_item("%d  %s" % [floor, NAMES[floor]], floor)
 	chooser.item_selected.connect(_picked)
@@ -186,6 +192,7 @@ func _test() -> void:
 	var original_floor := int(lift.get("current_floor"))
 	var target := (original_floor + 1) % NAMES.size()
 	if not chooser.is_visible_in_tree() or chooser.item_count != 8 or not root.get_visible_rect().encloses(chooser.get_global_rect()):
+		push_error("Floor selector outside viewport: %s vs %s" % [chooser.get_global_rect(), root.get_visible_rect()])
 		quit(10)
 		return
 	_picked(target + 1)

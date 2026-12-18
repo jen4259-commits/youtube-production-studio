@@ -46,7 +46,7 @@ $('unlock').onsubmit=async ev=>{
  try{
   const r=await call('/status'), h=await call('/history');$('token').value='';$('unlock').hidden=true;$('desk').hidden=false;
   $('log').replaceChildren();for(const [role,text] of h.history)append(role,text);
-  $('mic').disabled=!r.openai_configured;state(r.openai_configured?'Private desk unlocked.':'Desk unlocked, but the OpenAI conversation isn’t connected yet.');
+  const ready=r.local_configured||r.openai_configured; $('mic').disabled=!ready;state(r.local_configured?'Private local desk unlocked · Piper test voice':ready?'Private desk unlocked.':'Desk unlocked, but conversation isn’t connected yet.');
  }catch(e){key='';state(friendly(e));}
 };
 function silence(){

@@ -18,10 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 ENV_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-NETFLIX_ENGINE_DIR = Path(
-    "/Users/jenniferburdiek/Desktop/JiN-Xd_Production_Library/"
-    "04_Scripts_Assemblers_And_Workflows/netflix_studio_engine"
-)
+NETFLIX_ENGINE_DIR = Path(os.environ.get("CRUSH3D_NETFLIX_ENGINE_DIR", str(Path(__file__).resolve().parents[1] / "netflix_studio_engine")))
 CANONICAL_PRODUCTION_HOSTS = {"KARMA", "JUSTICE", "ANON"}
 
 FIVE_TB_DRIVE_VAULT = {
@@ -62,7 +59,7 @@ class CloudStorageRouter:
             self.root = preferred
             self.mode = "DIRECT_5TB_MOUNT"
         else:
-            self.root = fallback_root or (Path("/Users/jenniferburdiek/Desktop/Studio_Command") / "5TB_Cloud_Staging")
+            self.root = fallback_root or Path(os.environ.get("CRUSH3D_CLOUD_STAGING", str(Path.home() / "5TB_Cloud_Staging")))
             self.mode = "STAGED_FOR_5TB_DRIVE_UPLOAD"
         self.root.mkdir(parents=True, exist_ok=True)
         self.scratch = self.root / ".scratch"

@@ -8,5 +8,5 @@ numpy==2.1.2
 reportlab==4.3.1
 requests==2.34.2
 beautifulsoup4==4.13.4
-pypdf==5.4.0
+pypdf==6.21.4
 keyring==25.7.0

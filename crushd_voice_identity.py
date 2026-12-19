@@ -2,13 +2,14 @@
 from pathlib import Path
 import json
 import hashlib
+import os
 
 def hash_file(path):
     with Path(path).open("rb") as f:
         return hashlib.file_digest(f,"sha256").hexdigest()
 
 def registry():
-    return Path.home()/"Library/Application Support/CrUsH-3d/voices/justice.json"
+    return Path(os.environ.get("CRUSH3D_VOICE_REGISTRY", str(Path.home()/"Library/Application Support/CrUsH-3d/voices"))).expanduser()/"justice.json"
 
 def load_justice():
     path=registry()

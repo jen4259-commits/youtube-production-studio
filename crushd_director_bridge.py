@@ -6,7 +6,7 @@ from crushd_animation_handoff import atomic_json, digest, probe, HOSTS
 from crushd_voice_identity import load_role
 import hashlib
 
-ROOT = Path.home() / "Library/CloudStorage/GoogleDrive-jen4259@gmail.com/My Drive/CrUsH-3d"
+ROOT = Path(os.environ.get("CRUSH3D_SHARED_ROOT", str(Path.home() / "Library/CloudStorage/GoogleDrive-jen4259@gmail.com/My Drive/CrUsH-3d"))).expanduser()
 MASTERS = {"karma":"ef0c8e86d240e997788d5be98580cc9cecd4e6faf6fa295ee8e87879b4e50255", "anon":"57594fdc77643417510575f4995d6a2196edc41b1e8085b8357cc9f7c926e58b", "justice":"c9c20dd8a2f20bcdf4fb34735098b1c63e1e502f3bd92507595c60cd07af53ff"}
 RESERVE = 15_000_000_000
 HEADROOM = 500_000_000

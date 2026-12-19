@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -182,7 +183,22 @@ def pull_episode_for_production(
     ep = _safe_episode_id(episode_id)
     root = ensure_cloud_5tb_layout(cloud_root)
     if root is None:
-        raise RuntimeError("5 TB Cloud Drive root is not mounted or configured.")
+        remote = os.environ.get("CRUSH3D_VAULT_REMOTE", "").rstrip("/")
+        if not remote or not shutil.which("rclone"):
+            raise RuntimeError("Configure a mounted vault or CRUSH3D_VAULT_REMOTE with rclone.")
+        source = f"{remote}/Case_Exhibits/{ep}"
+        with tempfile.TemporaryDirectory(prefix="vault-pull-") as temporary:
+            local_root = Path(temporary)
+            incoming = local_root / "Case_Exhibits" / ep
+            incoming.mkdir(parents=True)
+            subprocess.run(["rclone", "copy", source, str(incoming), "--checksum"], check=True, timeout=3600)
+            if not any(p.is_file() for p in incoming.rglob("*")):
+                raise FileNotFoundError(f"No exhibits retrieved for {ep}")
+            receipt = pull_episode_for_production(ep, staging_root, cloud_root=local_root)
+            receipt["cloud_source"] = source
+            receipt["transport"] = "rclone_read_only"
+            (Path(receipt["ephemeral_staging_dir"]) / "EPHEMERAL_PULL_RECEIPT.json").write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            return receipt
 
     cloud_ep_dir = root / "Case_Exhibits" / ep
     if not cloud_ep_dir.is_dir():

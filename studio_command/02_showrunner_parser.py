@@ -118,14 +118,14 @@ def draft_and_parse_episode(title: str, premise: str, router: CloudStorageRouter
     prompt = (
         "Draft an evidence-grounded investigative Fountain screenplay using the supplied case material. "
         "Follow the founder Show Bible. Use appropriate hosts, source-linked exhibit and camera cues, "
-        "and natural dialogue. Account for all mandatory segments; mark missing evidence and never invent facts. "
+        "and natural dialogue. Use signature segments only where relevant; mark missing evidence and never invent facts. "
         "Include archival footage durations; narration is not the entire runtime. "
         "Do not treat this draft as editorially cleared.\n\n"
         f"SHOW BIBLE:\n{bible}\n\nTitle: {title}\nCase material: {premise}"
     )
     fountain_out = query_local_llm(prompt, max_tokens=8192).strip()
     parsed_candidate = parse_fountain_script(fountain_out)
-    if not re.search(r"(?m)^\\s*(?:INT\\.|EXT\\.|INT\\./EXT\\.|I/E\\.)", fountain_out, re.I) or not parsed_candidate["dialogue_beat_count"]:
+    if not re.search(r"(?m)^\s*(?:INT\.|EXT\.|INT\./EXT\.|I/E\.)", fountain_out, re.I) or not parsed_candidate["dialogue_beat_count"]:
         raise RuntimeError("Showrunner returned no usable screenplay; retry with verified case material. No synthetic fallback.")
 
     slug = safe_slug(title)

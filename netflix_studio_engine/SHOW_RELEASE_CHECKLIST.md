@@ -1,0 +1,5 @@
+# Release checklist — The Other Side
+
+Apply existing legal, rights, privacy, consent, child safety, defamation, evidence integrity, accessibility, security and output-quality checks to the affected release. Preserve the original legal integrity categories in existing validators. Attribute sources, distinguish allegations and findings, label reconstructions and AI material appropriately, and correct material errors. Respect victims and families. Never fabricate evidence or substitute established character voices.
+
+Verify actual playback, synchronized captions (SRT/WebVTT), audio, lip sync, approved master profiles and applicable distributor requirements. Preserve approved Clear HUD title-safe specifications. Missing required clearance blocks release, not unrelated preparatory work. Keep private review outputs private until cleared. Preserve protected masters, recovery checkpoints, version control and zero-paid-spend configuration. Use one receipt per obligation; do not add redundant approval stages or arbitrary creative gates.

@@ -1,0 +1,12 @@
+# Founder-approved campus experience requirements
+
+One authoritative visitor-facing campus for founder and visitors. Development environments are not separate customer worlds. Isolate creative session state and access permissions, not campus assets. Existing department assignments remain authoritative.
+
+- Campus: unobstructed walking routes, accessible entrances, sightlines, architectural signage instead of floating white clutter; optional direct navigation, reduced motion, touch/controller/keyboard support. Voluntary community design votes; accessibility is not subject to popularity.
+- Diamond SkyRail: multiple concurrent vehicles, observatory connections, production/entertainment/scenic destinations, accessible boarding and instant travel. Validate routes against actual geometry. Distinct premium attractions, no generic repeated coaster assets.
+- Production: simultaneous isolated sessions with explicit collaborators; controlled background actors, traffic and ambient activity; no uninvited visitor capture. Reuse canonical sets. Genre and style selection routes to existing specialists. Modern interactive movie maker, not generic block jumping. Aaron stunt choreography, cameras, animation, editing, recording, music, Foley and sound mixing.
+- Characters: recognizable stylized realism, natural expressions and motion, established identity and voice locks only for established characters. Visitor likeness and voice use require permission. OpenUSD shared scene composition; Blender authoring, Unreal cinematic/open-world and Unity where appropriate; browser quality tiers. Verify real asset interchange and playback rather than installation alone.
+- Cinema: authorized digital tickets, private/invited screenings, optional rentals, collectible tickets. Server-side entitlement checks; no paid activation until commercial terms are approved.
+- Sound: spatial ambience, acoustic transitions, independent volume and mute controls, captions for important cues; quiet sanctuary transitions without forced audio.
+- Personal memories: owner-controlled access, no default sharing, no cross-user leakage. Founder secret office uses server-side authorization; hidden entrance alone is not security.
+- Acceptance: demonstrate concurrent isolated sessions, unauthorized access rejection, ticket redemption, multiple vehicles and accessible navigation, real audio transitions, engine interchange, character playback and actual visual review. Track incomplete features honestly. No full episode execution required for this integration batch.

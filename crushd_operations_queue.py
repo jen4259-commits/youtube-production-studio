@@ -19,7 +19,7 @@ STATES={"queued","running","complete","held"}
 def canonical(value):
     return json.dumps(value,sort_keys=True,ensure_ascii=False,allow_nan=False)
 def default_path():
-    return Path.home()/"Library/Application Support/CrUsH-3d/operations/queue.sqlite3"
+    return Path(os.environ.get("CRUSH3D_OPERATIONS_QUEUE", str(Path.home()/"Library/Application Support/CrUsH-3d/operations/queue.sqlite3"))).expanduser()
 
 class Queue:
     def __init__(self,path=None):

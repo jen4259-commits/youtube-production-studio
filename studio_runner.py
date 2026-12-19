@@ -31,11 +31,16 @@ def available(url):
     except OSError:return False
 
 def status():
-    voices=cast()
+    try:
+        voices=cast()
+        voice_error=None
+    except (OSError, ValueError, KeyError) as exc:
+        voices={}
+        voice_error=str(exc)
     q=SHARED/"Director_Queue"
     jobs=list(q.glob("*/job.json"))
     return {"free_bytes":shutil.disk_usage(HERE).free,"full_render_reserve":FULL_RESERVE,
-        "approved_voices":voices,"weftcut_installed":CLI.is_file(),
+        "approved_voices":voices,"voice_preflight_error":voice_error,"weftcut_installed":CLI.is_file(),
         "comfyui_local_api":available("http://127.0.0.1:8188/system_stats"),
         "hyperframes_cli":shutil.which("hyperframes"),"cloud_queue":q.is_dir(),
         "queue_jobs":len(jobs),"rendered_candidates":sum((p.parent/"result.json").exists() for p in jobs),
@@ -102,7 +107,7 @@ def main():
         try:r=receipt(a.media,a.receipt) if a.media else preflight()
         except (OSError,ValueError,subprocess.SubprocessError) as e:ap.error(str(e))
     else:
-        cast()
+        if a.cmd=="animate-next":cast()
         args=[sys.executable,str(HERE/"crushd_director_bridge.py")]
         if a.cmd=="animate-next":args.append("--next")
         return subprocess.call(args,cwd=HERE,env={**os.environ,**ENV})

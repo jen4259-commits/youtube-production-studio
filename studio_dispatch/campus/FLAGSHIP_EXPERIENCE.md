@@ -19,3 +19,10 @@ One authoritative visitor-facing campus for founder and visitors. Development en
 - Memory Vault: consent-based imports, original preservation, private-by-default collections, reversible organization, family recordings, optional restoration, personal films and invited screenings. Owner-controlled sharing, export and deletion; no automatic ingestion of unrelated accounts or public exposure.
 - Western World and stunt experiences use digital effects, not live weapons or physical armor requirements.
 - Reuse authoritative campus, session and storage interfaces. No duplicate world or persistence service. These requirements are not a claim of deployed features.
+
+## Founder-approved architectural finish
+- Default campus style is AAA semi-realism, not flat block-game geometry. Animania and explicitly themed destinations may use intentional alternative art styles; restore the default on exit.
+- Use a shared physically based material palette and consistent real-world texture scale across modules: textured stone, sapphire glass, polished silver, obsidian and diamond accents. Consistency means coordinated materials, not identical textures on every surface.
+- Walkways require surface detail, seams, believable edges, accessible clearances and functional lighting. Columns, rails and supports must have an architectural purpose and correct placement.
+- Reject floating objects, unintended wall intersections, blocked doors, unsupported structures and misplaced poles. Validate placement against actual geometry and walkable anchors.
+- Preserve named anchors and approved assets; use texture streaming, LOD and instancing for device performance. Review close-up and walking-height renders, not aerial views alone.

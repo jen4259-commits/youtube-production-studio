@@ -10,3 +10,12 @@ One authoritative visitor-facing campus for founder and visitors. Development en
 - Sound: spatial ambience, acoustic transitions, independent volume and mute controls, captions for important cues; quiet sanctuary transitions without forced audio.
 - Personal memories: owner-controlled access, no default sharing, no cross-user leakage. Founder secret office uses server-side authorization; hidden entrance alone is not security.
 - Acceptance: demonstrate concurrent isolated sessions, unauthorized access rejection, ticket redemption, multiple vehicles and accessible navigation, real audio transitions, engine interchange, character playback and actual visual review. Track incomplete features honestly. No full episode execution required for this integration batch.
+
+## Founder-approved immersive experience and memory standard
+- Brand: CrUsH-3D creates your world; CrUsH-4D lets you experience it. Motto: Dream Big. Then You're Home.
+- Reuse the original Diamond Impact 4D-crushes-3D animation for cinema marquee, opening credits and coming attractions; optional Movie Maker intro. No duplicate animation commission.
+- SkyRail narration is location-triggered, route-specific and synchronized with actual landmarks; include captions, mute and independent volume. No repeated announcements on stationary frames.
+- Each destination has distinctive architecture, sound and interactive effects. Optional spatial audio, particles, weather and supported haptics; reduced motion and reduced effects available. Physical effects require compatible hardware and explicit opt-in.
+- Memory Vault: consent-based imports, original preservation, private-by-default collections, reversible organization, family recordings, optional restoration, personal films and invited screenings. Owner-controlled sharing, export and deletion; no automatic ingestion of unrelated accounts or public exposure.
+- Western World and stunt experiences use digital effects, not live weapons or physical armor requirements.
+- Reuse authoritative campus, session and storage interfaces. No duplicate world or persistence service. These requirements are not a claim of deployed features.
